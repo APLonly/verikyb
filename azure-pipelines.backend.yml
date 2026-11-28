@@ -26,6 +26,8 @@ variables:
   resourceGroup: verikyb-rg
   acrName: verikybacrps2026
   imageRepository: verikyb-backend
+  # Public OCI index digest verified against the registry manifest on 2026-11-28.
+  privateProbeImage: 'gcr.io/distroless/python3-debian13:nonroot@sha256:72de1dda9d4c52c370e2ef2d93c28e3e1a8193c92058b7dfa42bace38a83d114'
 
 pool:
   vmImage: ubuntu-24.04
@@ -180,9 +182,10 @@ stages:
               RELEASE_DIR: $(Pipeline.Workspace)/release
 
           # Generate a shared deployment helper inside this run's release artifact.
-          # No extra repository files are needed, and QA executes the same helper.
+          # QA executes the same helpers and digest; it never rebuilds the image.
           - bash: |
               set -euo pipefail
+              cp deploy/azure/private_probe.py "$RELEASE_DIR/private_probe.py"
               cat > "$RELEASE_DIR/deploy.py" <<'PY'
               import hashlib
               import json
@@ -192,6 +195,8 @@ stages:
               import time
               from datetime import datetime, timezone
               from pathlib import Path
+
+              import private_probe
 
               API = "?api-version=2025-01-01"
               APP_QUERY = """{
@@ -216,6 +221,7 @@ stages:
                 }
               }"""
               REVISION_QUERY = """{
+                name:name,active:properties.active,fqdn:properties.fqdn,
                 state:properties.provisioningState,health:properties.healthState,
                 running:properties.runningState,replicas:properties.replicas,
                 containers:properties.template.containers[].{name:name,image:image,probes:probes}
@@ -225,11 +231,12 @@ stages:
                   if not condition:
                       raise SystemExit(message)
 
-              def azure_json(url, query):
+              def azure_json(url, query, timeout=30):
+                  require(timeout > 0, "Deployment observation deadline expired.")
                   result = subprocess.run(
                       ["az", "rest", "--method", "get", "--url", url, "--query", query,
                        "--output", "json", "--only-show-errors"],
-                      check=True, capture_output=True, text=True, timeout=90,
+                      check=True, capture_output=True, text=True, timeout=timeout,
                   )
                   return json.loads(result.stdout)
 
@@ -331,7 +338,8 @@ stages:
                   require(all(new_resources.get(k) == old_resources.get(k) for k in ("cpu", "memory")),
                           "CPU/memory changed unexpectedly.")
 
-              def native_health_observed(revision, image, container_name):
+              def deployment_observed(revision, image, container_name, revision_name):
+                  require(revision.get("name") == revision_name, "Unexpected revision name.")
                   containers = revision.get("containers") or []
                   require(len(containers) == 1 and containers[0].get("image") == image
                           and containers[0].get("name") == container_name, "Unexpected revision image/container.")
@@ -345,8 +353,29 @@ stages:
                               and not http.get("httpHeaders") and not http.get("host"),
                               "Revision HTTP health target differs.")
                   replicas = revision.get("replicas")
-                  return (revision.get("state") == "Provisioned" and revision.get("health") == "Healthy"
-                          and revision.get("running") == "Running" and type(replicas) is int and replicas > 0)
+                  return (revision.get("active") is True and revision.get("state") == "Provisioned"
+                          and revision.get("health") == "Healthy" and type(replicas) is int
+                          and ((revision.get("running") == "ScaledToZero" and replicas == 0)
+                               or (revision.get("running") == "Running" and replicas > 0)))
+
+              def wait_for_deployment(url, app_id, environment_id, release, before, image, revision_name, timeout):
+                  deadline = time.monotonic() + timeout
+                  while time.monotonic() < deadline:
+                      current = azure_json(url + API, APP_QUERY, min(20, deadline - time.monotonic()))
+                      inspect(current, app_id, environment_id, release["registry"])
+                      preserved(before, current)
+                      require(current["state"] != "Failed", "Container App provisioning failed; inspect before retrying.")
+                      if (current["state"] == "Succeeded" and current["latest"] == revision_name
+                              and current["ready"] == revision_name):
+                          require(current["ingress"].get("targetPort") == 8000, "Target port verification failed.")
+                          revision = azure_json(url + "/revisions/" + revision_name + API, REVISION_QUERY,
+                                                min(20, deadline - time.monotonic()))
+                          require(revision.get("state") != "Failed" and revision.get("running") != "Failed",
+                                  "The intended revision failed.")
+                          if deployment_observed(revision, image, before["containers"][0]["name"], revision_name):
+                              return revision
+                      time.sleep(min(5, max(0, deadline - time.monotonic())))
+                  raise SystemExit("Deployment state was not verified within the bounded timeout; runtime and promotion remain blocked.")
 
               def main():
                   environment = os.environ
@@ -376,6 +405,11 @@ stages:
                   url = root + "/containerApps/" + app
                   before = azure_json(url + API, APP_QUERY)
                   inspect(before, app_id, environment_id, release["registry"])
+                  require(release.get("privateProbeImage") == environment["PRIVATE_PROBE_IMAGE"],
+                          "Release probe image differs from the reviewed configuration.")
+                  probe_configuration = private_probe.prepare(root, environment_id)
+                  receipt_path = Path(environment["DEV_EVIDENCE_DIR"]) / "dev-verified.json"
+                  require(app != "verikyb-dev" or not receipt_path.exists(), "Refusing to reuse an existing Dev receipt.")
                   suffix = f'r{environment["BUILD_BUILDID"]}-a{environment["SYSTEM_JOBATTEMPT"]}'
                   patch = plan_patch(before, image, suffix)
                   revision_name = app + "--" + suffix
@@ -386,38 +420,27 @@ stages:
                        "--body", json.dumps(patch), "--output", "none", "--only-show-errors"],
                       check=True, timeout=180,
                   )
-                  deadline = time.monotonic() + 600
-                  while time.monotonic() < deadline:
-                      current = azure_json(url + API, APP_QUERY)
-                      inspect(current, app_id, environment_id, release["registry"])
-                      preserved(before, current)
-                      require(current["state"] != "Failed", "Container App provisioning failed; inspect before retrying.")
-                      if (current["state"] == "Succeeded" and current["latest"] == revision_name
-                              and current["ready"] == revision_name):
-                          require(current["ingress"].get("targetPort") == 8000, "Target port verification failed.")
-                          revision = azure_json(url + "/revisions/" + revision_name + API, REVISION_QUERY)
-                          require(revision.get("state") != "Failed" and revision.get("running") != "Failed",
-                                  "The intended revision failed.")
-                          if native_health_observed(revision, image, before["containers"][0]["name"]):
-                              print(f"Verified native /health readiness: {revision_name} -> {image}")
-                              if app == "verikyb-dev":
-                                  receipt = {key: release[key] for key in (
-                                      "sourceRepository", "sourceCommit", "sourceTree", "sourceBranch", "repositoryId",
-                                      "ciDefinitionId", "ciRunId", "cdDefinitionId", "cdRunId", "digest", "imageReference"
-                                  )}
-                                  receipt.update({
-                                      "status": "succeeded", "targetApp": app, "revision": revision_name,
-                                      "healthVerified": True, "healthEndpoint": "/health",
-                                      "releaseSha256": hashlib.sha256((directory / "release.json").read_bytes()).hexdigest(),
-                                      "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                  })
-                                  evidence = Path(environment["DEV_EVIDENCE_DIR"])
-                                  evidence.mkdir(parents=True, exist_ok=True)
-                                  (evidence / "dev-verified.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-                              return
-                      time.sleep(5)
-                  raise SystemExit("Runtime health was not observed within 10 minutes (possibly zero replicas). "
-                                   "Release is not verified; QA is blocked. No public access, scale-up or rollback was performed.")
+                  revision = wait_for_deployment(url, app_id, environment_id, release, before, image, revision_name, 300)
+                  print(f"Deployment verified: {revision_name}; runtime verification is still pending.")
+                  runtime = private_probe.verify(probe_configuration, revision, image)
+                  # Recheck digest, revision, security settings and health after HTTP success.
+                  wait_for_deployment(url, app_id, environment_id, release, before, image, revision_name, 60)
+                  require(runtime.get("status") == "succeeded" and runtime.get("revision") == revision_name
+                          and runtime.get("imageReference") == image, "Private HTTP proof mismatch.")
+                  if app == "verikyb-dev":
+                      receipt = {key: release[key] for key in (
+                          "sourceRepository", "sourceCommit", "sourceTree", "sourceBranch", "repositoryId",
+                          "ciDefinitionId", "ciRunId", "cdDefinitionId", "cdRunId", "digest", "imageReference"
+                      )}
+                      receipt.update({
+                          "status": "succeeded", "targetApp": app, "revision": revision_name,
+                          "deploymentVerified": True, "runtimeVerified": True,
+                          "healthVerified": True, "healthEndpoint": "/health", "runtimeProbe": runtime,
+                          "releaseSha256": hashlib.sha256((directory / "release.json").read_bytes()).hexdigest(),
+                          "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                      })
+                      private_probe.write_new_receipt(receipt_path, receipt)
+                  print(f"Private runtime /health verified: {revision_name} -> {image}")
 
               if __name__ == "__main__":
                   main()
@@ -508,6 +531,8 @@ stages:
                     "registry": os.environ["REGISTRY"], "imageRepository": os.environ["IMAGE_REPOSITORY"],
                     "imageTag": os.environ["IMAGE_TAG"], "digest": os.environ["IMAGE_DIGEST"],
                     "deploymentHelperSha256": hashlib.sha256((directory / "deploy.py").read_bytes()).hexdigest(),
+                    "privateProbeHelperSha256": hashlib.sha256((directory / "private_probe.py").read_bytes()).hexdigest(),
+                    "privateProbeImage": os.environ["PRIVATE_PROBE_IMAGE"],
                 })
                 release["imageReference"] = f'{release["registry"]}/{release["imageRepository"]}@{release["digest"]}'
                 path.write_text(json.dumps(release, indent=2), encoding="utf-8")
@@ -518,6 +543,7 @@ stages:
               ACR_NAME: $(acrName)
               IMAGE_REPOSITORY: $(imageRepository)
               RELEASE_DIR: $(Pipeline.Workspace)/release
+              PRIVATE_PROBE_IMAGE: $(privateProbeImage)
 
           - task: PublishPipelineArtifact@1
             displayName: Publish immutable image, CI evidence and deployment helper
@@ -534,6 +560,7 @@ stages:
       - deployment: DeployDev
         environment: verikyb-dev
         timeoutInMinutes: 20
+        cancelTimeoutInMinutes: 2
         strategy:
           runOnce:
             deploy:
@@ -543,7 +570,57 @@ stages:
                 - download: current
                   artifact: release
                 - task: AzureCLI@2
-                  displayName: Update Dev and observe private native readiness
+                  displayName: Update Dev and verify private runtime health
+                  inputs:
+                    azureSubscription: 'verikyb-azure-wif'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    visibleAzLogin: false
+                    addSpnToEnvironment: false
+                    inlineScript: |
+                      set -euo pipefail
+                      python3 - <<'PY'
+                      import hashlib
+                      import json
+                      import os
+                      import runpy
+                      import sys
+                      from pathlib import Path
+
+                      directory = Path(os.environ["RELEASE_DIR"])
+                      release = json.loads((directory / "release.json").read_text(encoding="utf-8"))
+                      for name, key in (("deploy.py", "deploymentHelperSha256"), ("private_probe.py", "privateProbeHelperSha256")):
+                          if hashlib.sha256((directory / name).read_bytes()).hexdigest() != release[key]:
+                              raise SystemExit("Release helper checksum mismatch.")
+                      sys.path.insert(0, str(directory))
+                      runpy.run_path(str(directory / "deploy.py"), run_name="__main__")
+                      PY
+                  env:
+                    RELEASE_DIR: $(Pipeline.Workspace)/release
+                    EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
+                    RESOURCE_GROUP: $(resourceGroup)
+                    IMAGE_REPOSITORY: $(imageRepository)
+                    TARGET_APP: verikyb-dev
+                    CI_RUN_ID: '${{ parameters.ciRunId }}'
+                    CI_DEFINITION_ID: $(ciDefinitionId)
+                    DEV_EVIDENCE_DIR: $(Pipeline.Workspace)/dev-verified-$(System.JobAttempt)
+                    PRIVATE_PROBE_IMAGE: $(privateProbeImage)
+                    PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
+
+                - bash: |
+                    set -euo pipefail
+                    if [[ -f "$PRIVATE_PROBE_STATE_DIR/probe.json" ]]; then
+                      echo '##vso[task.setvariable variable=privateProbeCleanup]true'
+                    else
+                      echo '##vso[task.setvariable variable=privateProbeCleanup]false'
+                    fi
+                  displayName: Check for this attempt's probe cleanup record
+                  condition: always()
+                  env:
+                    PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
+                - task: AzureCLI@2
+                  displayName: Confirm only this attempt's probe execution is terminal
+                  condition: and(always(), eq(variables['privateProbeCleanup'], 'true'))
                   inputs:
                     azureSubscription: 'verikyb-azure-wif'
                     scriptType: bash
@@ -561,25 +638,22 @@ stages:
 
                       directory = Path(os.environ["RELEASE_DIR"])
                       release = json.loads((directory / "release.json").read_text(encoding="utf-8"))
-                      helper = directory / "deploy.py"
-                      if hashlib.sha256(helper.read_bytes()).hexdigest() != release["deploymentHelperSha256"]:
-                          raise SystemExit("Release deployment helper checksum mismatch.")
-                      runpy.run_path(str(helper), run_name="__main__")
+                      helper = directory / "private_probe.py"
+                      if hashlib.sha256(helper.read_bytes()).hexdigest() != release["privateProbeHelperSha256"]:
+                          raise SystemExit("Release probe helper checksum mismatch; cleanup requires inspection.")
+                      runpy.run_path(str(helper), run_name="private_probe_cleanup")["cleanup"]()
                       PY
                   env:
                     RELEASE_DIR: $(Pipeline.Workspace)/release
                     EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
                     RESOURCE_GROUP: $(resourceGroup)
-                    IMAGE_REPOSITORY: $(imageRepository)
-                    TARGET_APP: verikyb-dev
-                    CI_RUN_ID: '${{ parameters.ciRunId }}'
-                    CI_DEFINITION_ID: $(ciDefinitionId)
-                    DEV_EVIDENCE_DIR: $(Pipeline.Workspace)/dev-verified
+                    PRIVATE_PROBE_IMAGE: $(privateProbeImage)
+                    PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
 
                 - task: PublishPipelineArtifact@1
                   displayName: Publish successfully verified Dev revision and health evidence
                   inputs:
-                    targetPath: $(Pipeline.Workspace)/dev-verified
+                    targetPath: $(Pipeline.Workspace)/dev-verified-$(System.JobAttempt)
                     artifact: dev-verified
 
   # Compile out GitHub credentials, secure-file access and synchronization by default.
@@ -628,6 +702,7 @@ stages:
                         DEV_EVIDENCE_DIR: $(Pipeline.Workspace)/dev-verified
                         UAT_PROVENANCE_DIR: $(Pipeline.Workspace)/uat-provenance
                         CI_RUN_ID: '${{ parameters.ciRunId }}'
+                        CI_DEFINITION_ID: $(ciDefinitionId)
                     - task: PublishPipelineArtifact@1
                       displayName: Publish verified UAT commit/tree and Dev image provenance
                       inputs:
@@ -648,6 +723,7 @@ stages:
             # Mandatory external approval: designated approvers, no self-approval.
             environment: verikyb-qa
             timeoutInMinutes: 20
+            cancelTimeoutInMinutes: 2
             strategy:
               runOnce:
                 deploy:
@@ -680,14 +756,16 @@ stages:
                           import json
                           import os
                           import runpy
+                          import sys
                           from pathlib import Path
 
                           directory = Path(os.environ["RELEASE_DIR"])
                           release = json.loads((directory / "release.json").read_text(encoding="utf-8"))
-                          helper = directory / "deploy.py"
-                          if hashlib.sha256(helper.read_bytes()).hexdigest() != release["deploymentHelperSha256"]:
-                              raise SystemExit("Release deployment helper checksum mismatch.")
-                          runpy.run_path(str(helper), run_name="__main__")
+                          for name, key in (("deploy.py", "deploymentHelperSha256"), ("private_probe.py", "privateProbeHelperSha256")):
+                              if hashlib.sha256((directory / name).read_bytes()).hexdigest() != release[key]:
+                                  raise SystemExit("Release helper checksum mismatch.")
+                          sys.path.insert(0, str(directory))
+                          runpy.run_path(str(directory / "deploy.py"), run_name="__main__")
                           PY
                       env:
                         ADO_TOKEN: $(System.AccessToken)
@@ -701,3 +779,48 @@ stages:
                         TARGET_APP: verikyb-qa
                         CI_RUN_ID: '${{ parameters.ciRunId }}'
                         CI_DEFINITION_ID: $(ciDefinitionId)
+                        PRIVATE_PROBE_IMAGE: $(privateProbeImage)
+                        PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
+
+                    - bash: |
+                        set -euo pipefail
+                        if [[ -f "$PRIVATE_PROBE_STATE_DIR/probe.json" ]]; then
+                          echo '##vso[task.setvariable variable=privateProbeCleanup]true'
+                        else
+                          echo '##vso[task.setvariable variable=privateProbeCleanup]false'
+                        fi
+                      displayName: Check for this attempt's probe cleanup record
+                      condition: always()
+                      env:
+                        PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
+                    - task: AzureCLI@2
+                      displayName: Confirm only this attempt's probe execution is terminal
+                      condition: and(always(), eq(variables['privateProbeCleanup'], 'true'))
+                      inputs:
+                        azureSubscription: 'verikyb-azure-wif'
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        visibleAzLogin: false
+                        addSpnToEnvironment: false
+                        inlineScript: |
+                          set -euo pipefail
+                          python3 - <<'PY'
+                          import hashlib
+                          import json
+                          import os
+                          import runpy
+                          from pathlib import Path
+
+                          directory = Path(os.environ["RELEASE_DIR"])
+                          release = json.loads((directory / "release.json").read_text(encoding="utf-8"))
+                          helper = directory / "private_probe.py"
+                          if hashlib.sha256(helper.read_bytes()).hexdigest() != release["privateProbeHelperSha256"]:
+                              raise SystemExit("Release probe helper checksum mismatch; cleanup requires inspection.")
+                          runpy.run_path(str(helper), run_name="private_probe_cleanup")["cleanup"]()
+                          PY
+                      env:
+                        RELEASE_DIR: $(Pipeline.Workspace)/release
+                        EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
+                        RESOURCE_GROUP: $(resourceGroup)
+                        PRIVATE_PROBE_IMAGE: $(privateProbeImage)
+                        PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)

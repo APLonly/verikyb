@@ -9,10 +9,16 @@ No GitHub Actions, second image build, Azure resources or public ingress are add
 ## Release sequence
 
 1. Select an approved `dev` or `main` commit in `APLonly/verikyb` and supply its
-   successful branch CI run from definition `2`. PR merge-validation runs do not qualify.
+   successful branch CI run from the trusted pipeline `ciDefinitionId` setting
+   (currently `1`). The pipeline passes this as `CI_DEFINITION_ID`; the helper
+   compares both release evidence and the authenticated CI response against it.
+   PR merge-validation runs do not qualify.
 2. Build and smoke-test once, push once, and record the immutable ACR digest.
-3. Deploy that digest to `verikyb-dev`. Only an observed running, healthy revision
-   with the configured `/health` probes produces `dev-verified.json`.
+3. Deploy that digest to `verikyb-dev`. Verify the exact active, provisioned,
+   Azure-reported healthy revision and configured `/health` probes separately
+   from actual private HTTP runtime health. A healthy revision scaled to zero
+   satisfies only deployment verification. `dev-verified.json` requires a
+   successful, validated private probe execution for that revision and image.
 4. If `syncUat=true`, pass the protected `verikyb-uat-sync` approval and lock.
    Validate release evidence, reviewed clearance, authenticated CI and Dev-stage
    results, expected UAT tip and Git ancestry before pushing any source.
@@ -131,8 +137,11 @@ UAT is a controlled source mirror, not an independent editing branch.
 - `release/release.json` records source commit/tree, CI result/run, CD definition/run
   and immutable image reference. It is published before deployment and alone is
   **not** proof of Dev success.
-- `dev-verified/dev-verified.json` is published only after successful Dev readiness.
-  It records the revision, `/health` verification and release-file SHA-256.
+- The `dev-verified` artifact's `dev-verified.json` is published only after both
+  Dev deployment and private runtime verification succeed. It records separate
+  `deploymentVerified` and `runtimeVerified` results, correlated private Job
+  execution evidence, the revision, immutable image and release-file SHA-256.
+  Promotion rejects missing runtime proof or proof for a different source/run/image.
 - `uat-provenance/uat-provenance.json` records the verified UAT SHA/tree, previous
   tip, reviewed clearance, Dev revision, digest and release/Dev receipt hashes.
   It includes non-secret reviewer metadata; do not put credentials in the schema.
@@ -140,9 +149,12 @@ UAT is a controlled source mirror, not an independent editing branch.
   edits, queue-time overrides, artifact access and protected-resource administration.
   The code rechecks Azure DevOps CI and the completed Dev stage before source writes
   and again before QA; QA rechecks the actual UAT tip/tree after its approval.
-- `minReplicas=0` remains unchanged. No observed running healthy replica within the
-  existing readiness window means no verified Dev receipt and no source/QA promotion.
-  The code does not make ingress public, send public health requests or force scale-up.
+- `minReplicas=0` remains unchanged. A scaled-to-zero control-plane state alone
+  cannot authorize promotion. The dedicated manual Job inside `verikyb-env`
+  requests the exact revision's private HTTPS `/health` endpoint, which can wake
+  a replica through normal HTTP scaling. Missing, failed or timed-out private
+  evidence means no verified Dev receipt and no source/QA promotion. The code
+  does not make ingress public or permanently increase minimum replicas.
 - If a push succeeds but verification/artifact publication fails, UAT may already
   have advanced. Stop and inspect it. Obtain a new reviewed clearance with that
   expected tip before retrying; the script never forces a retry. If the approved

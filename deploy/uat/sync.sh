@@ -72,6 +72,13 @@ def validate_clearance(clearance, release, now=None):
     require(previous is None or (isinstance(previous, str) and re.fullmatch(SHA, previous)), "Invalid expected UAT tip.")
 
 
+def expected_ci_definition(environment):
+    value = environment.get("CI_DEFINITION_ID", "")
+    require(isinstance(value, str) and re.fullmatch(r"[1-9][0-9]*", value),
+            "Trusted CI_DEFINITION_ID is missing or invalid.")
+    return int(value)
+
+
 def validate_evidence(release, dev, environment, release_hash):
     require(environment.get("BUILD_REASON") == "Manual", "Only a manual CD run may promote source.")
     require(release.get("uatSyncRequested") is True, "UAT synchronization was not requested.")
@@ -81,7 +88,9 @@ def validate_evidence(release, dev, environment, release_hash):
     require(release["sourceCommit"] == environment["BUILD_SOURCEVERSION"]
             and release.get("sourceBranch") == environment["BUILD_SOURCEBRANCH"]
             and release["sourceBranch"] in ("refs/heads/dev", "refs/heads/main"), "Release source mismatch.")
-    require(release.get("ciDefinitionId") == 2 and type(release.get("ciRunId")) is int
+    require(type(release.get("ciDefinitionId")) is int
+            and release["ciDefinitionId"] == expected_ci_definition(environment)
+            and type(release.get("ciRunId")) is int
             and release["ciRunId"] > 0 and release.get("ciStatus") == "completed"
             and release.get("ciResult") == "succeeded", "Successful exact-commit CI evidence is missing.")
     require(str(release["ciRunId"]) == environment["CI_RUN_ID"], "CI run mismatch.")
@@ -93,18 +102,28 @@ def validate_evidence(release, dev, environment, release_hash):
             and re.fullmatch(r"sha256:[0-9a-f]{64}", release.get("digest", ""))
             and release.get("imageReference") == f'{release["registry"]}/{release["imageRepository"]}@{release["digest"]}',
             "Unexpected immutable image reference.")
-    require(dev.get("status") == "succeeded" and dev.get("healthVerified") is True
+    require(dev.get("status") == "succeeded" and dev.get("deploymentVerified") is True
+            and dev.get("runtimeVerified") is True and dev.get("healthVerified") is True
             and dev.get("targetApp") == "verikyb-dev" and dev.get("healthEndpoint") == "/health"
             and isinstance(dev.get("revision"), str) and dev["revision"].startswith("verikyb-dev--"),
             "Successful Dev deployment and observed health evidence are required.")
+    probe = dev.get("runtimeProbe")
+    require(isinstance(probe, dict) and probe.get("status") == "succeeded"
+            and probe.get("method") == "aca-private-revision-http"
+            and probe.get("revision") == dev["revision"]
+            and all(probe.get(key) == release.get(key) for key in (
+                "imageReference", "sourceCommit", "cdRunId"
+            )), "Validated private HTTP evidence for this Dev release is required.")
     for key in ("sourceRepository", "sourceCommit", "sourceTree", "sourceBranch", "repositoryId",
                 "ciDefinitionId", "ciRunId", "cdDefinitionId", "cdRunId", "digest", "imageReference"):
         require(dev.get(key) == release.get(key), "Dev evidence does not match this release.")
     require(dev.get("releaseSha256") == release_hash, "Dev receipt is bound to a different release artifact.")
 
 
-def validate_ci(run, release):
-    require(run.get("id") == release["ciRunId"] and run.get("definition", {}).get("id") == 2
+def validate_ci(run, release, environment=None):
+    definition = expected_ci_definition(os.environ if environment is None else environment)
+    require(type(release.get("ciDefinitionId")) is int and release["ciDefinitionId"] == definition
+            and run.get("id") == release["ciRunId"] and run.get("definition", {}).get("id") == definition
             and run.get("status") == "completed" and run.get("result") == "succeeded"
             and run.get("sourceVersion") == release["sourceCommit"]
             and run.get("sourceBranch") == release["sourceBranch"]
