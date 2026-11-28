@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "probeImage": {
+      "type": "string",
+      "allowedValues": [
+        "gcr.io/distroless/python3-debian13:nonroot@sha256:72de1dda9d4c52c370e2ef2d93c28e3e1a8193c92058b7dfa42bace38a83d114"
+      ],
+      "metadata": {
+        "description": "Reviewed immutable gcr.io/distroless/python3-debian13:nonroot@sha256:<digest> reference; use the same value as the backend CD pipeline."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.App/jobs",
+      "apiVersion": "2025-01-01",
+      "name": "verikyb-health-probe",
+      "location": "centralindia",
+      "identity": {
+        "type": "None"
+      },
+      "tags": {
+        "project": "VeriKYB",
+        "purpose": "private-health-probe"
+      },
+      "properties": {
+        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', 'verikyb-env')]",
+        "workloadProfileName": "Consumption",
+        "configuration": {
+          "triggerType": "Manual",
+          "replicaTimeout": 240,
+          "replicaRetryLimit": 0,
+          "manualTriggerConfig": {
+            "parallelism": 1,
+            "replicaCompletionCount": 1
+          },
+          "secrets": [],
+          "registries": []
+        },
+        "template": {
+          "containers": [
+            {
+              "name": "probe",
+              "image": "[parameters('probeImage')]",
+              "command": [
+                "/usr/bin/python3.13",
+                "-I",
+                "-B",
+                "-c",
+                "raise SystemExit('Reviewed execution override required')"
+              ],
+              "args": [],
+              "env": [],
+              "resources": {
+                "cpu": 0.25,
+                "memory": "0.5Gi"
+              },
+              "volumeMounts": []
+            }
+          ],
+          "initContainers": [],
+          "volumes": []
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "probeJobResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.App/jobs', 'verikyb-health-probe')]"
+    }
+  }
+}

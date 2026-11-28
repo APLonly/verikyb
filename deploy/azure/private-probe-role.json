@@ -1,0 +1,17 @@
+{
+  "Name": "VeriKYB Private Probe Executor",
+  "IsCustom": true,
+  "Description": "Read one dedicated secretless VeriKYB probe Job, start an execution, list executions, and stop an individual execution. Assign only at the probe Job resource scope.",
+  "Actions": [
+    "Microsoft.App/jobs/read",
+    "Microsoft.App/jobs/start/action",
+    "Microsoft.App/jobs/executions/read",
+    "Microsoft.App/jobs/stop/execution/action"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": [
+    "/subscriptions/<SUBSCRIPTION_ID>/resourceGroups/verikyb-rg"
+  ]
+}
