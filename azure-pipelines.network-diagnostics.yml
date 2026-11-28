@@ -1,0 +1,202 @@
+# Temporary diagnostic only: queue manually; no checkout, WIF, Azure, push or deploy.
+# Compare direct HTTPS egress with CD's default BuildKit network and empty Docker config.
+# Proxy values are never logged or supplied as build arguments. A pass does not prove uv works.
+trigger: none
+pr: none
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: NetworkDiagnostics
+    displayName: Compare agent and BuildKit access to the failed public wheel
+    timeoutInMinutes: 5
+    cancelTimeoutInMinutes: 1
+    steps:
+      - checkout: none
+      - bash: |
+          set -euo pipefail
+          python3 -I -B -u - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          # Matches the Python base digest recorded in the failed CD run.
+          BASE_IMAGE = "python:3.14-slim-bookworm@sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d"
+          PROBE = r'''import http.client
+          import json
+          import os
+          import socket
+          import ssl
+          import subprocess
+          import sys
+          import time
+
+          HOST = "files.pythonhosted.org"
+          PATH = "/packages/03/45/04eec36d0dabc90a640b72084ca67aad34f24f312477cea803ad47faea52/grpcio-1.85.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+          PROXY_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+                         "http_proxy", "https_proxy", "all_proxy", "no_proxy")
+
+          def event(context, stage, status, **details):
+              print(json.dumps({"context": context, "stage": stage, "status": status, **details}), flush=True)
+
+          def worker(context):
+              event(context, "configuration", "INFO", mode="direct-HTTPS",
+                    proxy_variables_defined={name: name in os.environ for name in PROXY_NAMES})
+              started = time.monotonic()
+              stage = "DNS"
+              connection = None
+              response = None
+              try:
+                  event(context, stage, "START")
+                  addresses = socket.getaddrinfo(HOST, 443, type=socket.SOCK_STREAM)
+                  addresses = list(dict.fromkeys(addresses))
+                  if not addresses:
+                      raise OSError()
+                  event(context, stage, "PASS", seconds=round(time.monotonic() - started, 3),
+                        ipv4=sum(item[0] == socket.AF_INET for item in addresses),
+                        ipv6=sum(item[0] == socket.AF_INET6 for item in addresses))
+                  stage = "TCP443"
+                  phase = time.monotonic()
+                  event(context, stage, "START")
+                  for family, kind, protocol, _, address in addresses:
+                      candidate = socket.socket(family, kind, protocol)
+                      candidate.settimeout(8)
+                      try:
+                          candidate.connect(address)
+                      except OSError:
+                          candidate.close()
+                          continue
+                      connection = candidate
+                      event(context, stage, "PASS", seconds=round(time.monotonic() - phase, 3),
+                            family="IPv6" if family == socket.AF_INET6 else "IPv4")
+                      break
+                  if connection is None:
+                      raise OSError()
+                  stage = "TLS"
+                  phase = time.monotonic()
+                  event(context, stage, "START")
+                  connection.settimeout(10)
+                  tls_context = ssl.create_default_context()
+                  connection = tls_context.wrap_socket(connection, server_hostname=HOST)
+                  event(context, stage, "PASS", seconds=round(time.monotonic() - phase, 3))
+                  stage = "HTTPS_GET"
+                  phase = time.monotonic()
+                  event(context, stage, "START")
+                  request = (f"GET {PATH} HTTP/1.1\r\nHost: {HOST}\r\n"
+                             "Range: bytes=0-4095\r\nConnection: close\r\n"
+                             "User-Agent: VeriKYB-network-diagnostic/1\r\n\r\n")
+                  connection.sendall(request.encode("ascii"))
+                  response = http.client.HTTPResponse(connection)
+                  response.begin()
+                  # No redirects, package installation, response headers or body logging.
+                  if response.status not in (200, 206):
+                      event(context, stage, "FAIL", http_status=response.status,
+                            seconds=round(time.monotonic() - phase, 3))
+                      return 1
+                  body = response.read(4096)
+                  valid = body.startswith(b"PK\x03\x04")
+                  event(context, stage, "PASS" if valid else "FAIL", http_status=response.status,
+                        bytes_read=len(body), wheel_prefix_valid=valid,
+                        seconds=round(time.monotonic() - phase, 3),
+                        total_seconds=round(time.monotonic() - started, 3))
+                  return 0 if valid else 1
+              except Exception as error:
+                  # Exception strings can contain URLs or environment details.
+                  event(context, stage, "FAIL", error_type=type(error).__name__,
+                        total_seconds=round(time.monotonic() - started, 3))
+                  return 1
+              finally:
+                  if response is not None:
+                      response.close()
+                  if connection is not None:
+                      connection.close()
+
+          def main():
+              args = sys.argv[1:]
+              if len(args) == 2 and args[0] == "--worker" and args[1] in ("host", "buildkit"):
+                  return worker(args[1])
+              if len(args) != 1 or args[0] not in ("host", "buildkit"):
+                  return 1
+              context = args[0]
+              try:
+                  # A separate supervisor bounds DNS and slow bodies, not just socket reads.
+                  result = subprocess.run([sys.executable, "-I", "-B", "-u", __file__,
+                                           "--worker", context], check=False, timeout=30)
+                  return 0 if result.returncode == 0 else 1
+              except subprocess.TimeoutExpired:
+                  event(context, "deadline", "FAIL", limit_seconds=30)
+                  return 1
+              except OSError as error:
+                  event(context, "supervisor", "FAIL", error_type=type(error).__name__)
+                  return 1
+
+          if __name__ == "__main__":
+              raise SystemExit(main())
+          '''
+
+          def event(stage, status, **details):
+              print(json.dumps({"context": "driver", "stage": stage, "status": status, **details}), flush=True)
+
+          def run(command, stage, timeout, environment=None):
+              try:
+                  result = subprocess.run(command, check=False, timeout=timeout, env=environment)
+                  event(stage, "PASS" if result.returncode == 0 else "FAIL", exit_code=result.returncode)
+                  return result.returncode == 0
+              except subprocess.TimeoutExpired:
+                  event(stage, "FAIL", limit_seconds=timeout)
+                  return False
+              except OSError as error:
+                  event(stage, "FAIL", error_type=type(error).__name__)
+                  return False
+
+          def main():
+              if os.environ.get("BUILD_REASON") != "Manual":
+                  event("authorization", "FAIL", reason="Manual execution required")
+                  return 1
+              temporary_root = Path(os.environ["AGENT_TEMPDIRECTORY"])
+              if not temporary_root.is_dir():
+                  event("workspace", "FAIL")
+                  return 1
+              with tempfile.TemporaryDirectory(prefix="verikyb-network-", dir=temporary_root) as temporary:
+                  directory = Path(temporary)
+                  context = directory / "context"
+                  context.mkdir()
+                  docker_config = directory / "docker-config"
+                  docker_config.mkdir()
+                  probe = context / "probe.py"
+                  probe.write_text(PROBE, encoding="utf-8")
+                  dockerfile = context / "Dockerfile"
+                  dockerfile.write_text(
+                      "# syntax=docker/dockerfile:1\nFROM " + BASE_IMAGE + "\n"
+                      "COPY probe.py /diagnostic/probe.py\n"
+                      "RUN python -I -B -u /diagnostic/probe.py buildkit\n",
+                      encoding="utf-8",
+                  )
+                  host_ok = run([sys.executable, "-I", "-B", "-u", str(probe), "host"], "host", 35)
+                  # The hosted agent uses its local daemon. Do not copy unrelated
+                  # job variables or proxy credentials into the Docker client.
+                  environment = {
+                      "PATH": os.environ.get("PATH", os.defpath),
+                      "DOCKER_CONFIG": str(docker_config),
+                      "DOCKER_BUILDKIT": "1",
+                  }
+                  # Always collect the BuildKit comparison even when the host probe fails.
+                  build_ok = run(
+                      ["docker", "build", "--pull", "--no-cache", "--network=default", "--progress=plain",
+                       "--file", str(dockerfile), str(context)],
+                      "BuildKit", 180, environment,
+                  )
+                  event("summary", "PASS" if host_ok and build_ok else "FAIL",
+                        host_verified=host_ok, buildkit_verified=build_ok,
+                        note="Direct Python HTTPS only; uv and proxy transport are not verified")
+                  return 0 if host_ok and build_ok else 1
+
+          if __name__ == "__main__":
+              raise SystemExit(main())
+          PY
+        displayName: Probe public PyPI HTTPS from host and default BuildKit network
+        timeoutInMinutes: 4
