@@ -10,59 +10,216 @@ pr:
       - dev
       - main
 
+parameters:
+  - name: publishReleaseImage
+    displayName: Build and publish a trusted release image (requires approved ACR-only WIF)
+    type: boolean
+    default: false
+
 pool:
   vmImage: ubuntu-24.04
 
 variables:
   UV_CACHE_DIR: '$(Pipeline.Workspace)/.uv-cache'
+  ciDefinitionId: '1'
+  expectedSubscriptionId: '99ab2920-ca72-45a1-9f21-a21e36ba1e02'
+  acrName: verikybacrps2026
+  imageRepository: verikyb-backend
 
-steps:
-  - checkout: self
-    persistCredentials: false
+# A successful Checks job saves the host cache even if a later image build fails.
+stages:
+  - stage: Checks
+    jobs:
+      - job: Quality
+        steps:
+          - checkout: self
+            persistCredentials: false
 
-  - task: UsePythonVersion@0
-    name: selectPython
-    displayName: Use Python 3.14
-    inputs:
-      versionSpec: '3.14'
-      architecture: x64
+          - task: UsePythonVersion@0
+            name: selectPython
+            displayName: Use Python 3.14
+            inputs:
+              versionSpec: '3.14'
+              architecture: x64
 
-  - script: python -m pip install uv==0.12.5
-    displayName: Install uv 0.12.5
+          - script: python -m pip install uv==0.12.5
+            displayName: Install uv 0.12.5
 
-  - task: Cache@2
-    displayName: Restore uv dependency cache
-    inputs:
-      key: '"uv-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "uv-0.12.5" | "python-$(selectPython.pythonLocation)" | uv.lock'
-      path: '$(UV_CACHE_DIR)'
+          - task: Cache@2
+            displayName: Restore uv dependency cache
+            inputs:
+              key: '"uv-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "uv-0.12.5" | "python-$(selectPython.pythonLocation)" | uv.lock'
+              path: '$(UV_CACHE_DIR)'
 
-  - script: uv sync --locked --python "$(selectPython.pythonLocation)/bin/python"
-    displayName: Install locked dependencies
-    env:
-      UV_HTTP_CONNECT_TIMEOUT: '60'
-      UV_HTTP_TIMEOUT: '120'
-      UV_HTTP_RETRIES: '5'
+          - script: uv sync --locked --python "$(selectPython.pythonLocation)/bin/python"
+            displayName: Install locked dependencies
+            env:
+              UV_HTTP_CONNECT_TIMEOUT: '60'
+              UV_HTTP_TIMEOUT: '120'
+              UV_HTTP_RETRIES: '5'
 
-  - script: uv run --no-sync ruff check .
-    displayName: Check lint
+          - script: uv run --no-sync ruff check .
+            displayName: Check lint
 
-  - script: uv run --no-sync ruff format --check .
-    displayName: Check formatting
+          - script: uv run --no-sync ruff format --check .
+            displayName: Check formatting
 
-  - script: uv run --no-sync mypy
-    displayName: Check types
+          - script: uv run --no-sync mypy
+            displayName: Check types
 
-  - script: uv run --no-sync pytest
-    displayName: Run tests
-    env:
-      PYTEST_ADDOPTS: '--junitxml=$(Common.TestResultsDirectory)/pytest.xml'
+          - script: uv run --no-sync pytest
+            displayName: Run tests
+            env:
+              PYTEST_ADDOPTS: '--junitxml=$(Common.TestResultsDirectory)/pytest.xml'
 
-  - task: PublishTestResults@2
-    displayName: Publish pytest results
-    condition: succeededOrFailed()
-    inputs:
-      testResultsFormat: JUnit
-      testResultsFiles: pytest.xml
-      searchFolder: '$(Common.TestResultsDirectory)'
-      failTaskOnFailedTests: true
-      testRunTitle: VeriKYB pytest
+          - task: PublishTestResults@2
+            displayName: Publish pytest results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: pytest.xml
+              searchFolder: '$(Common.TestResultsDirectory)'
+              failTaskOnFailedTests: true
+              testRunTitle: VeriKYB pytest
+
+          - script: uv run --no-sync pytest deploy/ci deploy/azure
+            displayName: Verify release provenance, caching and private runtime gates offline
+            env:
+              PYTEST_ADDOPTS: '--junitxml=$(Common.TestResultsDirectory)/devops.xml'
+
+          - task: PublishTestResults@2
+            displayName: Publish DevOps regression results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: devops.xml
+              searchFolder: '$(Common.TestResultsDirectory)'
+              failTaskOnFailedTests: true
+              testRunTitle: VeriKYB DevOps verification
+
+  # Credential-bearing tasks do not enter a PR or an untrusted branch's plan.
+  # Server-side service-connection checks remain mandatory; YAML is not an auth boundary.
+  - ${{ if and(eq(parameters.publishReleaseImage, true), ne(variables['Build.Reason'], 'PullRequest'), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.SourceBranch'], 'refs/heads/dev'))) }}:
+      - stage: Release_image
+        displayName: Build once, smoke-test and publish the verified image
+        dependsOn: Checks
+        condition: succeeded()
+        jobs:
+          - job: BuildImage
+            displayName: Build and smoke-test without Azure credentials
+            timeoutInMinutes: 45
+            steps:
+              - checkout: self
+                clean: true
+                persistCredentials: false
+              - task: Cache@2
+                displayName: Restore platform-specific BuildKit layer cache
+                inputs:
+                  key: '"docker-layers-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "linux-amd64-python314-bookworm-uv0125" | Dockerfile | pyproject.toml | uv.lock | README.md | "$(Build.SourceVersion)"'
+                  restoreKeys: |
+                    "docker-layers-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "linux-amd64-python314-bookworm-uv0125" | Dockerfile | pyproject.toml | uv.lock | README.md
+                  path: $(Pipeline.Workspace)/docker-cache
+              - bash: bash deploy/ci/build_image.sh
+                displayName: Build production image once and verify local HTTP endpoints
+                env:
+                  CI_DEFINITION_ID: $(ciDefinitionId)
+                  EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
+                  ACR_NAME: $(acrName)
+                  IMAGE_REPOSITORY: $(imageRepository)
+                  BUILD_IMAGE_TAG: verikyb-backend:ci-$(Build.BuildId)-$(System.JobAttempt)
+                  BUILD_CACHE_DIR: $(Pipeline.Workspace)/docker-cache
+                  BUILD_EVIDENCE_DIR: $(Pipeline.Workspace)/ci-image-build
+                  IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
+              - task: PublishPipelineArtifact@1
+                displayName: Hand off the tested image to the isolated publisher job
+                inputs:
+                  targetPath: $(Pipeline.Workspace)/ci-image-build
+                  artifact: ci-image-build
+
+          - job: PublishImage
+            displayName: Publish the same tested image without running application code
+            dependsOn: BuildImage
+            condition: succeeded()
+            timeoutInMinutes: 25
+            steps:
+              - checkout: self
+                clean: true
+                persistCredentials: false
+              - download: current
+                artifact: ci-image-build
+              - bash: |
+                  set -euo pipefail
+                  python3 -B deploy/ci/image_evidence.py validate-build
+                  docker load --input "$IMAGE_ARCHIVE" >/dev/null
+                  python3 - <<'PY'
+                  import json
+                  import os
+                  import subprocess
+                  from pathlib import Path
+
+                  evidence = json.loads((Path(os.environ["BUILD_EVIDENCE_DIR"]) / "build-image.json").read_text())
+                  image = json.loads(subprocess.check_output(["docker", "image", "inspect", evidence["imageTag"]], text=True))[0]
+                  labels = image["Config"].get("Labels") or {}
+                  if not (image["Id"] == evidence["buildImageId"] and image["Config"]["User"] == "10001:10001"
+                          and image["Os"] == "linux" and image["Architecture"] == "amd64"
+                          and labels.get("org.opencontainers.image.revision") == evidence["sourceCommit"]
+                          and labels.get("verikyb.ci.runId") == str(evidence["ciRunId"])
+                          and labels.get("verikyb.ci.definitionId") == str(evidence["ciDefinitionId"])):
+                      raise SystemExit("Loaded image differs from the verified CI build.")
+                  PY
+                displayName: Verify archive, exact source and image identity before Azure login
+                env:
+                  CI_DEFINITION_ID: $(ciDefinitionId)
+                  EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
+                  ACR_NAME: $(acrName)
+                  IMAGE_REPOSITORY: $(imageRepository)
+                  BUILD_EVIDENCE_DIR: $(Pipeline.Workspace)/ci-image-build
+                  IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
+              - task: AzureCLI@2
+                displayName: Push the tested image and resolve its immutable ACR digest
+                inputs:
+                  # Deliberately not an invented existing connection. Publishing stays off
+                  # until an administrator approves an ACR-only WIF and supplies its literal name.
+                  azureSubscription: 'REPLACE_WITH_VERIFIED_ACR_ONLY_WIF'
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  visibleAzLogin: false
+                  addSpnToEnvironment: false
+                  inlineScript: |
+                    set -euo pipefail
+                    selected=$(az account show --query id -o tsv --only-show-errors)
+                    [[ "${selected,,}" == "${EXPECTED_SUBSCRIPTION,,}" ]] || { echo "Unexpected subscription."; exit 1; }
+                    server=$(az acr show --name "$ACR_NAME" --query loginServer -o tsv --only-show-errors)
+                    [[ "$server" == "verikybacrps2026.azurecr.io" ]] || { echo "Unexpected registry."; exit 1; }
+                    export REGISTRY="$server"
+                    local_tag=$(python3 -c 'import json,os; from pathlib import Path; print(json.loads((Path(os.environ["BUILD_EVIDENCE_DIR"])/"build-image.json").read_text())["imageTag"])')
+                    tagged="${server}/${IMAGE_REPOSITORY}:ci-${BUILD_BUILDID}-p${SYSTEM_JOBATTEMPT}"
+                    export DOCKER_CONFIG
+                    DOCKER_CONFIG=$(mktemp -d "$AGENT_TEMPDIRECTORY/verikyb-acr.XXXXXX")
+                    cleanup() {
+                      docker logout "$server" >/dev/null 2>&1 || true
+                      rm -rf -- "$DOCKER_CONFIG"
+                    }
+                    trap cleanup EXIT
+                    az acr login --name "$ACR_NAME" --only-show-errors
+                    docker tag "$local_tag" "$tagged"
+                    docker push "$tagged"
+                    export IMAGE_DIGEST
+                    IMAGE_DIGEST=$(az acr repository show --name "$ACR_NAME" \
+                      --image "${IMAGE_REPOSITORY}:ci-${BUILD_BUILDID}-p${SYSTEM_JOBATTEMPT}" \
+                      --query digest -o tsv --only-show-errors)
+                    [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid registry digest."; exit 1; }
+                    python3 -B deploy/ci/image_evidence.py record-push
+                env:
+                  CI_DEFINITION_ID: $(ciDefinitionId)
+                  EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
+                  ACR_NAME: $(acrName)
+                  IMAGE_REPOSITORY: $(imageRepository)
+                  BUILD_EVIDENCE_DIR: $(Pipeline.Workspace)/ci-image-build
+                  IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
+                  CI_IMAGE_DIR: $(Pipeline.Workspace)/ci-image
+              - task: PublishPipelineArtifact@1
+                displayName: Publish CI image provenance (overall CI result is checked by CD)
+                inputs:
+                  targetPath: $(Pipeline.Workspace)/ci-image
+                  artifact: ci-image
