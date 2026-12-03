@@ -34,7 +34,7 @@ pool:
 
 stages:
   - stage: Build
-    displayName: Verify CI, build and publish immutable release
+    displayName: Verify the selected CI image and prepare immutable release
     jobs:
       - job: Image
         timeoutInMinutes: 45
@@ -132,6 +132,7 @@ stages:
 
                   run = get(f"build/builds/{run_id}", **{"api-version": "7.1"})
                   validate_ci(run, definition, commit, branch, os.environ["BUILD_REPOSITORY_ID"])
+                  require(run.get("id") == run_id, "CI API returned a different run.")
                   qa_requested = os.environ["PROMOTE_QA"].casefold() == "true"
                   for name in (["verikyb-dev", "verikyb-qa"] if qa_requested else ["verikyb-dev"]):
                       response = get("distributedtask/environments", name=name, **{"api-version": "7.1"})
@@ -156,6 +157,7 @@ stages:
                   release = {
                       "ciRunId": run_id, "ciDefinitionId": definition,
                       "ciStatus": run["status"], "ciResult": run["result"],
+                      "ciReason": run["reason"],
                       "sourceCommit": commit, "sourceBranch": branch,
                       "sourceTree": tree, "sourceRepository": "APLonly/verikyb",
                       "repositoryId": os.environ["BUILD_REPOSITORY_ID"],
@@ -180,6 +182,52 @@ stages:
               PROMOTE_QA: '${{ parameters.promoteQa }}'
               SYNC_UAT: '${{ parameters.syncUat }}'
               RELEASE_DIR: $(Pipeline.Workspace)/release
+
+          - task: DownloadPipelineArtifact@2
+            displayName: Download image provenance from the exact successful CI run
+            inputs:
+              buildType: specific
+              project: $(System.TeamProjectId)
+              definition: $(ciDefinitionId)
+              buildVersionToDownload: specific
+              pipelineId: '${{ parameters.ciRunId }}'
+              artifactName: ci-image
+              targetPath: $(Pipeline.Workspace)/ci-image
+
+          - bash: |
+              set -euo pipefail
+              python3 - <<'PY'
+              import hashlib
+              import json
+              import os
+              import sys
+              from pathlib import Path
+
+              source = Path(os.environ["BUILD_SOURCESDIRECTORY"])
+              sys.path.insert(0, str(source / "deploy" / "ci"))
+              from image_evidence import read_json, validate_ci_image
+
+              path = Path(os.environ["RELEASE_DIR"]) / "release.json"
+              release = read_json(path)
+              evidence_path = Path(os.environ["CI_IMAGE_DIR"]) / "ci-image.json"
+              evidence = read_json(evidence_path)
+              # Only allow image fields from CI; CD owns its run IDs and approval flags.
+              verified = validate_ci_image(evidence, release, source)
+              allowed = {"registry", "imageRepository", "digest", "imageReference",
+                         "buildImageId", "ciDockerfileSha256", "ciLockfileSha256"}
+              if set(verified) != allowed:
+                  raise SystemExit("Unexpected image-evidence fields; refusing release override.")
+              release.update(verified)
+              release["ciImageEvidenceSha256"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+              release["privateProbeImage"] = os.environ["PRIVATE_PROBE_IMAGE"]
+              path.write_text(json.dumps(release, indent=2), encoding="utf-8")
+              print("Verified CI-produced immutable image:", release["imageReference"])
+              PY
+            displayName: Bind CI image evidence to the exact source and this CD session
+            env:
+              RELEASE_DIR: $(Pipeline.Workspace)/release
+              CI_IMAGE_DIR: $(Pipeline.Workspace)/ci-image
+              PRIVATE_PROBE_IMAGE: $(privateProbeImage)
 
           # Generate a shared deployment helper inside this run's release artifact.
           # QA executes the same helpers and digest; it never rebuilds the image.
@@ -241,6 +289,9 @@ stages:
                   return json.loads(result.stdout)
 
               def validate_release(release, environment):
+                  require(release.get("ciStatus") == "completed" and release.get("ciResult") == "succeeded"
+                          and re.fullmatch(r"[0-9a-f]{64}", release.get("ciImageEvidenceSha256", "")) is not None,
+                          "Verified successful CI image evidence is required; CD cannot build a replacement.")
                   require(release["sourceCommit"] == environment["BUILD_SOURCEVERSION"], "Release commit mismatch.")
                   require(release["sourceBranch"] == environment["BUILD_SOURCEBRANCH"], "Release branch mismatch.")
                   require(re.fullmatch(r"[0-9a-f]{40}", release.get("sourceTree", "")) is not None,
@@ -445,12 +496,25 @@ stages:
               if __name__ == "__main__":
                   main()
               PY
+              python3 - <<'PY'
+              import hashlib
+              import json
+              import os
+              from pathlib import Path
+
+              directory = Path(os.environ["RELEASE_DIR"])
+              path = directory / "release.json"
+              release = json.loads(path.read_text(encoding="utf-8"))
+              for name, key in (("deploy.py", "deploymentHelperSha256"), ("private_probe.py", "privateProbeHelperSha256")):
+                  release[key] = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+              path.write_text(json.dumps(release, indent=2), encoding="utf-8")
+              PY
             displayName: Prepare shared update-only deployment helper
             env:
               RELEASE_DIR: $(Pipeline.Workspace)/release
 
           - task: AzureCLI@2
-            displayName: Build, smoke-test, push and record image digest
+            displayName: Confirm the CI digest exists in the expected ACR (no rebuild)
             inputs:
               azureSubscription: 'verikyb-azure-wif'
               scriptType: bash
@@ -460,93 +524,23 @@ stages:
               inlineScript: |
                 set -euo pipefail
                 selected=$(az account show --query id -o tsv --only-show-errors)
-                [[ "${selected,,}" == "${EXPECTED_SUBSCRIPTION,,}" ]] \
-                  || { echo "Unexpected Azure subscription."; exit 1; }
+                [[ "${selected,,}" == "${EXPECTED_SUBSCRIPTION,,}" ]] || { echo "Unexpected subscription."; exit 1; }
                 server=$(az acr show --name "$ACR_NAME" --query loginServer -o tsv --only-show-errors)
-                tag="ado-${SYSTEM_TEAMPROJECTID}-${BUILD_BUILDID}-${SYSTEM_JOBATTEMPT}"
-                tagged="${server}/${IMAGE_REPOSITORY}:${tag}"
-                export DOCKER_CONFIG
-                DOCKER_CONFIG=$(mktemp -d)
-                container_id=""
-                cleanup() {
-                  if [[ -n "$container_id" ]]; then
-                    docker rm --force "$container_id" >/dev/null 2>&1 || true
-                  fi
-                  docker logout "$server" >/dev/null 2>&1 || true
-                  rm -rf -- "$DOCKER_CONFIG"
-                }
-                trap cleanup EXIT
-                docker build --pull --file Dockerfile \
-                  --label "org.opencontainers.image.revision=${BUILD_SOURCEVERSION}" --tag "$tagged" .
-                [[ "$(docker image inspect "$tagged" --format '{{.Config.User}}')" == "10001:10001" ]] \
-                  || { echo "Unexpected runtime user."; exit 1; }
-                docker image inspect "$tagged" --format 'SizeBytes={{.Size}}'
-                container_id=$(docker run --detach --publish 127.0.0.1::8000 "$tagged")
-                export BASE_URL="http://$(docker port "$container_id" 8000/tcp)"
-                python3 - <<'PY'
-                import json
-                import os
-                import time
-                import urllib.error
-                import urllib.request
-
-                base = os.environ["BASE_URL"].strip()
-                for attempt in range(90):
-                    try:
-                        with urllib.request.urlopen(base + "/health", timeout=2) as response:
-                            if response.status == 200 and json.load(response).get("status") == "ok":
-                                break
-                    except (urllib.error.URLError, TimeoutError, ConnectionResetError, ValueError):
-                        pass
-                    time.sleep(1)
-                else:
-                    raise SystemExit("Local image /health did not pass.")
-                with urllib.request.urlopen(base + "/openapi.json", timeout=10) as response:
-                    schema = json.load(response)
-                    if response.status != 200 or not schema.get("openapi") or "/health" not in schema.get("paths", {}):
-                        raise SystemExit("OpenAPI smoke test failed.")
-                with urllib.request.urlopen(base + "/docs", timeout=10) as response:
-                    if response.status != 200 or b"swagger-ui" not in response.read():
-                        raise SystemExit("Swagger smoke test failed.")
-                print("Local /health, /openapi.json and /docs passed.")
-                PY
-                docker rm --force "$container_id" >/dev/null
-                container_id=""
-                az acr login --name "$ACR_NAME" --only-show-errors
-                docker push "$tagged"
-                digest=$(az acr repository show --name "$ACR_NAME" --image "${IMAGE_REPOSITORY}:${tag}" \
+                [[ "$server" == "verikybacrps2026.azurecr.io" ]] || { echo "Unexpected registry."; exit 1; }
+                digest=$(python3 -c 'import json,os; from pathlib import Path; print(json.loads((Path(os.environ["RELEASE_DIR"])/"release.json").read_text())["digest"])')
+                [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid image digest."; exit 1; }
+                observed=$(az acr repository show --name "$ACR_NAME" --image "${IMAGE_REPOSITORY}@${digest}" \
                   --query digest -o tsv --only-show-errors)
-                [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid registry digest."; exit 1; }
-                export REGISTRY="$server" IMAGE_TAG="$tag" IMAGE_DIGEST="$digest"
-                python3 - <<'PY'
-                import hashlib
-                import json
-                import os
-                from pathlib import Path
-
-                directory = Path(os.environ["RELEASE_DIR"])
-                path = directory / "release.json"
-                release = json.loads(path.read_text(encoding="utf-8"))
-                release.update({
-                    "registry": os.environ["REGISTRY"], "imageRepository": os.environ["IMAGE_REPOSITORY"],
-                    "imageTag": os.environ["IMAGE_TAG"], "digest": os.environ["IMAGE_DIGEST"],
-                    "deploymentHelperSha256": hashlib.sha256((directory / "deploy.py").read_bytes()).hexdigest(),
-                    "privateProbeHelperSha256": hashlib.sha256((directory / "private_probe.py").read_bytes()).hexdigest(),
-                    "privateProbeImage": os.environ["PRIVATE_PROBE_IMAGE"],
-                })
-                release["imageReference"] = f'{release["registry"]}/{release["imageRepository"]}@{release["digest"]}'
-                path.write_text(json.dumps(release, indent=2), encoding="utf-8")
-                print("Immutable release image:", release["imageReference"])
-                PY
+                [[ "$observed" == "$digest" ]] || { echo "CI image is missing or differs; rebuilding in CD is prohibited."; exit 1; }
+                echo "Verified CI digest in ACR; no image build, dependency installation or image push in CD."
             env:
               EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
               ACR_NAME: $(acrName)
               IMAGE_REPOSITORY: $(imageRepository)
               RELEASE_DIR: $(Pipeline.Workspace)/release
-              PRIVATE_PROBE_IMAGE: $(privateProbeImage)
 
           - task: PublishPipelineArtifact@1
-            displayName: Publish immutable image, CI evidence and deployment helper
+            displayName: Publish digest, verified CI provenance and CD-owned deployment helper
             inputs:
               targetPath: $(Pipeline.Workspace)/release
               artifact: release
