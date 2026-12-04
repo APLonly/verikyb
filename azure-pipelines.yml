@@ -180,7 +180,7 @@ stages:
                 inputs:
                   # Deliberately not an invented existing connection. Publishing stays off
                   # until an administrator approves an ACR-only WIF and supplies its literal name.
-                  azureSubscription: 'REPLACE_WITH_VERIFIED_ACR_ONLY_WIF'
+                  azureSubscription: 'verikyb-acr-push-wif'
                   scriptType: bash
                   scriptLocation: inlineScript
                   visibleAzLogin: false
