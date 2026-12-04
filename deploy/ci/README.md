@@ -21,8 +21,12 @@ diagnostic pipeline remains useful; these changes do not run it or claim to
 resolve the underlying network fault.
 
 Moving the application build to trusted CI removes dependency downloads from CD.
-A cold CI build can still fail if its network cannot reach a required package.
-Such a run must not produce an eligible release.
+The December 4 cold-build failure downloading `langchain-core` also shows that
+Docker layer caching alone cannot make the first dependency installation reliable.
+The verified wheel bundle below moves package downloads to a separate host-side
+preparation job and disables networking for Docker dependency installation. A
+first bundle preparation can still fail if its host cannot reach PyPI; that run
+must not produce an eligible release.
 
 ## Release flow
 
@@ -32,8 +36,10 @@ Such a run must not produce an eligible release.
    CI for the intended protected `dev` or `main` commit with
    `publishReleaseImage=true`. The default remains `false`, so a normal
    quality-only CI run has no release image to deploy.
-3. Run the production Docker build and `/health`, `/docs` and `/openapi.json`
-   smoke checks in a job without Azure credentials. Build the application image
+3. Prepare a lock-hashed, target-compatible wheel bundle without Azure credentials
+   and hand it off using the same run's `ci-dependency-seed` artifact.
+   A separate credential-free job consumes it for the production Docker build and
+   `/health`, `/docs` and `/openapi.json` smoke checks. Build the application image
    once and publish the `ci-image-build` transfer artifact containing the Docker
    archive and its evidence.
 4. A fresh publisher job verifies the selected source, archive and image metadata,
@@ -54,7 +60,9 @@ Such a run must not produce an eligible release.
 
 ```mermaid
 flowchart LR
-  Q[CI quality checks] --> B[Credential-free build and smoke tests]
+  Q[CI quality checks] --> W[Credential-free verified wheel preparation]
+  W --> S[ci-dependency-seed and reusable wheel cache]
+  S --> B[Credential-free offline build and smoke tests]
   B --> T[ci-image-build archive and evidence]
   T --> P[Fresh authorized publisher job]
   P --> R[ACR image by digest]
@@ -80,13 +88,12 @@ they must not be accepted from an arbitrary producer JSON file.
 
 ## Separate approval and permissions
 
-The proposed CI publisher contains the literal placeholder
-`REPLACE_WITH_VERIFIED_ACR_ONLY_WIF`. It is deliberately not a claim that a new
-service connection exists. Before enabling publishing:
+The CI publisher uses the separately verified, explicitly authorized
+`verikyb-acr-push-wif` service connection. Publishing remains disabled by default.
+Before enabling publishing, review these server-side permissions and checks:
 
-1. Separately approve and configure a verified build-only workload identity
-   federation service connection, then replace the placeholder with its exact
-   literal name through the normal PR process.
+1. Preserve the literal build-only workload identity federation connection name.
+   Its authorization does not imply broader deployment permissions.
 2. Grant only the registry access required for the publisher: `AcrPush` and any
    required registry metadata Reader access, scoped to
    `verikybacrps2026`. Do not grant app deployment permissions, resource-group or
@@ -124,6 +131,7 @@ pipeline administrator.
 | Cache | Purpose and boundary |
 | --- | --- |
 | CI host uv Cache@2 | Reuses uv downloads for locked host dependency installation. Key includes OS, architecture, Python, uv and `uv.lock`. Always run the locked sync and quality checks. |
+| Verified wheel bundle Cache@2 | Stores original wheel archives, exact locked requirements and a manifest. Key binds the lockfile, project and preparer to CPython 3.14, Linux amd64 and Debian Bookworm compatibility. Every restored wheel is rechecked against `uv.lock`. |
 | BuildKit local layer Cache@2 | Explicitly exports/imports Docker build layers across fresh hosted agents. The Docker builder and its cache directory are separate from the host uv cache. |
 | ACR release image | Required immutable release artifact. CD verifies and deploys it; it is not a disposable dependency cache. |
 
@@ -131,32 +139,80 @@ The Docker layer cache uses a per-commit key with a constrained dependency-input
 restore prefix. BuildKit also validates the actual Dockerfile, base and context
 inputs; a restored cache is never an instruction to trust a stale image. A new
 commit can save updated cache content because Azure cache entries are immutable.
-Each cache is saved only after its owning job succeeds. Do not skip a locked
-sync or a security/test check just because Cache@2 reports a hit.
+Each cache is saved only after its owning job succeeds. The wheel preparation
+job completes before Docker builds, so its cache can survive a later build or
+smoke-test failure. If preparation itself fails, its incomplete download is
+removed and Cache@2 does not save it. Cache entries are immutable; a malformed
+nonempty entry fails closed and needs a reviewed key rotation. Do not skip a
+locked sync or a security/test check just because Cache@2 reports a hit.
 
-`UV_NO_CACHE=1` remains in the Docker builder. It disables persistent uv cache
-reuse, so merely adding a uv cache mount would not help. It does not disable
-reuse of a complete Docker dependency layer. `UV_LINK_MODE=copy` and both locked
-production sync commands remain unchanged.
+The Quality and image jobs use separate fresh hosted machines. Quality's uv
+cache is not automatically present in Docker. Previously, `UV_NO_CACHE=1` also
+made each Docker uv invocation use a temporary cache; adding a BuildKit cache
+mount without initializing it would still be cold. A local layer export becomes
+available only after a successful build. The new wheel bundle is explicit input
+to a fresh builder rather than an assumed cache-mount side effect.
 
-The host `.venv` is not copied into the image. Ubuntu host and Debian builder
-glibc/Python/platform differences can change which wheels are compatible. A host
-cache hit therefore does not prove that an offline Docker installation can
-succeed. No offline wheel-bundle guarantee is introduced.
+`prepare_wheelhouse.py` requires selected host CPython 3.14 on Linux amd64 and
+uv 0.12.5. It exports locked production requirements offline, then uses pip's
+hash-required, binary-only download mode with explicit CPython 3.14 and
+manylinux x86_64 platforms through glibc 2.36. Downloads occur only on a confirmed
+empty/missing bundle. Each raw wheel must match an approved `uv.lock` filename,
+size and SHA-256 and belong to the production requirements. Symlinks, malformed
+manifests, unexpected files, incompatible wheels and stale source hashes fail
+closed. Before either a new bundle or a restored bundle is accepted, a separate
+180-second binary-only, hash-required pip resolution uses `--no-index` and only
+the local bundle, copying into an owned temporary directory. This catches
+incomplete bundles even if their manifest omits a missing wheel. Download
+preparation has a separate 1,200-second supervisor. Global/user pip configuration
+and keyring access are disabled; command failures do not expose proxy details.
 
-Caches can miss after lockfile, Dockerfile, dependency-input, platform or tool
-changes, eviction, expiry or a new visible branch scope. A cold build still
-downloads packages and may fail. There is no promise that a dependency will be
-downloaded only once forever. Azure scopes PR cache writes separately from
-trusted target-branch caches; retain that isolation and avoid publishing caches
-that contain credentials or application secrets.
+The host `.venv` and private uv cache layout are never copied. Repacking uv's
+unpacked wheel cache would lose the original archive hash. Ubuntu's newer glibc
+can also select wheels that fail on Debian Bookworm; target platform restrictions
+avoid importing such host-specific native dependencies. A separate wheel cache
+therefore incurs a first download but provides independently verified archives.
+
+Docker receives the bundle through the `dependency_wheels` named build context.
+It freshly exports requirements, verifies the manifest and raw wheels, creates
+its own environment, and runs `uv pip sync --offline --require-hashes` against
+the bundle with `--no-index`. Both dependency installation and the subsequent
+`uv sync --locked --offline` checks use `RUN --network=none`. The local project
+build also stays offline; uv 0.12.5 includes a compatible bundled `uv_build`
+backend for the existing project requirement. Missing platform dependencies or
+future incompatible build-backend requirements stop the build. There is no
+online Docker fallback and no claim that a manifest alone proves completeness.
+
+For an approved local Linux amd64 validation session with Python 3.14 and uv
+0.12.5 already selected, the equivalent preparation/build commands are:
+
+```bash
+bundle="$(mktemp -d "${TMPDIR:-/tmp}/verikyb-wheels.XXXXXX")"
+python deploy/ci/prepare_wheelhouse.py prepare --directory "$bundle"
+docker buildx build --platform linux/amd64 \
+  --build-context "dependency_wheels=$bundle" \
+  --load --tag verikyb-backend:offline-review .
+```
+
+The Dockerfile now requires this verified context; a bare `docker build .` has no
+approved dependency input and must fail rather than silently contact PyPI. Review
+and remove the temporary local bundle after validation; CI retains its cache for
+the post-job save. Registry base-image/frontend pulls and Debian runtime-library
+installation still require network access. Only the Python installation RUNs
+claim offline operation.
+
+Caches can miss after input/tool/platform changes, eviction, expiry or a new
+visible branch scope. A cold preparation needs PyPI access and may still fail;
+there is no promise that a package is downloaded only once forever. Azure scopes
+PR cache writes separately from trusted target-branch caches; retain that
+isolation and never cache credentials or application secrets.
 
 ## Alternatives considered
 
 | Approach | Decision |
 | --- | --- |
-| A. Trusted CI pushes one verified image to ACR; CD consumes its digest | Preferred and prepared here. Publishing stays disabled until the build-only WIF name, permissions and server-side protections are approved. |
-| B. CI publishes a verified Docker archive or an offline wheel bundle when it cannot push | An archive handoff to CD could preserve a single application build using existing CD authorization, but adds a large transfer and delays the registry digest until CD pushes. A wheel bundle needs explicit platform/build-backend completeness and does not by itself avoid rebuilding. These are alternatives, not automatic fallbacks implemented here. |
+| A. Trusted CI pushes one verified image to ACR; CD consumes its digest | Preserved. The verified wheel bundle is consumed only during CI's single application build; CD never installs dependencies or rebuilds. Publishing remains disabled by default. |
+| B. Hand a Docker archive or wheel bundle to CD when CI cannot push | Not implemented. No fallback bypasses the isolated publisher or immutable image provenance. The wheel bundle is an explicit CI build input rather than a release image. |
 | C. External BuildKit registry cache | Deferred. It needs a compatible builder, explicit export/import, trust separation and ACR storage/cleanup review. The prepared local layer cache avoids adding registry cache data. |
 
 ## Cost, retention and cleanup

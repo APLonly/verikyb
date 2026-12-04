@@ -82,7 +82,7 @@ def test_malformed_nonempty_cache_is_rejected_without_deletion(helper, tmp_path,
 
 @pytest.mark.parametrize("hit", [False, True])
 def test_build_cache_hit_and_miss_both_build_once_without_skipping_installs(helper, tmp_path, hit):
-    args = helper["build_arguments"]("owned-builder", "verikyb-backend:ci-10-1", COMMIT, "1", "10", tmp_path / "cache", tmp_path / "export", hit)
+    args = helper["build_arguments"]("owned-builder", "verikyb-backend:ci-10-1", COMMIT, "1", "10", tmp_path / "cache", tmp_path / "export", hit, tmp_path / "wheels")
     assert args[:3] == ["docker", "buildx", "build"]
     assert args.count("build") == 1
     assert args[args.index("--platform") + 1] == "linux/amd64"
@@ -95,6 +95,7 @@ def test_build_cache_hit_and_miss_both_build_once_without_skipping_installs(help
     assert "--network=host" not in args
     assert "org.opencontainers.image.revision=" + COMMIT in args
     assert "org.opencontainers.image.source=https://github.com/APLonly/verikyb" in args
+    assert args[args.index("--build-context") + 1] == "dependency_wheels=" + str(tmp_path / "wheels")
 
 
 def test_scope_rejects_outside_root_and_relative_targets(helper, tmp_path):
@@ -140,6 +141,9 @@ def configured_main(helper, tmp_path, monkeypatch, cache_hit=False, smoke_failur
     if cache_hit:
         write_cache(cache)
     evidence = workspace / "build"
+    wheelhouse = workspace / "wheelhouse"
+    wheelhouse.mkdir()
+    helper["verify_dependencies"] = Mock()
     values = {
         "BUILD_REASON": "Manual",
         "BUILD_SOURCEBRANCH": "refs/heads/main",
@@ -154,6 +158,7 @@ def configured_main(helper, tmp_path, monkeypatch, cache_hit=False, smoke_failur
         "PIPELINE_WORKSPACE": str(workspace),
         "BUILD_CACHE_DIR": str(cache),
         "BUILD_EVIDENCE_DIR": str(evidence),
+        "BUILD_WHEELHOUSE_DIR": str(wheelhouse),
         "IMAGE_ARCHIVE": str(evidence / "image.tar"),
         "AGENT_TEMPDIRECTORY": str(temporary),
         "BUILD_SOURCESDIRECTORY": str(sources),
@@ -213,6 +218,7 @@ def test_full_build_flow_exports_archive_evidence_and_only_own_cleanup(helper, t
     assert os.environ["BUILD_IMAGE_ID"] == IMAGE_ID
     assert os.environ["BUILD_IMAGE_PLATFORM"] == "linux/amd64"
     assert os.environ["BUILD_RUNTIME_USER"] == "10001:10001"
+    helper["verify_dependencies"].assert_called_once()
 
 
 def test_failed_smoke_cleans_container_but_never_archives_or_rotates(helper, tmp_path, monkeypatch):
@@ -225,6 +231,42 @@ def test_failed_smoke_cleans_container_but_never_archives_or_rotates(helper, tmp
     assert not (evidence / "smoke.json").exists()
     assert (cache / "index.json").read_bytes() == before
     assert list(temporary.iterdir()) == []
+    assert not list(cache.parent.glob("verikyb-cache-export-*"))
+
+
+@pytest.mark.parametrize("kind", ["missing", "invalid"])
+def test_bad_dependency_bundle_prevents_any_docker_operation(helper, tmp_path, monkeypatch, kind):
+    calls, _cache, evidence, temporary = configured_main(helper, tmp_path, monkeypatch)
+    if kind == "missing":
+        Path(os.environ["BUILD_WHEELHOUSE_DIR"]).rmdir()
+    else:
+        helper["verify_dependencies"] = Mock(side_effect=SystemExit("Invalid dependency bundle"))
+    with pytest.raises(SystemExit):
+        helper["main"]()
+    assert not any(call[0] == "docker" for call in calls)
+    assert not evidence.exists()
+    assert not list(temporary.iterdir())
+
+
+def test_failed_offline_build_removes_only_own_builder_and_never_publishes(helper, tmp_path, monkeypatch):
+    calls, cache, evidence, temporary = configured_main(helper, tmp_path, monkeypatch, cache_hit=True)
+    previous = (cache / "index.json").read_bytes()
+    command = helper["command"]
+
+    def fail_install(arguments, **kwargs):
+        if arguments[:3] == ["docker", "buildx", "build"]:
+            calls.append(arguments)
+            raise SystemExit("Offline install rejected incomplete wheel bundle")
+        return command(arguments, **kwargs)
+
+    helper["command"] = fail_install
+    with pytest.raises(SystemExit, match="incomplete wheel bundle"):
+        helper["main"]()
+    assert len([call for call in calls if call[:3] == ["docker", "buildx", "rm"]]) == 1
+    assert not any(call[:2] == ["docker", "run"] or "create-build" in call for call in calls)
+    assert not (evidence / "image.tar").exists()
+    assert (cache / "index.json").read_bytes() == previous
+    assert not list(temporary.iterdir())
     assert not list(cache.parent.glob("verikyb-cache-export-*"))
 
 
