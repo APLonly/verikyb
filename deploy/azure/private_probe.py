@@ -238,6 +238,7 @@ def _scan(state, deadline):
         f"length({container}.env || `[]`) == `0`",
         f"{container}.resources.cpu == `0.25`",
         f'{container}.resources.memory == `"0.5Gi"`',
+        f'contains(`["ContainerImage",null]`, {container}.imageType)',
     ]
     query = "{value:value[?" + selector + "].{name:name,id:id,status:properties.status,owned:(" + f"properties.template.containers[0].args[1] == {_literal(state['nonce'])}" + "),ok:(" + " && ".join(conditions) + "),fields:keys(properties.template.containers[0])},nextLink:nextLink}"
     url = state["job_url"] + "/executions" + API
@@ -321,6 +322,7 @@ def verify(configuration, revision, app_image):
     state = {**configuration, "owner": _owner(), "nonce": uuid.uuid4().hex, "target": "https://" + fqdn + "/health", "revision": name, "app_image": app_image, "hint": None, "cleaned": False}
     _atomic_write(_state_path(), state)  # Persist ownership before the non-idempotent Start.
     deadline = time.monotonic() + 300
+    pending = None
     try:
         # Exactly one Start. 202 may have no body; discover by the random nonce.
         started = _arm("post", state["job_url"] + "/start" + API, deadline, body={"containers": [_expected(state)], "initContainers": []})
@@ -335,7 +337,7 @@ def verify(configuration, revision, app_image):
                 row = rows[0]
                 execution = _execution(row, state)
                 require(state["hint"] in (None, execution), "Probe execution identity changed.")
-                require(row.get("owned") is True and row.get("ok") is True and isinstance(row.get("fields"), list) and set(row["fields"]) <= {"name", "image", "resources", "command", "args", "env"}, "Probe execution template does not match the approved private HTTP program.")
+                require(row.get("owned") is True and row.get("ok") is True and isinstance(row.get("fields"), list) and set(row["fields"]) <= {"name", "image", "resources", "command", "args", "env", "imageType"}, "Probe execution template does not match the approved private HTTP program.")
                 state["hint"] = execution
                 _atomic_write(_state_path(), state)
                 if row.get("status") == "Succeeded":
@@ -358,6 +360,14 @@ def verify(configuration, revision, app_image):
                 require(row.get("status") in ("Running", "Processing"), "Private probe execution failed, stopped or entered an unexpected state.")
             time.sleep(max(0, min(3, deadline - time.monotonic())))
         raise ProbeError("Private HTTP runtime verification timed out; no successful receipt is permitted.")
+    except ProbeError as error:
+        pending = error
+        raise
     finally:
-        # Cleanup failure also prevents a successful return/receipt.
-        cleanup()
+        # Cleanup failure also prevents a successful return/receipt, but never hides the first error.
+        try:
+            cleanup()
+        except ProbeError as cleanup_error:
+            if pending is None:
+                raise
+            raise ProbeError(f"{pending} Cleanup also failed: {cleanup_error}") from None

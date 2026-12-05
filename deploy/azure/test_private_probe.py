@@ -294,6 +294,33 @@ class ExecutionTests(OfflineCase):
         assert arm.call_count == 1
         cleanup.assert_called_once()
 
+    def test_standard_image_type_field_is_accepted(self):
+        row = self.row(fields=["name", "image", "imageType", "resources", "command", "args"])
+        with patch.object(probe, "_arm", return_value=None), patch.object(probe, "_scan", return_value=[row]):
+            assert probe.verify(self.configuration, self.revision, APP_IMAGE)["status"] == "succeeded"
+
+    def test_execution_scan_pins_image_type_against_real_arm_shape(self):
+        jmespath = pytest.importorskip("jmespath")
+        state = self.state()
+        container = {
+            "args": [state["target"], state["nonce"], state["app_image"]],
+            "command": probe.COMMAND,
+            "image": state["probe_image"],
+            "imageType": "ContainerImage",
+            "name": "probe",
+            "resources": {"cpu": 0.25, "ephemeralStorage": "", "memory": "0.5Gi"},
+        }
+        for image_type, accepted in (("ContainerImage", True), (None, True), ("CloudBuild", False)):
+            listing = {"value": [{"name": "probe-execution-one", "properties": {"status": "Running", "template": {"containers": [dict(container, imageType=image_type)], "initContainers": []}}}]}
+            with self.subTest(image_type=image_type), patch.object(probe, "_arm", side_effect=lambda *a, query=None, listing=listing, **k: jmespath.search(query, listing)):
+                assert probe._scan(state, 30)[0]["ok"] is accepted
+
+    def test_cleanup_failure_after_verify_failure_keeps_original_error(self):
+        with patch.object(probe, "_arm", return_value=None), patch.object(probe, "_scan", return_value=[self.row(fields=["name", "unknown"])]), patch.object(probe, "cleanup", side_effect=probe.ProbeError("cleanup uncertain")), pytest.raises(probe.ProbeError) as raised:
+            probe.verify(self.configuration, self.revision, APP_IMAGE)
+        assert "template does not match" in str(raised.value)
+        assert "Cleanup also failed: cleanup uncertain" in str(raised.value)
+
     def test_cleanup_failure_suppresses_successful_return(self):
         with patch.object(probe, "_arm", return_value=None), patch.object(probe, "_scan", return_value=[self.row()]), patch.object(probe, "cleanup", side_effect=probe.ProbeError("cleanup uncertain")), pytest.raises(probe.ProbeError):
             probe.verify(self.configuration, self.revision, APP_IMAGE)
