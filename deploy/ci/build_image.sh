@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -67,9 +68,19 @@ def cache_available(directory):
     return True
 
 
-def build_arguments(builder, tag, commit, definition, run, cache, exported, available):
+def verify_dependencies(directory, sources):
+    helper = sources / "deploy" / "ci" / "prepare_wheelhouse.py"
+    require(helper.is_file(), "Dependency bundle verifier is unavailable.")
+    verifier = runpy.run_path(str(helper), run_name="dependency_verifier")
+    # The build agent need not install uv. Docker independently regenerates the
+    # locked export with pinned uv before installing anything from this bundle.
+    verifier["verify"](directory, sources, requirements=directory / "requirements.txt")
+
+
+def build_arguments(builder, tag, commit, definition, run, cache, exported, available, wheelhouse):
     arguments = ["docker", "buildx", "build", "--builder", builder, "--platform", "linux/amd64",
                  "--load", "--pull", "--file", "Dockerfile", "--progress", "plain",
+                 "--build-context", "dependency_wheels=" + str(wheelhouse),
                  "--label", "org.opencontainers.image.revision=" + commit,
                  "--label", "org.opencontainers.image.source=https://github.com/APLonly/verikyb",
                  "--label", "verikyb.ci.runId=" + run,
@@ -157,6 +168,11 @@ def main():
     cache = scoped_path(environment["BUILD_CACHE_DIR"], workspace)
     evidence = scoped_path(environment["BUILD_EVIDENCE_DIR"], workspace)
     archive = scoped_path(environment["IMAGE_ARCHIVE"], workspace)
+    wheelhouse = scoped_path(environment["BUILD_WHEELHOUSE_DIR"], workspace)
+    require(wheelhouse.is_dir() and not wheelhouse.is_symlink(), "Verified dependency bundle is required; no Docker network fallback.")
+    require(all(wheelhouse != path and wheelhouse not in path.parents and path not in wheelhouse.parents for path in (cache, evidence)),
+            "Dependency bundle, cache and evidence directories must be separate.")
+    verify_dependencies(wheelhouse, Path(environment["BUILD_SOURCESDIRECTORY"]).resolve())
     require(cache != evidence and cache not in evidence.parents and evidence not in cache.parents,
             "Cache and evidence directories must be separate.")
     require(archive == evidence / "image.tar", "Image archive must use this attempt's evidence directory.")
@@ -164,7 +180,7 @@ def main():
     evidence.mkdir(parents=True, exist_ok=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
     available = cache_available(cache)
-    print("Local BuildKit cache available; Docker verifies layer keys." if available else "Local BuildKit cache miss; performing a normal locked build.", flush=True)
+    print("Local BuildKit cache available; Docker verifies layer keys." if available else "Local BuildKit cache miss; installing verified wheels with dependency networking disabled.", flush=True)
     exported = Path(tempfile.mkdtemp(prefix="verikyb-cache-export-", dir=cache.parent))
     temporary_root = Path(environment["AGENT_TEMPDIRECTORY"]).resolve()
     require(temporary_root.is_dir(), "Agent temporary directory is unavailable.")
@@ -190,7 +206,7 @@ def main():
                 # A random builder name, explicit driver and no --use preserve global builder selection.
                 command(["docker", "buildx", "create", "--name", builder, "--driver", "docker-container"])
                 created = True
-                command(build_arguments(builder, tag, commit, definition, run, cache, exported, available), timeout=1800, capture=False)
+                command(build_arguments(builder, tag, commit, definition, run, cache, exported, available, wheelhouse), timeout=1800, capture=False)
                 require(cache_available(exported), "No complete BuildKit cache was exported.")
                 command(["docker", "buildx", "rm", builder])
                 created = False

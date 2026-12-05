@@ -5,6 +5,11 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!deploy/
+deploy/**
+!deploy/ci/
+deploy/ci/**
+!deploy/ci/prepare_wheelhouse.py
 !src/
 !src/**
 !config/

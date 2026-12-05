@@ -14,7 +14,7 @@ FROM base AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /usr/local/bin/uv
 
-# Retry transient package-download failures in this build stage.
+# Raw wheels are verified against uv.lock; neither install RUN may use PyPI.
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
     UV_NO_CACHE=1 \
@@ -25,10 +25,16 @@ ENV UV_PYTHON_DOWNLOADS=never \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --no-dev --no-install-project --python /usr/local/bin/python
+COPY deploy/ci/prepare_wheelhouse.py /opt/ci/prepare_wheelhouse.py
+RUN --network=none --mount=type=bind,from=dependency_wheels,target=/bundle \
+    python /opt/ci/prepare_wheelhouse.py verify --directory /bundle --root /app \
+    && uv venv --python /usr/local/bin/python /app/.venv \
+    && uv pip sync --python /app/.venv/bin/python --offline --no-index \
+        --find-links=/bundle/wheels --require-hashes --only-binary=:all: /bundle/requirements.txt \
+    && uv sync --locked --offline --no-dev --no-install-project --python /usr/local/bin/python
 
 COPY src/ ./src/
-RUN uv sync --locked --no-dev --no-editable --python /usr/local/bin/python \
+RUN --network=none uv sync --locked --offline --no-dev --no-editable --python /usr/local/bin/python \
     && .venv/bin/python -c "import uvicorn; from verikyb.api.app import create_app; create_app()"
 
 FROM base AS runtime

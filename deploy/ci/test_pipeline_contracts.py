@@ -132,6 +132,8 @@ def test_publishing_compiles_out_for_default_pr_and_untrusted_branch(publish, re
     if not enabled:
         plan = [item for item in ci["stages"] if "stage" in item]
         assert not any(item.get("task") == "AzureCLI@2" for item in walk(plan))
+        assert not any(item.get("job") == "PrepareDependencies" for item in walk(plan))
+        assert not any("prepare_wheelhouse.py prepare" in shell for shell in shell_blocks(plan))
     else:
         assert stage["stage"] == "Release_image"
 
@@ -142,18 +144,19 @@ def test_build_and_application_checks_are_isolated_from_publisher_credentials():
     assert stage["dependsOn"] == "Checks"
     assert stage["condition"] == "succeeded()"
     jobs = {job["job"]: job for job in stage["jobs"]}
-    build, publisher = jobs["BuildImage"], jobs["PublishImage"]
+    seed, build, publisher = jobs["PrepareDependencies"], jobs["BuildImage"], jobs["PublishImage"]
+    assert build["dependsOn"] == "PrepareDependencies"
+    assert build["condition"] == "succeeded()"
     assert publisher["dependsOn"] == "BuildImage"
     assert publisher["condition"] == "succeeded()"
-    assert not any(item.get("task") == "AzureCLI@2" for item in walk(build))
-    assert not any("azureSubscription" in item for item in walk(build))
+    for job in (seed, build):
+        assert not any(item.get("task") == "AzureCLI@2" for item in walk(job))
+        assert not any("azureSubscription" in item for item in walk(job))
     azure = [item for item in walk(publisher) if item.get("task") == "AzureCLI@2"]
     assert len(azure) == 1
     connection = azure[0]["inputs"]["azureSubscription"]
-    assert isinstance(connection, str)
-    assert connection
-    assert connection != "verikyb-azure-wif"
-    assert not connection.startswith(("$(", "${{"))
+    assert connection == "verikyb-acr-push-wif"
+    assert connection == "verikyb-acr-push-wif"
     assert azure[0]["inputs"]["addSpnToEnvironment"] is False
     assert azure[0]["inputs"]["visibleAzLogin"] is False
     assert any(step.get("download") == "current" and step.get("artifact") == "ci-image-build" for step in publisher["steps"])
@@ -188,6 +191,56 @@ def test_host_and_docker_caches_are_separate_optional_accelerators():
     build_step = next(step for step in build["steps"] if "build_image.sh" in step.get("bash", ""))
     assert build_step.get("condition") in (None, "succeeded()")
     assert "UV_NO_CACHE=1" in (ROOT / "Dockerfile").read_text()
+
+
+def test_dependency_seed_is_complete_verified_and_saved_before_docker_job():
+    ci = document("azure-pipelines.yml")
+    _, stage = ci_release_stage(ci)
+    seed, build, publisher = stage["jobs"]
+    assert [job["job"] for job in stage["jobs"]] == ["PrepareDependencies", "BuildImage", "PublishImage"]
+    assert seed.get("dependsOn") is None
+    assert seed.get("condition") in (None, "succeeded()")
+    steps = seed["steps"]
+    selected = next(step for step in steps if step.get("task") == "UsePythonVersion@0")
+    assert selected["name"] == "seedPython"
+    assert selected["inputs"] == {"versionSpec": "3.14", "architecture": "x64"}
+    assert any(step.get("script") == "python -m pip install uv==0.12.5" for step in steps)
+    cache = next(step for step in steps if step.get("task") == "Cache@2")
+    assert cache["inputs"]["path"] == "$(Pipeline.Workspace)/wheelhouse"
+    assert cache["inputs"].get("restoreKeys") is None
+    for required in ('"wheelhouse-v1"', "$(Agent.OS)", "$(Agent.OSArchitecture)", '"linux-amd64-cp314-bookworm-uv0125"', "uv.lock", "pyproject.toml", "deploy/ci/prepare_wheelhouse.py"):
+        assert required in cache["inputs"]["key"]
+    assert "$(Build.SourceVersion)" not in cache["inputs"]["key"]
+    prepare = next(step for step in steps if "prepare_wheelhouse.py prepare" in step.get("bash", ""))
+    assert prepare["bash"] == '"$(seedPython.pythonLocation)/bin/python" -I -B deploy/ci/prepare_wheelhouse.py prepare --directory "$WHEELHOUSE_DIR"'
+    assert prepare.get("condition") in (None, "succeeded()")
+    assert prepare.get("continueOnError", False) is False
+    assert prepare["env"] == {"WHEELHOUSE_DIR": "$(Pipeline.Workspace)/wheelhouse", "UV_HTTP_CONNECT_TIMEOUT": "60", "UV_HTTP_TIMEOUT": "120", "UV_HTTP_RETRIES": "5"}
+    handoff = next(step for step in steps if step.get("task") == "PublishPipelineArtifact@1")
+    assert steps.index(cache) < steps.index(prepare) < steps.index(handoff)
+    assert handoff.get("condition") in (None, "succeeded()")
+    assert handoff["inputs"] == {"targetPath": "$(Pipeline.Workspace)/wheelhouse", "artifact": "ci-dependency-seed"}
+    download = next(step for step in build["steps"] if step.get("artifact") == "ci-dependency-seed")
+    build_step = next(step for step in build["steps"] if "build_image.sh" in step.get("bash", ""))
+    assert download["download"] == "current"
+    assert build["steps"].index(download) < build["steps"].index(build_step)
+    assert build_step["env"]["BUILD_WHEELHOUSE_DIR"] == "$(Pipeline.Workspace)/ci-dependency-seed"
+    assert not any(step.get("artifact") == "ci-dependency-seed" for step in publisher["steps"])
+
+
+def test_docker_dependency_install_cannot_fall_back_to_network():
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    offline_runs = [line for line in dockerfile.splitlines() if line.startswith("RUN --network=none")]
+    assert len(offline_runs) >= 2
+    assert "--offline" in dockerfile
+    assert "--mount=type=bind,from=dependency_wheels,target=/bundle" in dockerfile
+    assert "--require-hashes" in dockerfile
+    assert "--only-binary=:all:" in dockerfile
+    assert "--no-index" in dockerfile
+    assert "--find-links=/bundle/wheels" in dockerfile
+    build_script = (ROOT / "deploy/ci/build_image.sh").read_text()
+    assert '"--build-context"' in build_script
+    assert '"BUILD_WHEELHOUSE_DIR"' in build_script
 
 
 def test_cd_downloads_only_the_selected_ci_run_after_authenticating_it():

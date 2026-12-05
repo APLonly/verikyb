@@ -105,13 +105,52 @@ stages:
         dependsOn: Checks
         condition: succeeded()
         jobs:
+          # This job succeeds and saves a complete wheel cache before Docker starts.
+          # A later Docker failure cannot discard its successfully prepared dependencies.
+          - job: PrepareDependencies
+            displayName: Prepare verified Linux amd64 Python 3.14 wheels without Azure credentials
+            timeoutInMinutes: 30
+            steps:
+              - checkout: self
+                clean: true
+                persistCredentials: false
+              - task: UsePythonVersion@0
+                name: seedPython
+                displayName: Use Python 3.14 for dependency preparation
+                inputs:
+                  versionSpec: '3.14'
+                  architecture: x64
+              - script: python -m pip install uv==0.12.5
+                displayName: Install uv 0.12.5 for locked dependency export
+              - task: Cache@2
+                displayName: Restore verified target-platform wheel cache
+                inputs:
+                  key: '"wheelhouse-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "linux-amd64-cp314-bookworm-uv0125" | uv.lock | pyproject.toml | deploy/ci/prepare_wheelhouse.py'
+                  path: $(Pipeline.Workspace)/wheelhouse
+              - bash: '"$(seedPython.pythonLocation)/bin/python" -I -B deploy/ci/prepare_wheelhouse.py prepare --directory "$WHEELHOUSE_DIR"'
+                displayName: Verify or prepare the complete lockfile-pinned dependency seed
+                env:
+                  WHEELHOUSE_DIR: $(Pipeline.Workspace)/wheelhouse
+                  UV_HTTP_CONNECT_TIMEOUT: '60'
+                  UV_HTTP_TIMEOUT: '120'
+                  UV_HTTP_RETRIES: '5'
+              - task: PublishPipelineArtifact@1
+                displayName: Hand off verified wheels to the credential-free Docker build
+                inputs:
+                  targetPath: $(Pipeline.Workspace)/wheelhouse
+                  artifact: ci-dependency-seed
+
           - job: BuildImage
             displayName: Build and smoke-test without Azure credentials
+            dependsOn: PrepareDependencies
+            condition: succeeded()
             timeoutInMinutes: 45
             steps:
               - checkout: self
                 clean: true
                 persistCredentials: false
+              - download: current
+                artifact: ci-dependency-seed
               - task: Cache@2
                 displayName: Restore platform-specific BuildKit layer cache
                 inputs:
@@ -128,6 +167,7 @@ stages:
                   IMAGE_REPOSITORY: $(imageRepository)
                   BUILD_IMAGE_TAG: verikyb-backend:ci-$(Build.BuildId)-$(System.JobAttempt)
                   BUILD_CACHE_DIR: $(Pipeline.Workspace)/docker-cache
+                  BUILD_WHEELHOUSE_DIR: $(Pipeline.Workspace)/ci-dependency-seed
                   BUILD_EVIDENCE_DIR: $(Pipeline.Workspace)/ci-image-build
                   IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
               - task: PublishPipelineArtifact@1
