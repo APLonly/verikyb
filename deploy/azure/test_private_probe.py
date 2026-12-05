@@ -460,7 +460,9 @@ class DeploymentGateTests(OfflineCase):
         assert "runtimeVerified" not in self.observed
 
     def test_healthy_running_revision_passes(self):
-        assert self.observed_gate(dict(self.observed, running="Running", replicas=1))
+        for state in ("Running", "RunningAtMaxScale"):
+            with self.subTest(state=state):
+                assert self.observed_gate(dict(self.observed, running=state, replicas=1))
 
     def test_unhealthy_inactive_nonprovisioned_or_inconsistent_replica_states_rejected(self):
         changes = [{"health": "Unhealthy"}, {"active": False}, {"state": "Provisioning"}, {"running": "Failed"}, {"running": "Running", "replicas": 0}, {"running": "ScaledToZero", "replicas": 1}, {"replicas": True}, {"replicas": None}]

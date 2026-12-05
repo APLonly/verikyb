@@ -407,7 +407,7 @@ stages:
                   return (revision.get("active") is True and revision.get("state") == "Provisioned"
                           and revision.get("health") == "Healthy" and type(replicas) is int
                           and ((revision.get("running") == "ScaledToZero" and replicas == 0)
-                               or (revision.get("running") == "Running" and replicas > 0)))
+                               or (revision.get("running") in ("Running", "RunningAtMaxScale") and replicas > 0)))
 
               def wait_for_deployment(url, app_id, environment_id, release, before, image, revision_name, timeout):
                   deadline = time.monotonic() + timeout
