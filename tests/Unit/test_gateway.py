@@ -8,7 +8,13 @@ from litellm import RouterRateLimitError
 from pydantic import ValidationError
 
 from verikyb.config import load_yaml
-from verikyb.llm.gateway import LLMGateway, LLMUnavailableError, ModelsConfig, ModelTask
+from verikyb.llm.gateway import (
+    LLMGateway,
+    LLMUnavailableError,
+    ModelsConfig,
+    ModelTask,
+    ToolCall,
+)
 
 PROMPT = [{"role": "user", "content": "Extract the company number."}]
 SOURCE_DIR = Path(__file__).resolve().parents[2] / "src"
@@ -64,6 +70,74 @@ async def test_a_free_model_costs_zero_rather_than_unknown(
 
     assert result.content == "extraction-local"
     assert result.cost_usd == 0
+
+
+SCREEN_NAME = {
+    "type": "function",
+    "function": {
+        "name": "screen_name",
+        "parameters": {"type": "object", "properties": {"name": {"type": "string"}}},
+    },
+}
+
+
+def _tool_call(arguments: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": "screen_name", "arguments": arguments},
+        }
+    ]
+
+
+@pytest.mark.anyio
+async def test_tools_and_response_format_reach_the_provider_only_when_given(fake_gateway: Callable[..., LLMGateway], monkeypatch: pytest.MonkeyPatch) -> None:
+    gateway = fake_gateway()
+    sent: list[dict[str, Any]] = []
+    real_acompletion = gateway._router.acompletion
+
+    async def recording(**kwargs: Any) -> Any:
+        sent.append(kwargs)
+        return await real_acompletion(**kwargs)
+
+    monkeypatch.setattr(gateway._router, "acompletion", recording)
+    response_format = {"type": "json_object"}
+
+    await gateway.complete(ModelTask.REASONING, PROMPT)
+    await gateway.complete(ModelTask.REASONING, PROMPT, tools=[SCREEN_NAME], response_format=response_format)
+
+    assert "tools" not in sent[0]
+    assert "response_format" not in sent[0]
+    assert sent[1]["tools"] == [SCREEN_NAME]
+    assert sent[1]["response_format"] == response_format
+
+
+@pytest.mark.anyio
+async def test_tool_calls_come_back_with_parsed_arguments(
+    fake_gateway: Callable[..., LLMGateway],
+) -> None:
+    result = await _complete_calling_tools(fake_gateway(), '{"name": "Kasimir Vondrel"}')
+
+    assert result.tool_calls == [ToolCall(id="call-1", name="screen_name", arguments={"name": "Kasimir Vondrel"})]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("arguments", ['{"name": "Kasimir', '["Kasimir Vondrel"]'])
+async def test_tool_arguments_that_are_not_a_json_object_give_an_error_callers_handle(fake_gateway: Callable[..., LLMGateway], arguments: str) -> None:
+    with pytest.raises(LLMUnavailableError, match="reasoning model sent tool arguments"):
+        await _complete_calling_tools(fake_gateway(), arguments)
+
+
+async def _complete_calling_tools(gateway: LLMGateway, arguments: str) -> Any:
+    """A call whose mocked reply asks for one `screen_name` tool call."""
+    real_acompletion = gateway._router.acompletion
+
+    async def with_tool_call(**kwargs: Any) -> Any:
+        return await real_acompletion(**kwargs, mock_tool_calls=_tool_call(arguments))
+
+    gateway._router.acompletion = with_tool_call  # type: ignore[method-assign]
+    return await gateway.complete(ModelTask.REASONING, PROMPT, tools=[SCREEN_NAME])
 
 
 def test_config_must_define_a_route_for_every_task() -> None:

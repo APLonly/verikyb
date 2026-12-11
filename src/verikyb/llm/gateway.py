@@ -1,13 +1,21 @@
-"""The single door to every LLM call."""
+"""The single door to every LLM call.
 
+Callers name a task, never a model: `config/models.yaml` maps each task to a primary model and
+its fallbacks. Every call reports which model actually answered, the tokens and the cost.
+"""
+
+import json
+import logging
+import os
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Protocol, Self
 
 import openai
 from litellm import RouterRateLimitError, model_cost
 from litellm.router import Router
 from litellm.types.llms.openai import AllMessageValues
+from litellm.types.utils import ChatCompletionMessageToolCall
 from pydantic import Field, NonNegativeInt, PositiveFloat, model_validator
 
 from verikyb.config import load_yaml
@@ -15,14 +23,20 @@ from verikyb.models import DomainModel
 
 _PRICED_MODELS = frozenset(model_cost)
 
+# LiteLLM's loggers have no level of their own, so a host that configures the root logger would
+# print every retry and fallback. They follow LITELLM_LOG instead.
+for _name in ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy"):
+    logging.getLogger(_name).setLevel(os.environ.get("LITELLM_LOG", "CRITICAL"))
+
 
 class ModelTask(StrEnum):
-    EXTRACTION = "extraction"
-    REASONING = "reasoning"
+    EXTRACTION = "extraction"  # cheap model
+    REASONING = "reasoning"  # stronger model
+    VISION = "vision"  # reads scanned document images
 
 
 class LLMUnavailableError(Exception):
-    """Every Router for a task failed."""
+    """Every route for a task failed; callers degrade instead of crashing the request."""
 
 
 class ModelRoute(DomainModel):
@@ -45,14 +59,36 @@ class ModelsConfig(DomainModel):
         return self
 
 
+class ToolCall(DomainModel):
+    """A tool the model asked for, with its arguments parsed from JSON."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
 class LLMResult(DomainModel):
     """One answer. Usage and cost stay None when the provider or price table lacks them."""
 
     content: str
+    tool_calls: list[ToolCall] = []
     model: str | None = Field(description="The model that answered, after any fallback")
     input_tokens: int | None
     output_tokens: int | None
     cost_usd: float | None
+
+
+class LLM(Protocol):
+    """What agents depend on, so tests can script the model's answers."""
+
+    async def complete(
+        self,
+        task: ModelTask,
+        messages: list[AllMessageValues],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        response_format: dict[str, Any] | None = None,
+    ) -> LLMResult: ...
 
 
 class LLMGateway:
@@ -68,19 +104,46 @@ class LLMGateway:
     def from_file(cls, path: Path) -> Self:
         return cls(load_yaml(path, ModelsConfig))
 
-    async def complete(self, task: ModelTask, messages: list[AllMessageValues]) -> LLMResult:
+    async def complete(
+        self,
+        task: ModelTask,
+        messages: list[AllMessageValues],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        response_format: dict[str, Any] | None = None,
+    ) -> LLMResult:
+        """The model's answer. `tools` and `response_format` reach the provider only when given."""
+        options: dict[str, Any] = {}
+        if tools:
+            options["tools"] = tools
+        if response_format:
+            options["response_format"] = response_format
         try:
-            response = await self._router.acompletion(model=task.value, messages=messages)
+            response = await self._router.acompletion(model=task.value, messages=messages, **options)
         except (openai.OpenAIError, RouterRateLimitError) as exc:
             raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
+        message = response.choices[0].message
         usage = getattr(response, "usage", None)  # LiteLLM attaches usage dynamically
         return LLMResult(
-            content=response.choices[0].message.content or "",
+            content=message.content or "",
+            tool_calls=[_tool_call(task, call) for call in message.tool_calls or [] if isinstance(call, ChatCompletionMessageToolCall)],
             model=response.model,
             input_tokens=usage.prompt_tokens if usage else None,
             output_tokens=usage.completion_tokens if usage else None,
             cost_usd=_cost_usd(response),
         )
+
+
+def _tool_call(task: ModelTask, call: ChatCompletionMessageToolCall) -> ToolCall:
+    """A tool call with its JSON arguments parsed. Arguments that are not a JSON object are a bad
+    answer, which callers handle like no answer."""
+    try:
+        arguments = json.loads(call.function.arguments or "{}")
+    except json.JSONDecodeError as exc:
+        raise LLMUnavailableError(f"the {task} model sent tool arguments that are not JSON") from exc
+    if not isinstance(arguments, dict):
+        raise LLMUnavailableError(f"the {task} model sent tool arguments that are not an object")
+    return ToolCall(id=call.id, name=call.function.name or "", arguments=arguments)
 
 
 def _cost_usd(response: Any) -> float | None:
