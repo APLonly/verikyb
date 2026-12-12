@@ -7,7 +7,7 @@ import re
 from datetime import date
 from typing import Any, ClassVar
 
-from verikyb.models import Address, DomainModel, PartyKind
+from verikyb.models import Address, DomainModel, PartyKind, Source
 from verikyb.settings import Settings
 from verikyb.sources.http import SourceClient, required_in_live_mode
 from verikyb.sources.registry import RegistryCompany, RegistryOfficer, RegistryOwner
@@ -44,6 +44,7 @@ class CompaniesHouseClient(SourceClient):
     base_url = "https://api.company-information.service.gov.uk"
     rate_limit: ClassVar[tuple[int, float]] = (600, 300.0)  # Companies House: 600 per 5 minutes
     jurisdiction = "GB"
+    source = Source.COMPANIES_HOUSE
 
     def __init__(self, settings: Settings) -> None:
         key = settings.companies_house_api_key
