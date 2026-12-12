@@ -49,8 +49,24 @@ class BeneficialOwnershipRule(DomainModel):
     basis: str
 
 
+class EntityMatching(DomainModel):
+    """Name-score bands for picking the registry match; see `resolution.adjudicator.match_decision`."""
+
+    auto_accept: float = Field(gt=0, le=1)
+    margin: float = Field(ge=0, le=1)
+    review: float = Field(gt=0, le=1)
+    adjudicator_confidence: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _bands_in_order(self) -> Self:
+        if self.review > self.auto_accept:
+            raise ValueError("entity_matching: review must not be above auto_accept")
+        return self
+
+
 class Thresholds(DomainModel):
     beneficial_ownership: dict[CountryCode, BeneficialOwnershipRule]
+    entity_matching: EntityMatching
 
 
 class HighRiskCountries(DomainModel):

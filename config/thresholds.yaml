@@ -21,3 +21,9 @@ beneficial_ownership:
     basis: >-
       Prevention of Money-laundering (Maintenance of Records) Rules 2005, rule 9(3)(a), as
       amended on 7 March 2023: more than 10% of shares, capital or profits of a company.
+
+entity_matching:
+  auto_accept: 0.92  # accept the best registry candidate at or above this score...
+  margin: 0.05  # ...when it beats the runner-up by at least this much
+  review: 0.75  # from here up to auto_accept the LLM adjudicator decides; below it, the analyst
+  adjudicator_confidence: 0.8  # the adjudicator's "same entity" counts only at this confidence or more
