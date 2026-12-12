@@ -37,6 +37,13 @@ def test_beneficial_ownership_thresholds_follow_uk_and_india_rules(config_dir: P
     assert rules["IN"].more_than_pct == 10
 
 
+def test_entity_matching_bands_load(config_dir: Path) -> None:
+    limits = load_thresholds(config_dir).entity_matching
+
+    assert 0 < limits.review < limits.auto_accept <= 1
+    assert 0 < limits.adjudicator_confidence <= 1
+
+
 def test_high_risk_countries_load(config_dir: Path) -> None:
     countries = load_high_risk_countries(config_dir)
 
