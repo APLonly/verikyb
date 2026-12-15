@@ -27,3 +27,10 @@ entity_matching:
   margin: 0.05  # ...when it beats the runner-up by at least this much
   review: 0.75  # from here up to auto_accept the LLM adjudicator decides; below it, the analyst
   adjudicator_confidence: 0.8  # the adjudicator's "same entity" counts only at this confidence or more
+
+screening:
+  candidate_score: 0.85  # list entries scoring at least this are adjudicated, never auto-cleared
+  max_candidates: 5  # per screened party
+
+ownership:
+  max_depth: 6  # how many company layers to follow upwards

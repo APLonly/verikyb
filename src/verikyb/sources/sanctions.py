@@ -10,7 +10,12 @@ from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 
+from rapidfuzz import fuzz, process
+
 from verikyb.models import DomainModel, PartyKind, ScreeningList
+from verikyb.resolution.matcher import MatchScore, name_similarity, skeleton
+
+SHORTLIST_SLACK = 10  # points below the candidate score at which skeletons are still shortlisted
 
 OFAC_EMPTY = "-0-"
 OFAC_PARTY_TYPES = {"individual": PartyKind.PERSON, OFAC_EMPTY: PartyKind.ENTITY}  # not vessels
@@ -108,6 +113,55 @@ def parse_opensanctions(csv_path: Path, *, is_pep: bool) -> Iterator[SanctionsEn
                 programs=_split(row.get("program_ids")),
                 is_pep=is_pep,
             )
+
+
+class ScreeningCandidate(DomainModel):
+    """A list entry whose name, or one of its aliases, resembles the screened name."""
+
+    entry: SanctionsEntry
+    matched_name: str
+    score: MatchScore
+
+
+class SanctionsIndex:
+    """Every name and alias on the loaded lists, searchable by consonant skeleton, so a
+    romanisation variant is found cheaply before the full name score is computed."""
+
+    def __init__(self, entries: Iterable[SanctionsEntry]) -> None:
+        self._entries: list[SanctionsEntry] = []
+        # Per kind, so a common name's many entities never crowd a person out of the shortlist.
+        self._keys: dict[PartyKind, list[str]] = {kind: [] for kind in PartyKind}
+        self._names: dict[PartyKind, list[tuple[int, str]]] = {kind: [] for kind in PartyKind}  # (entry position, name as listed)
+        for entry in entries:
+            for name in (entry.name, *entry.aliases):
+                if key := skeleton(name):
+                    self._keys[entry.kind].append(key)
+                    self._names[entry.kind].append((len(self._entries), name))
+            self._entries.append(entry)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def search(self, name: str, kind: PartyKind, min_score: float, limit: int) -> list[ScreeningCandidate]:
+        """The entries of this kind scoring at least `min_score` on their best name, best first.
+
+        A name with no Latin letters or digits left to compare (one written only in another
+        script) is an error, not "no match": it was not screened.
+        """
+        key = skeleton(name)
+        if not key:
+            raise ValueError(f"{name!r} cannot be screened: no Latin letters or digits to compare")
+        shortlist = process.extract(key, self._keys[kind], scorer=fuzz.token_sort_ratio, score_cutoff=min_score * 100 - SHORTLIST_SLACK, limit=limit * 10)
+        best: dict[int, ScreeningCandidate] = {}
+        for _, _, position in shortlist:
+            index, listed_name = self._names[kind][position]
+            entry, score = self._entries[index], name_similarity(name, listed_name)
+            if score.overall < min_score:
+                continue
+            # Per entry, its best-matching name; on a tie, the one closest in spelling.
+            if index not in best or (score.overall, score.fuzzy) > (best[index].score.overall, best[index].score.fuzzy):
+                best[index] = ScreeningCandidate(entry=entry, matched_name=listed_name, score=score)
+        return sorted(best.values(), key=lambda c: (-c.score.overall, c.entry.entry_id))[:limit]
 
 
 def write_entries(entries: Iterable[SanctionsEntry], path: Path) -> int:
