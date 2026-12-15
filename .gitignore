@@ -230,6 +230,9 @@ data/processed/
 # Embedding and reranker models, downloaded on first use (VERIKYB_MODELS_DIR).
 data/models/
 
+# Local state: the audit log and run checkpoints (VERIKYB_STATE_DIR).
+data/state/
+
 # The synthetic documents: `make data` draws them again, the same every time.
 data/synthetic/documents/
 
