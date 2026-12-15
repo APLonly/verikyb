@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     langfuse_host: HttpUrl = HttpUrl("https://us.cloud.langfuse.com")
     sources: SourceMode = SourceMode.REPLAY
     fixtures_dir: Path = Path("data/fixtures")
+    models_dir: Path = Path("data/models")  # embedding and reranker models, downloaded on first use
     cache_ttl_hours: NonNegativeFloat = 24.0
 
 

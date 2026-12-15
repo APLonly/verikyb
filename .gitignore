@@ -227,6 +227,9 @@ temp/
 data/raw/
 data/processed/
 
+# Embedding and reranker models, downloaded on first use (VERIKYB_MODELS_DIR).
+data/models/
+
 # The synthetic documents: `make data` draws them again, the same every time.
 data/synthetic/documents/
 
