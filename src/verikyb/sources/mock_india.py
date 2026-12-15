@@ -2,7 +2,7 @@
 
 from pydantic import TypeAdapter
 
-from verikyb.models import DomainModel
+from verikyb.models import DomainModel, Source
 from verikyb.settings import Settings
 from verikyb.sources.http import SourceUnavailableError
 from verikyb.sources.registry import RegistryCompany, RegistryOfficer, RegistryOwner
@@ -19,6 +19,7 @@ INDIA_RECORDS = TypeAdapter(list[IndiaRecord])
 
 class MockIndiaRegistry:
     jurisdiction = "IN"
+    source = Source.INDIA_REGISTRY
 
     def __init__(self, settings: Settings) -> None:
         path = settings.fixtures_dir / "india_registry" / "companies.json"

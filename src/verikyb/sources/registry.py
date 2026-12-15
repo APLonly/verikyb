@@ -8,7 +8,7 @@ from typing import Protocol
 
 from pydantic import Field
 
-from verikyb.models import Address, CountryCode, DomainModel, PartyKind
+from verikyb.models import Address, CountryCode, DomainModel, PartyKind, Source
 
 
 class RegistryCompany(DomainModel):
@@ -57,6 +57,7 @@ class RegistryOwner(DomainModel):
 
 class RegistryAdapter(Protocol):
     jurisdiction: str
+    source: Source  # cited by the evidence built from this registry's answers
 
     async def search(self, name: str) -> list[RegistryCompany]: ...
 
