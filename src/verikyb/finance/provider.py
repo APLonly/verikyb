@@ -20,18 +20,25 @@ class FinancialDataProvider(Protocol):
 
 
 class CompaniesHouseFinancials:
-    """UK companies, from iXBRL accounts filed at Companies House. `entity_id`: company number."""
+    """UK companies, from iXBRL accounts filed at Companies House. `entity_id`: company number.
+
+    UK accounts have no total assets, total liabilities or current liabilities element. They are
+    derived from reported lines (fixed + current assets; total assets - net assets; current
+    assets - net current assets) and the derivation is named in `source_element`; if a line is
+    missing, so is the total.
+    """
 
     REPORTED: ClassVar[dict[str, tuple[str, ...]]] = {
         "revenue": ("TurnoverRevenue",),
         "operating_profit": ("OperatingProfitLoss",),
         "net_income": ("ProfitLoss",),
+        "current_assets": ("CurrentAssets",),
         "equity": ("Equity", "NetAssetsLiabilities"),
         "cash": ("CashBankOnHand",),
     }
     MONEY: ClassVar[set[str]] = {e for elements in REPORTED.values() for e in elements} | {
         "FixedAssets",
-        "CurrentAssets",
+        "NetCurrentAssetsLiabilities",
     }
 
     def __init__(self, companies_house: CompaniesHouseClient, filings: int = 3) -> None:
@@ -73,7 +80,14 @@ class CompaniesHouseFinancials:
             return None
 
         figures = {name: figure(*elements) for name, elements in self.REPORTED.items()}
-        fixed, current, equity = figure("FixedAssets"), figure("CurrentAssets"), figures["equity"]
+        fixed, current, equity = figure("FixedAssets"), figures["current_assets"], figures["equity"]
+        net_current = figure("NetCurrentAssetsLiabilities")
+        if current and net_current:
+            figures["current_liabilities"] = Figure(
+                value=current.value - net_current.value,
+                source_element="uk-core:CurrentAssets - uk-core:NetCurrentAssetsLiabilities",
+                evidence_id=net_current.evidence_id,
+            )
         if fixed and current:
             figures["total_assets"] = Figure(
                 value=fixed.value + current.value,
@@ -101,6 +115,8 @@ class EdgarFinancials:
         "net_income": ("NetIncomeLoss",),
         "total_assets": ("Assets",),
         "total_liabilities": ("Liabilities",),
+        "current_assets": ("AssetsCurrent",),
+        "current_liabilities": ("LiabilitiesCurrent",),
         "equity": ("StockholdersEquity",),
         "cash": ("CashAndCashEquivalentsAtCarryingValue",),
     }

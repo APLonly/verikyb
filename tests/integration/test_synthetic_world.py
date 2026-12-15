@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from verikyb.finance.provider import CompaniesHouseFinancials
+from verikyb.finance.ratios import compute_ratios
 from verikyb.settings import Settings, SourceMode
 from verikyb.sources.companies_house import CompaniesHouseClient
 from verikyb.sources.http import SourceUnavailableError
@@ -52,6 +53,10 @@ async def test_uk_financials_leave_unreported_figures_missing(
     assert latest.equity.value == 144400  # the total, not the dimensional equity breakdown
     assert latest.total_assets is not None
     assert latest.total_assets.source_element == "uk-core:FixedAssets + uk-core:CurrentAssets"
+    # With no turnover filed, the margins and growth are missing too; leverage is still known.
+    ratios = compute_ratios(years)[0]
+    assert (ratios.net_margin, ratios.operating_margin, ratios.revenue_growth) == (None, None, None)
+    assert ratios.debt_to_equity is not None
 
 
 def test_every_demo_company_has_its_expected_outcome() -> None:

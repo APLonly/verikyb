@@ -121,5 +121,7 @@ class FinancialYear(DomainModel):
     net_income: Figure | None = None
     total_assets: Figure | None = None
     total_liabilities: Figure | None = None
+    current_assets: Figure | None = None
+    current_liabilities: Figure | None = None
     equity: Figure | None = None
     cash: Figure | None = None

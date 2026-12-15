@@ -188,6 +188,31 @@ async def test_totals_are_derived_and_say_how(replay: Settings, tmp_path: Path) 
 
 
 @pytest.mark.anyio
+async def test_current_liabilities_are_derived_from_net_current_assets(replay: Settings, tmp_path: Path) -> None:
+    file_accounts(
+        tmp_path,
+        [("T2025", [("CurrentAssets", FY25, "150,000", "GBP"), ("NetCurrentAssetsLiabilities", FY25, "90,000", "GBP")])],
+    )
+
+    [year] = await uk(replay).financial_years(NUMBER)
+
+    assert year.current_assets is not None
+    assert year.current_assets.value == Decimal("150000")
+    assert year.current_liabilities is not None
+    assert year.current_liabilities.value == Decimal("60000")
+    assert year.current_liabilities.source_element == "uk-core:CurrentAssets - uk-core:NetCurrentAssetsLiabilities"
+
+
+@pytest.mark.anyio
+async def test_current_liabilities_without_net_current_assets_stay_missing(replay: Settings, tmp_path: Path) -> None:
+    file_accounts(tmp_path, [("T2025", [("CurrentAssets", FY25, "150,000", "GBP")])])
+
+    [year] = await uk(replay).financial_years(NUMBER)
+
+    assert year.current_liabilities is None
+
+
+@pytest.mark.anyio
 async def test_a_total_with_a_missing_line_stays_missing(replay: Settings, tmp_path: Path) -> None:
     file_accounts(
         tmp_path,
@@ -361,6 +386,25 @@ async def test_us_figures_are_annual_decimals_with_their_source(replay: Settings
     assert year.total_assets is not None
     assert year.total_assets.value == Decimal("81613000000.5")
     assert year.net_income is None  # never reported: missing, not 0
+    assert year.current_assets is None
+
+
+@pytest.mark.anyio
+async def test_us_current_assets_and_liabilities_are_reported_figures(replay: Settings, tmp_path: Path) -> None:
+    edgar_facts(
+        tmp_path,
+        {
+            "AssetsCurrent": [fact("2024-12-31", 30000000000, "2025-02-04", "A-2025", start=None)],
+            "LiabilitiesCurrent": [fact("2024-12-31", 20000000000, "2025-02-04", "A-2025", start=None)],
+        },
+    )
+
+    [year] = await us(replay).financial_years(CIK)
+
+    assert year.current_assets is not None
+    assert (year.current_assets.value, year.current_assets.source_element) == (Decimal("30000000000"), "us-gaap:AssetsCurrent")
+    assert year.current_liabilities is not None
+    assert year.current_liabilities.source_element == "us-gaap:LiabilitiesCurrent"
 
 
 @pytest.mark.anyio
