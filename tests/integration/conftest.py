@@ -2,7 +2,7 @@
 `Deps` factory whose model, tools and news search a test can swap."""
 
 from collections.abc import AsyncIterator, Callable, Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +11,15 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from litellm.types.llms.openai import AllMessageValues
 
+from verikyb.agents import screening_agent_raw_sdk as screening
 from verikyb.agents.deps import Deps
+from verikyb.agents.nodes import adverse_media, entity_resolver, financials, ownership, questionnaire, registry_verifier, risk_officer
 from verikyb.agents.tools import Toolbox, open_toolbox
 from verikyb.audit.log import AuditLog
 from verikyb.case import CaseState
 from verikyb.config import load_high_risk_countries, load_questionnaire, load_thresholds
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
+from verikyb.models import KYBRequest
 from verikyb.services import Services
 from verikyb.settings import Settings, SourceMode
 from verikyb.sources.news import GdeltNews
@@ -24,6 +27,9 @@ from verikyb.sources.news import GdeltNews
 ROOT = Path(__file__).resolve().parents[2]
 TODAY = date(2026, 12, 16)
 SYNTHETIC_NUMBERS = frozenset({"99000101", "99000102", "99000103", "99000104", "99000105", "99000106", "99000201", "99000202", "99000203", "99000204", "99000205", "U46201MH2016PTC990107", "U13209MP2018PTC990108", "U46309GA2015PTC990109", "U22209MH2017PTC990110"})
+# Every node up to the reviewer's pause, in order.
+PIPELINE = (entity_resolver.run, registry_verifier.run, ownership.run, screening.run, adverse_media.run, financials.run, questionnaire.run, risk_officer.run)
+PRIOR_PERMISSIONS = {"99000106": ["Issuing electronic money", "Payment services - money remittance", "Payment services - issuing payment instruments"]}
 
 
 class NoModel:
@@ -121,3 +127,18 @@ def run_node() -> Callable[..., Any]:
         return CaseState.model_validate(changes)
 
     return apply
+
+
+@pytest.fixture
+def assess(deps_factory: Callable[..., Deps], run_node: Callable[..., Any]) -> Callable[..., Any]:
+    """Runs the pipeline up to the risk officer on a request and returns the case."""
+
+    async def run(name: str, number: str | None = None, jurisdiction: str = "GB", **deps_changes: Any) -> CaseState:
+        deps = deps_factory(prior_permissions=PRIOR_PERMISSIONS, **deps_changes)
+        request = KYBRequest(request_id="KYB-01", customer_name=name, company_number=number, jurisdiction=jurisdiction, created_by="analyst-1", created_at=datetime(2026, 12, 1, tzinfo=UTC))
+        case = CaseState(request=request)
+        for node in PIPELINE:
+            case = await run_node(node, case, deps)
+        return case
+
+    return run

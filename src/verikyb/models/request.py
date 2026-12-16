@@ -1,9 +1,9 @@
 """KYB case: Reviewer's decision on it and audit trail."""
 
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints, model_validator
 
 from verikyb.models.common import (
     CountryCode,
@@ -12,6 +12,8 @@ from verikyb.models.common import (
     RequestId,
     RiskLevel,
 )
+
+Reviewer = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]  # a user ID, never blank
 
 
 class RequestStatus(StrEnum):
@@ -46,9 +48,9 @@ class Decision(DomainModel):
     suggested_risk_level: RiskLevel
     risk_level: RiskLevel
     override_reason: str | None = None
-    decided_by: str
+    decided_by: Reviewer
     decided_at: AwareDatetime
-    second_reviewer: str | None = None
+    second_reviewer: Reviewer | None = None
 
     @property
     def is_override(self) -> bool:

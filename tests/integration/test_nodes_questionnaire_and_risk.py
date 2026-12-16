@@ -3,25 +3,19 @@ scenario: the flags each one should raise, the tier the rules set, and answers t
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from litellm.types.llms.openai import AllMessageValues
 
-from verikyb.agents import screening_agent_raw_sdk as screening
 from verikyb.agents.deps import Deps
-from verikyb.agents.nodes import adverse_media, entity_resolver, financials, ownership, questionnaire, registry_verifier, risk_officer
 from verikyb.case import CaseState
 from verikyb.llm.gateway import LLMResult, ModelTask
-from verikyb.models import AnswerStatus, KYBRequest, RiskLevel
+from verikyb.models import AnswerStatus, RiskLevel
 from verikyb.rag.corpus import PolicyChunk
 from verikyb.rag.retriever import PolicyHit, PolicySearchUnavailableError
 from verikyb.rules.risk_rules import INTERNAL_POLICY
 from verikyb.services import Services
-
-PIPELINE = (entity_resolver.run, registry_verifier.run, ownership.run, screening.run, adverse_media.run, financials.run, questionnaire.run, risk_officer.run)
-PRIOR_PERMISSIONS = {"99000106": ["Issuing electronic money", "Payment services - money remittance", "Payment services - issuing payment instruments"]}
 
 
 class SchemaModel:
@@ -43,21 +37,6 @@ class SchemaModel:
         else:
             content = ""  # the screening loop: no tool calls, so the code screens every party
         return LLMResult(content=content, model="scripted", input_tokens=None, output_tokens=None, cost_usd=None)
-
-
-@pytest.fixture
-def assess(deps_factory: Callable[..., Deps], run_node: Callable[..., Any]) -> Callable[..., Any]:
-    """Runs the pipeline so far on a request and returns the case."""
-
-    async def run(name: str, number: str | None = None, jurisdiction: str = "GB", **deps_changes: Any) -> CaseState:
-        deps = deps_factory(prior_permissions=PRIOR_PERMISSIONS, **deps_changes)
-        request = KYBRequest(request_id="KYB-01", customer_name=name, company_number=number, jurisdiction=jurisdiction, created_by="analyst-1", created_at=datetime(2026, 12, 1, tzinfo=UTC))
-        case = CaseState(request=request)
-        for node in PIPELINE:
-            case = await run_node(node, case, deps)
-        return case
-
-    return run
 
 
 def _flags(case: CaseState) -> set[tuple[str, RiskLevel]]:
