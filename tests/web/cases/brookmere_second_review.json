@@ -1,0 +1,684 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Brookmere Analytics Ltd",
+        "company_number": "99000104",
+        "jurisdiction": "GB",
+        "status": "ready_for_review",
+        "risk_tier": "medium",
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:38.579951Z"
+      },
+      "document_paths": [],
+      "registry": {
+        "number": "99000104",
+        "name": "Brookmere Analytics Ltd",
+        "jurisdiction": "GB",
+        "status": "active",
+        "incorporated_on": "2021-07-19",
+        "legal_form": "ltd",
+        "address": {
+          "lines": [
+            "5 Wharf Lane"
+          ],
+          "locality": "Manchester",
+          "postal_code": "M3 4AE",
+          "country": "GB"
+        },
+        "activity_codes": [
+          "62012"
+        ],
+        "previous_names": [],
+        "last_accounts_made_up_to": "2025-03-31",
+        "accounts_next_due": "2026-12-31",
+        "accounts_overdue": false,
+        "confirmation_statement_overdue": false,
+        "has_charges": false,
+        "has_insolvency_history": false
+      },
+      "customer": {
+        "request_id": "KYB-01",
+        "legal_name": "Brookmere Analytics Ltd",
+        "jurisdiction": "GB",
+        "is_synthetic": true,
+        "company_number": "99000104",
+        "lei": null,
+        "frn": null,
+        "fca_status": null,
+        "fca_permissions": [],
+        "trading_names": [],
+        "registered_address": {
+          "lines": [
+            "5 Wharf Lane"
+          ],
+          "locality": "Manchester",
+          "postal_code": "M3 4AE",
+          "country": "GB"
+        },
+        "incorporation_date": "2021-07-19",
+        "legal_form": "ltd",
+        "sic_codes": [
+          "62012"
+        ],
+        "website": null,
+        "field_sources": {
+          "legal_name": [
+            "companies_house:99000104:profile"
+          ],
+          "company_number": [
+            "companies_house:99000104:profile"
+          ],
+          "registered_address": [
+            "companies_house:99000104:profile"
+          ],
+          "incorporation_date": [
+            "companies_house:99000104:profile"
+          ],
+          "legal_form": [
+            "companies_house:99000104:profile"
+          ],
+          "sic_codes": [
+            "companies_house:99000104:profile"
+          ]
+        },
+        "last_refreshed": "2026-12-16T15:10:38.706169Z"
+      },
+      "officers": [
+        {
+          "officer": {
+            "name": "HALVORSEN, Viktor",
+            "role": "director",
+            "officer_id": "HyDraQUJp7W7b5zTTBnSRM0qjvk",
+            "appointed_on": "2021-07-19",
+            "resigned_on": null,
+            "nationality": "Norwegian",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1985,
+            "birth_month": 6
+          },
+          "other_appointments": []
+        },
+        {
+          "officer": {
+            "name": "NWOSU, Amara",
+            "role": "director",
+            "officer_id": "RSSnCdzInp3TjSj9RoDTsVsZlj0",
+            "appointed_on": "2021-07-19",
+            "resigned_on": null,
+            "nationality": "British",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1990,
+            "birth_month": 1
+          },
+          "other_appointments": []
+        }
+      ],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": {
+        "record": null,
+        "direct_parent": null,
+        "ultimate_parent": null
+      },
+      "documents": [],
+      "field_checks": [],
+      "document_issues": [],
+      "ownership": {
+        "customer_id": "company:GB:99000104",
+        "threshold_pct": 25.0,
+        "parties": [
+          {
+            "party_id": "company:GB:99000104",
+            "name": "Brookmere Analytics Ltd",
+            "kind": "entity",
+            "registration_number": "99000104",
+            "country": "GB",
+            "address": "5 Wharf Lane, M3 4AE",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:viktor halvorsen",
+            "name": "Viktor Halvorsen",
+            "kind": "person",
+            "registration_number": null,
+            "country": "United Kingdom",
+            "address": null,
+            "owners_untraced": null
+          }
+        ],
+        "edges": [
+          {
+            "owner_id": "person:viktor halvorsen",
+            "owner_kind": "person",
+            "owned_id": "company:GB:99000104",
+            "kind": "shares",
+            "min_pct": 75.0,
+            "max_pct": 100.0,
+            "evidence_ids": [
+              "companies_house:99000104:owners"
+            ]
+          }
+        ],
+        "holdings": [
+          {
+            "party_id": "person:viktor halvorsen",
+            "name": "Viktor Halvorsen",
+            "kind": "person",
+            "min_pct": 75.0,
+            "max_pct": 100.0,
+            "exact": false,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "ubo",
+            "paths": [
+              [
+                "Viktor Halvorsen",
+                "Brookmere Analytics Ltd"
+              ]
+            ]
+          }
+        ],
+        "cycles": [],
+        "depth": 1,
+        "shared_addresses": [],
+        "untraced": []
+      },
+      "screening_hits": [
+        {
+          "hit_id": "HIT-1",
+          "screened_name": "Viktor Halvorsen",
+          "party_role": "director",
+          "matched_name": "Viktor Halvorson",
+          "list_name": "synthetic",
+          "list_entry_id": "SYN-0002",
+          "kind": "sanction",
+          "match_score": 1.0,
+          "adjudication": "needs_review",
+          "rationale": "Not adjudicated: left for the reviewer",
+          "evidence_ids": [
+            "sanctions:synthetic:SYN-0002"
+          ]
+        }
+      ],
+      "media": [],
+      "financials": [],
+      "parent_financials": [],
+      "ratios": [],
+      "answers": [
+        {
+          "question_id": "legal_name",
+          "status": "auto_filled",
+          "value": "Brookmere Analytics Ltd",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "trading_names",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "company_number",
+          "status": "auto_filled",
+          "value": "99000104",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "lei",
+          "status": "auto_filled",
+          "value": "No LEI registered",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:99000104"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "registered_address",
+          "status": "auto_filled",
+          "value": "5 Wharf Lane, Manchester, M3 4AE",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "incorporation_date",
+          "status": "auto_filled",
+          "value": "2021-07-19",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "legal_form",
+          "status": "auto_filled",
+          "value": "ltd",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "nature_of_business",
+          "status": "auto_filled",
+          "value": "Activity codes: 62012",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 0.5
+        },
+        {
+          "question_id": "countries_of_operation",
+          "status": "auto_filled",
+          "value": "GB",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 0.6
+        },
+        {
+          "question_id": "website",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "fca_status",
+          "status": "auto_filled",
+          "value": "Not on the FCA register",
+          "source": "fca",
+          "evidence_ids": [
+            "fca:search:brookmere-analytics"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "fca_permissions",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "directors",
+          "status": "auto_filled",
+          "value": "Viktor Halvorsen; Amara Nwosu",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:officers"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "pscs",
+          "status": "auto_filled",
+          "value": "Viktor Halvorsen (75-100%)",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:owners"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "ubos",
+          "status": "auto_filled",
+          "value": "Viktor Halvorsen (75-100%)",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:owners"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "parent_group",
+          "status": "auto_filled",
+          "value": "No parent reported to GLEIF",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:99000104"
+          ],
+          "confidence": 0.8
+        },
+        {
+          "question_id": "sanctions_exposure",
+          "status": "auto_filled",
+          "value": "Possible matches under review: 1",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01",
+            "sanctions:synthetic:SYN-0002"
+          ],
+          "confidence": 0.6
+        },
+        {
+          "question_id": "pep_exposure",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "adverse_media",
+          "status": "auto_filled",
+          "value": "No adverse media found",
+          "source": "news",
+          "evidence_ids": [
+            "news:search:brookmere-analytics",
+            "news:search:viktor-halvorsen",
+            "news:search:amara-nwosu"
+          ],
+          "confidence": 0.7
+        },
+        {
+          "question_id": "latest_accounts_date",
+          "status": "auto_filled",
+          "value": "2025-03-31",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "overdue_filings",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "insolvency_history",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "charges",
+          "status": "auto_filled",
+          "value": "No charges registered",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000104:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "source_of_funds",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "expected_volumes",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        }
+      ],
+      "flags": [
+        {
+          "flag_id": "FLAG-1",
+          "rule_id": "screening.unresolved",
+          "category": "screening",
+          "severity": "medium",
+          "title": "Viktor Halvorsen (director) may match Viktor Halvorson on synthetic",
+          "evidence_ids": [
+            "sanctions:synthetic:SYN-0002"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-3.3"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        }
+      ],
+      "report": {
+        "request_id": "KYB-01",
+        "version": 1,
+        "generated_at": "2026-12-16T15:10:38.824678Z",
+        "summary": "Brookmere Analytics Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "sections": [
+          {
+            "title": "Identity and registration",
+            "claims": [
+              {
+                "text": "Brookmere Analytics Ltd is registered under number 99000104, incorporated 2021-07-19, status active.",
+                "evidence_ids": [
+                  "companies_house:99000104:profile"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Ownership and control",
+            "claims": [
+              {
+                "text": "Viktor Halvorsen holds 75-100% (ubo).",
+                "evidence_ids": [
+                  "companies_house:99000104:owners"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Screening and adverse media",
+            "claims": [
+              {
+                "text": "Sanctions and PEP screening: Screened 3 of 3 parties: Brookmere Analytics Ltd, Viktor Halvorsen, Amara Nwosu; lists searched: synthetic; 1 candidate matches.",
+                "evidence_ids": [
+                  "sanctions:screening:KYB-01"
+                ]
+              },
+              {
+                "text": "Viktor Halvorsen (director) against Viktor Halvorson on synthetic: needs review.",
+                "evidence_ids": [
+                  "sanctions:synthetic:SYN-0002"
+                ]
+              },
+              {
+                "text": "No adverse news found in 3 news searches.",
+                "evidence_ids": [
+                  "news:search:brookmere-analytics",
+                  "news:search:viktor-halvorsen",
+                  "news:search:amara-nwosu"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Risk assessment",
+            "claims": [
+              {
+                "text": "MEDIUM: Viktor Halvorsen (director) may match Viktor Halvorson on synthetic.",
+                "evidence_ids": [
+                  "sanctions:synthetic:SYN-0002"
+                ]
+              }
+            ]
+          }
+        ],
+        "is_draft": true
+      },
+      "insights": [],
+      "critic_notes": [],
+      "decision": null,
+      "returned_reviews": [],
+      "evidence": [
+        {
+          "evidence_id": "companies_house:99000104:profile",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000104/profile",
+          "excerpt": "Brookmere Analytics Ltd (99000104), active, incorporated 2021-07-19; registered office 5 Wharf Lane, M3 4AE; activity codes 62012; accounts overdue: False",
+          "retrieved_at": "2026-12-16T15:10:38.655399Z"
+        },
+        {
+          "evidence_id": "companies_house:99000104:officers",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000104/officers",
+          "excerpt": "HALVORSEN, Viktor (director); NWOSU, Amara (director)",
+          "retrieved_at": "2026-12-16T15:10:38.685521Z"
+        },
+        {
+          "evidence_id": "fca:search:brookmere-analytics",
+          "request_id": "KYB-01",
+          "source": "fca",
+          "locator": "fca/search/brookmere-analytics",
+          "excerpt": "No firm on the FCA register matches Brookmere Analytics Ltd (99000104)",
+          "retrieved_at": "2026-12-16T15:10:38.693814Z"
+        },
+        {
+          "evidence_id": "gleif:99000104",
+          "request_id": "KYB-01",
+          "source": "gleif",
+          "locator": "gleif/99000104",
+          "excerpt": "No LEI is registered with GLEIF for company number 99000104",
+          "retrieved_at": "2026-12-16T15:10:38.706149Z"
+        },
+        {
+          "evidence_id": "companies_house:99000104:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000104/owners",
+          "excerpt": "Viktor Halvorsen holds 75-100% of Brookmere Analytics Ltd",
+          "retrieved_at": "2026-12-16T15:10:38.740234Z"
+        },
+        {
+          "evidence_id": "sanctions:synthetic:SYN-0002",
+          "request_id": "KYB-01",
+          "source": "sanctions",
+          "locator": "sanctions/synthetic/SYN-0002",
+          "excerpt": "Viktor Halvorson on synthetic (SYNTHETIC-DEMO); born 1961-03-14; countries BY",
+          "retrieved_at": "2026-12-16T15:10:38.775538Z"
+        },
+        {
+          "evidence_id": "sanctions:screening:KYB-01",
+          "request_id": "KYB-01",
+          "source": "sanctions",
+          "locator": "sanctions/screening/KYB-01",
+          "excerpt": "Screened 3 of 3 parties: Brookmere Analytics Ltd, Viktor Halvorsen, Amara Nwosu; lists searched: synthetic; 1 candidate matches",
+          "retrieved_at": "2026-12-16T15:10:38.775615Z"
+        },
+        {
+          "evidence_id": "news:search:brookmere-analytics",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/brookmere-analytics",
+          "excerpt": "News search for 'Brookmere Analytics Ltd': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:38.778064Z"
+        },
+        {
+          "evidence_id": "news:search:viktor-halvorsen",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/viktor-halvorsen",
+          "excerpt": "News search for 'Viktor Halvorsen': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:38.780162Z"
+        },
+        {
+          "evidence_id": "news:search:amara-nwosu",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/amara-nwosu",
+          "excerpt": "News search for 'Amara Nwosu': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:38.782175Z"
+        }
+      ],
+      "unavailable": [
+        "screening adjudication: no reasoning model answered; candidates left for review",
+        "sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions",
+        "UK financials: no machine-readable accounts filed (paper or PDF only, or none yet)",
+        "nature of business: no extraction model answered",
+        "report writer: no reasoning model answered; report assembled from the facts"
+      ],
+      "withheld": []
+    },
+    "waiting_for": {
+      "kind": "second_review",
+      "request_id": "KYB-01",
+      "first_reviewer": "reviewer-1",
+      "outcome": "approve",
+      "risk_level": "high",
+      "error": null
+    },
+    "failed": null,
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "7d81537445ba4c34b1d7750839af793f",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:38.580027Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Brookmere Analytics Ltd\",\"company_number\":\"99000104\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:38.579951Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "05762e39de474b4798a4dcca75419b85",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:38.609407Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    },
+    {
+      "event_id": "1eb5a8bb55c0431bad8dfccba656c3aa",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:38.825834Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "agents_running",
+      "new_value": "ready_for_review",
+      "reason": null
+    }
+  ]
+}

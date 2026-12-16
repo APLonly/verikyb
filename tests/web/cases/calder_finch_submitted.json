@@ -1,0 +1,831 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Calder & Finch Payments Ltd",
+        "company_number": "99000105",
+        "jurisdiction": "GB",
+        "status": "submitted",
+        "risk_tier": "medium",
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:37.513804Z"
+      },
+      "document_paths": [],
+      "registry": {
+        "number": "99000105",
+        "name": "Calder & Finch Payments Ltd",
+        "jurisdiction": "GB",
+        "status": "active",
+        "incorporated_on": "2017-10-03",
+        "legal_form": "ltd",
+        "address": {
+          "lines": [
+            "21 Rose Street"
+          ],
+          "locality": "Edinburgh",
+          "postal_code": "EH2 2PR",
+          "country": "GB"
+        },
+        "activity_codes": [
+          "66190"
+        ],
+        "previous_names": [],
+        "last_accounts_made_up_to": "2024-09-30",
+        "accounts_next_due": "2026-06-30",
+        "accounts_overdue": true,
+        "confirmation_statement_overdue": false,
+        "has_charges": false,
+        "has_insolvency_history": false
+      },
+      "customer": {
+        "request_id": "KYB-01",
+        "legal_name": "Calder & Finch Payments Ltd",
+        "jurisdiction": "GB",
+        "is_synthetic": true,
+        "company_number": "99000105",
+        "lei": null,
+        "frn": null,
+        "fca_status": null,
+        "fca_permissions": [],
+        "trading_names": [],
+        "registered_address": {
+          "lines": [
+            "21 Rose Street"
+          ],
+          "locality": "Edinburgh",
+          "postal_code": "EH2 2PR",
+          "country": "GB"
+        },
+        "incorporation_date": "2017-10-03",
+        "legal_form": "ltd",
+        "sic_codes": [
+          "66190"
+        ],
+        "website": null,
+        "field_sources": {
+          "legal_name": [
+            "companies_house:99000105:profile"
+          ],
+          "company_number": [
+            "companies_house:99000105:profile"
+          ],
+          "registered_address": [
+            "companies_house:99000105:profile"
+          ],
+          "incorporation_date": [
+            "companies_house:99000105:profile"
+          ],
+          "legal_form": [
+            "companies_house:99000105:profile"
+          ],
+          "sic_codes": [
+            "companies_house:99000105:profile"
+          ]
+        },
+        "last_refreshed": "2026-12-16T15:10:37.682947Z"
+      },
+      "officers": [
+        {
+          "officer": {
+            "name": "CALDER, Morag",
+            "role": "director",
+            "officer_id": "c6lZ-TM4MRv9cIcyXGY0q_k6R9a",
+            "appointed_on": "2017-10-03",
+            "resigned_on": null,
+            "nationality": "British",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1975,
+            "birth_month": 8
+          },
+          "other_appointments": []
+        },
+        {
+          "officer": {
+            "name": "FINCH, Samuel",
+            "role": "director",
+            "officer_id": "yneOm0-g-RxFONaUZPtxjfX8sMa",
+            "appointed_on": "2017-10-03",
+            "resigned_on": null,
+            "nationality": "British",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1981,
+            "birth_month": 12
+          },
+          "other_appointments": []
+        }
+      ],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": {
+        "record": null,
+        "direct_parent": null,
+        "ultimate_parent": null
+      },
+      "documents": [],
+      "field_checks": [],
+      "document_issues": [],
+      "ownership": {
+        "customer_id": "company:GB:99000105",
+        "threshold_pct": 25.0,
+        "parties": [
+          {
+            "party_id": "company:GB:99000105",
+            "name": "Calder & Finch Payments Ltd",
+            "kind": "entity",
+            "registration_number": "99000105",
+            "country": "GB",
+            "address": "21 Rose Street, EH2 2PR",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:morag calder",
+            "name": "Morag Calder",
+            "kind": "person",
+            "registration_number": null,
+            "country": "United Kingdom",
+            "address": null,
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:samuel finch",
+            "name": "Samuel Finch",
+            "kind": "person",
+            "registration_number": null,
+            "country": "United Kingdom",
+            "address": null,
+            "owners_untraced": null
+          }
+        ],
+        "edges": [
+          {
+            "owner_id": "person:morag calder",
+            "owner_kind": "person",
+            "owned_id": "company:GB:99000105",
+            "kind": "shares",
+            "min_pct": 50.0,
+            "max_pct": 75.0,
+            "evidence_ids": [
+              "companies_house:99000105:owners"
+            ]
+          },
+          {
+            "owner_id": "person:samuel finch",
+            "owner_kind": "person",
+            "owned_id": "company:GB:99000105",
+            "kind": "shares",
+            "min_pct": 25.0,
+            "max_pct": 50.0,
+            "evidence_ids": [
+              "companies_house:99000105:owners"
+            ]
+          }
+        ],
+        "holdings": [
+          {
+            "party_id": "person:morag calder",
+            "name": "Morag Calder",
+            "kind": "person",
+            "min_pct": 50.0,
+            "max_pct": 75.0,
+            "exact": false,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "ubo",
+            "paths": [
+              [
+                "Morag Calder",
+                "Calder & Finch Payments Ltd"
+              ]
+            ]
+          },
+          {
+            "party_id": "person:samuel finch",
+            "name": "Samuel Finch",
+            "kind": "person",
+            "min_pct": 25.0,
+            "max_pct": 50.0,
+            "exact": false,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "ubo",
+            "paths": [
+              [
+                "Samuel Finch",
+                "Calder & Finch Payments Ltd"
+              ]
+            ]
+          }
+        ],
+        "cycles": [],
+        "depth": 1,
+        "shared_addresses": [],
+        "untraced": []
+      },
+      "screening_hits": [],
+      "media": [],
+      "financials": [
+        {
+          "period_end": "2024-09-30",
+          "currency": "GBP",
+          "revenue": null,
+          "operating_profit": null,
+          "net_income": null,
+          "total_assets": {
+            "value": "430800",
+            "source_element": "uk-core:FixedAssets + uk-core:CurrentAssets",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "total_liabilities": {
+            "value": "286400",
+            "source_element": "uk-core:FixedAssets + uk-core:CurrentAssets - uk-core:Equity",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "current_assets": {
+            "value": "412300",
+            "source_element": "uk-core:CurrentAssets",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "current_liabilities": null,
+          "equity": {
+            "value": "144400",
+            "source_element": "uk-core:Equity",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "cash": {
+            "value": "251870",
+            "source_element": "uk-core:CashBankOnHand",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          }
+        },
+        {
+          "period_end": "2023-09-30",
+          "currency": "GBP",
+          "revenue": null,
+          "operating_profit": null,
+          "net_income": null,
+          "total_assets": {
+            "value": "379000",
+            "source_element": "uk-core:FixedAssets + uk-core:CurrentAssets",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "total_liabilities": {
+            "value": "248150",
+            "source_element": "uk-core:FixedAssets + uk-core:CurrentAssets - uk-core:Equity",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "current_assets": {
+            "value": "356900",
+            "source_element": "uk-core:CurrentAssets",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "current_liabilities": null,
+          "equity": {
+            "value": "130850",
+            "source_element": "uk-core:Equity",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          },
+          "cash": {
+            "value": "198440",
+            "source_element": "uk-core:CashBankOnHand",
+            "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+          }
+        }
+      ],
+      "parent_financials": [],
+      "ratios": [
+        {
+          "period_end": "2024-09-30",
+          "current_ratio": null,
+          "debt_to_equity": "1.9834",
+          "operating_margin": null,
+          "net_margin": null,
+          "revenue_growth": null
+        },
+        {
+          "period_end": "2023-09-30",
+          "current_ratio": null,
+          "debt_to_equity": "1.8964",
+          "operating_margin": null,
+          "net_margin": null,
+          "revenue_growth": null
+        }
+      ],
+      "answers": [
+        {
+          "question_id": "legal_name",
+          "status": "auto_filled",
+          "value": "Calder & Finch Payments Ltd",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "trading_names",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "company_number",
+          "status": "auto_filled",
+          "value": "99000105",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "lei",
+          "status": "auto_filled",
+          "value": "No LEI registered",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:99000105"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "registered_address",
+          "status": "auto_filled",
+          "value": "21 Rose Street, Edinburgh, EH2 2PR",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "incorporation_date",
+          "status": "auto_filled",
+          "value": "2017-10-03",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "legal_form",
+          "status": "auto_filled",
+          "value": "ltd",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "nature_of_business",
+          "status": "auto_filled",
+          "value": "Activity codes: 66190",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 0.5
+        },
+        {
+          "question_id": "countries_of_operation",
+          "status": "auto_filled",
+          "value": "GB",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 0.6
+        },
+        {
+          "question_id": "website",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "fca_status",
+          "status": "auto_filled",
+          "value": "Not on the FCA register",
+          "source": "fca",
+          "evidence_ids": [
+            "fca:search:calder-and-finch-payments"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "fca_permissions",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "directors",
+          "status": "auto_filled",
+          "value": "Morag Calder; Samuel Finch",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:officers"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "pscs",
+          "status": "auto_filled",
+          "value": "Morag Calder (50-75%); Samuel Finch (25-50%)",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:owners"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "ubos",
+          "status": "auto_filled",
+          "value": "Morag Calder (50-75%); Samuel Finch (25-50%)",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:owners"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "parent_group",
+          "status": "auto_filled",
+          "value": "No parent reported to GLEIF",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:99000105"
+          ],
+          "confidence": 0.8
+        },
+        {
+          "question_id": "sanctions_exposure",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "pep_exposure",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "adverse_media",
+          "status": "auto_filled",
+          "value": "No adverse media found",
+          "source": "news",
+          "evidence_ids": [
+            "news:search:calder-and-finch-payments",
+            "news:search:morag-calder",
+            "news:search:samuel-finch"
+          ],
+          "confidence": 0.7
+        },
+        {
+          "question_id": "latest_accounts_date",
+          "status": "auto_filled",
+          "value": "2024-09-30",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "overdue_filings",
+          "status": "auto_filled",
+          "value": "Yes: accounts due 2026-06-30 overdue",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "insolvency_history",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "charges",
+          "status": "auto_filled",
+          "value": "No charges registered",
+          "source": "companies_house",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "source_of_funds",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "expected_volumes",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        }
+      ],
+      "flags": [
+        {
+          "flag_id": "FLAG-1",
+          "rule_id": "filing.overdue",
+          "category": "filing",
+          "severity": "medium",
+          "title": "Overdue at the registry: accounts (due 2026-06-30)",
+          "evidence_ids": [
+            "companies_house:99000105:profile"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-6.1"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        }
+      ],
+      "report": {
+        "request_id": "KYB-01",
+        "version": 1,
+        "generated_at": "2026-12-16T15:10:38.013538Z",
+        "summary": "Calder & Finch Payments Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "sections": [
+          {
+            "title": "Identity and registration",
+            "claims": [
+              {
+                "text": "Calder & Finch Payments Ltd is registered under number 99000105, incorporated 2017-10-03, status active.",
+                "evidence_ids": [
+                  "companies_house:99000105:profile"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Ownership and control",
+            "claims": [
+              {
+                "text": "Morag Calder holds 50-75% (ubo).",
+                "evidence_ids": [
+                  "companies_house:99000105:owners"
+                ]
+              },
+              {
+                "text": "Samuel Finch holds 25-50% (ubo).",
+                "evidence_ids": [
+                  "companies_house:99000105:owners"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Screening and adverse media",
+            "claims": [
+              {
+                "text": "Sanctions and PEP screening: Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: synthetic; 0 candidate matches.",
+                "evidence_ids": [
+                  "sanctions:screening:KYB-01"
+                ]
+              },
+              {
+                "text": "No adverse news found in 3 news searches.",
+                "evidence_ids": [
+                  "news:search:calder-and-finch-payments",
+                  "news:search:morag-calder",
+                  "news:search:samuel-finch"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Financials",
+            "claims": [
+              {
+                "text": "Period ending 2024-09-30: total assets 430,800 GBP, total liabilities 286,400 GBP, current assets 412,300 GBP, equity 144,400 GBP, cash 251,870 GBP.",
+                "evidence_ids": [
+                  "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+                ]
+              },
+              {
+                "text": "Period ending 2023-09-30: total assets 379,000 GBP, total liabilities 248,150 GBP, current assets 356,900 GBP, equity 130,850 GBP, cash 198,440 GBP.",
+                "evidence_ids": [
+                  "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Risk assessment",
+            "claims": [
+              {
+                "text": "MEDIUM: Overdue at the registry: accounts (due 2026-06-30).",
+                "evidence_ids": [
+                  "companies_house:99000105:profile"
+                ]
+              }
+            ]
+          }
+        ],
+        "is_draft": false
+      },
+      "insights": [],
+      "critic_notes": [],
+      "decision": {
+        "request_id": "KYB-01",
+        "outcome": "approve",
+        "suggested_risk_level": "medium",
+        "risk_level": "low",
+        "override_reason": "Accounts filed since; confirmed with the registry",
+        "decided_by": "reviewer-1",
+        "decided_at": "2026-12-16T15:10:38.120627Z",
+        "second_reviewer": null
+      },
+      "returned_reviews": [],
+      "evidence": [
+        {
+          "evidence_id": "companies_house:99000105:profile",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000105/profile",
+          "excerpt": "Calder & Finch Payments Ltd (99000105), active, incorporated 2017-10-03; registered office 21 Rose Street, EH2 2PR; activity codes 66190; accounts overdue: True",
+          "retrieved_at": "2026-12-16T15:10:37.596701Z"
+        },
+        {
+          "evidence_id": "companies_house:99000105:officers",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000105/officers",
+          "excerpt": "CALDER, Morag (director); FINCH, Samuel (director)",
+          "retrieved_at": "2026-12-16T15:10:37.654337Z"
+        },
+        {
+          "evidence_id": "fca:search:calder-and-finch-payments",
+          "request_id": "KYB-01",
+          "source": "fca",
+          "locator": "fca/search/calder-and-finch-payments",
+          "excerpt": "No firm on the FCA register matches Calder & Finch Payments Ltd (99000105)",
+          "retrieved_at": "2026-12-16T15:10:37.662897Z"
+        },
+        {
+          "evidence_id": "gleif:99000105",
+          "request_id": "KYB-01",
+          "source": "gleif",
+          "locator": "gleif/99000105",
+          "excerpt": "No LEI is registered with GLEIF for company number 99000105",
+          "retrieved_at": "2026-12-16T15:10:37.682904Z"
+        },
+        {
+          "evidence_id": "companies_house:99000105:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000105/owners",
+          "excerpt": "Morag Calder holds 50-75% of Calder & Finch Payments Ltd; Samuel Finch holds 25-50% of Calder & Finch Payments Ltd",
+          "retrieved_at": "2026-12-16T15:10:37.754224Z"
+        },
+        {
+          "evidence_id": "sanctions:screening:KYB-01",
+          "request_id": "KYB-01",
+          "source": "sanctions",
+          "locator": "sanctions/screening/KYB-01",
+          "excerpt": "Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: synthetic; 0 candidate matches",
+          "retrieved_at": "2026-12-16T15:10:37.802515Z"
+        },
+        {
+          "evidence_id": "news:search:calder-and-finch-payments",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/calder-and-finch-payments",
+          "excerpt": "News search for 'Calder & Finch Payments Ltd': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:37.805011Z"
+        },
+        {
+          "evidence_id": "news:search:morag-calder",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/morag-calder",
+          "excerpt": "News search for 'Morag Calder': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:37.828747Z"
+        },
+        {
+          "evidence_id": "news:search:samuel-finch",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/samuel-finch",
+          "excerpt": "News search for 'Samuel Finch': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:37.877216Z"
+        },
+        {
+          "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000105/OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
+          "excerpt": "Filed accounts covering periods ending 2023-09-30, 2024-09-30",
+          "retrieved_at": "2026-12-16T15:10:37.985739Z"
+        }
+      ],
+      "unavailable": [
+        "screening adjudication: no reasoning model answered; candidates left for review",
+        "sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions",
+        "nature of business: no extraction model answered",
+        "report writer: no reasoning model answered; report assembled from the facts"
+      ],
+      "withheld": []
+    },
+    "waiting_for": null,
+    "failed": null,
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "b9af29844c1f403e81b9e4c3225d5d6e",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:37.513910Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Calder & Finch Payments Ltd\",\"company_number\":\"99000105\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:37.513804Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "c6967e889e554b4a97d381dda7ff4993",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:37.547781Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    },
+    {
+      "event_id": "62eb22e10443473ea9107ab984731fa4",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:38.015970Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "agents_running",
+      "new_value": "ready_for_review",
+      "reason": null
+    },
+    {
+      "event_id": "b51bb96be24345529b8fe21d9cd5be9b",
+      "request_id": "KYB-01",
+      "user_id": "reviewer-1",
+      "persona": "reviewer",
+      "at": "2026-12-16T15:10:38.123222Z",
+      "action": "risk_level_overridden",
+      "target": "risk_level",
+      "old_value": "medium",
+      "new_value": "low",
+      "reason": "Accounts filed since; confirmed with the registry"
+    },
+    {
+      "event_id": "32cbf2ba29a04260a8958764574890c8",
+      "request_id": "KYB-01",
+      "user_id": "reviewer-1",
+      "persona": "reviewer",
+      "at": "2026-12-16T15:10:38.133293Z",
+      "action": "decision_submitted",
+      "target": "status",
+      "old_value": "ready_for_review",
+      "new_value": "submitted (approve)",
+      "reason": "Accounts filed since; confirmed with the registry"
+    }
+  ]
+}

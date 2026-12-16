@@ -1,0 +1,153 @@
+"""The workspace templates on the case files the pipeline exported (tests/web/export_cases.py): each
+file still fits the models, and the summary, report and status templates render it, showing what
+its state must show. The app renders with StrictUndefined, so a field a template names that the
+data lacks fails here, not as a blank on screen."""
+
+from pathlib import Path
+
+import pytest
+from flask import Flask, render_template, render_template_string
+from markupsafe import escape
+
+from verikyb.settings import Settings
+from verikyb.web.app import create_app
+
+from .export_cases import CASES, SCENARIOS, ExportedCase
+
+TEMPLATES = Path(__file__).resolve().parents[2] / "src" / "verikyb" / "web" / "templates"
+PARTIALS = ("_request_status.html", "due_diligence/_summary.html", "due_diligence/_report.html")
+# Markup only _macros.html writes: a template that has it skipped the shared macro.
+MACRO_ONLY = ('class="evidence-id"', 'class="badge risk-', 'class="source-element"', "csrf_token")
+
+
+@pytest.fixture(scope="module")
+def app() -> Flask:
+    return create_app(Settings())
+
+
+def _case(name: str) -> ExportedCase:
+    return ExportedCase.model_validate_json((CASES / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _render(app: Flask, template: str, exported: ExportedCase) -> str:
+    with app.test_request_context():
+        return render_template(template, detail=exported.detail, audit=exported.audit)
+
+
+def test_every_scenario_has_its_case_file_and_no_file_is_stale() -> None:
+    assert sorted(path.stem for path in CASES.glob("*.json")) == sorted(SCENARIOS)
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+@pytest.mark.parametrize("template", PARTIALS)
+def test_each_template_renders_every_case_file(app: Flask, name: str, template: str) -> None:
+    exported = _case(name)  # refuses a file that no longer fits the models
+
+    html = _render(app, template, exported)
+
+    assert exported.detail.case.request.request_id in html or template != "_request_status.html"
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+def test_the_summary_shows_every_open_issue_and_every_gap(app: Flask, name: str) -> None:
+    exported = _case(name)
+    case = exported.detail.case
+
+    html = _render(app, "due_diligence/_summary.html", exported)
+
+    for flag in case.flags:
+        assert str(escape(flag.title)) in html
+    for item in [*case.unavailable, *case.withheld, *(issue.detail for issue in case.document_issues)]:
+        assert str(escape(item)) in html
+    assert all(event.user_id in html for event in exported.audit)
+    assert ("Real firm: automated signals, not findings." in html) == bool(case.customer and not case.customer.is_synthetic)
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+def test_the_report_shows_every_claim_with_its_evidence_and_what_was_removed(app: Flask, name: str) -> None:
+    exported = _case(name)
+    case = exported.detail.case
+
+    html = _render(app, "due_diligence/_report.html", exported)
+
+    if case.report is None:
+        assert "<article" not in html
+        return
+    for section in case.report.sections:
+        for claim in section.claims:
+            assert str(escape(claim.text)) in html
+            assert all(f'<span class="evidence-id">{escape(i)}</span>' in html for i in claim.evidence_ids)
+    for note in case.critic_notes:
+        assert str(escape(note)) in html
+    assert ("report-draft" in html) == case.report.is_draft
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("ardent_human_review", ["Paused for the reviewer's decision.", "Tarnov Shipping Ltd", "not assessed"]),
+        ("ardent_confirm_entity", ["not identified in the registers yet: the analyst picks the company", "the analyst first picks the company"]),
+        ("brookmere_second_review", ["waits for a second, different reviewer", "waiting for second review"]),
+        ("quillon_sent_back", ["Sent back by reviewer-2: The circular ownership is not explained", "Cleared by a reviewer:", "Holding structure explained by the customer"]),
+        ("calder_finch_submitted", ["Finished; the decision is submitted.", "Submitted: approve at low risk.", "changed because: Accounts filed since"]),
+        ("hollin_bay_model_report", ["Removed by the critic", "Revenue grew about 23%", "FRN 9900006"]),
+        ("nonexistent_not_found", ["is not identified in the registers.", "assessment.no_registry_record"]),
+        ("deccan_documents", ["Documents against the registry", 'class="table-warning"', "address mismatch"]),
+        ("larkfield_failed", ["Stopped at adverse media agent", "run stopped", "the run stopped at adverse media agent"]),
+        ("starling_real_firm", ["Withheld on purpose:", "Real firm: automated signals, not findings."]),
+    ],
+)
+def test_each_state_shows_what_it_must(app: Flask, name: str, shown: list[str]) -> None:
+    exported = _case(name)
+
+    html = "".join(_render(app, template, exported) for template in PARTIALS)
+
+    for text in shown:
+        assert text in html
+
+
+def test_a_running_request_says_so(app: Flask) -> None:
+    exported = _case("ardent_human_review")
+    running = exported.model_copy(update={"detail": exported.detail.model_copy(update={"running": True, "waiting_for": None})})
+
+    assert "Running now." in _render(app, "due_diligence/_summary.html", running)
+    assert "agents running" in _render(app, "_request_status.html", running)
+
+
+def test_a_news_link_that_is_not_to_the_web_is_never_followed(app: Flask) -> None:
+    exported = _case("ardent_human_review")
+    case = exported.detail.case
+    media = [case.media[0].model_copy(update={"url": "javascript:alert(1)"}), *case.media[1:]]
+    hostile = exported.model_copy(update={"detail": exported.detail.model_copy(update={"case": case.model_copy(update={"media": media})})})
+
+    html = _render(app, "due_diligence/_summary.html", hostile)
+
+    assert "javascript:" not in html
+    assert f'href="{case.media[1].url}"' in html  # a web link still is one
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        ("fact('LEI', none)", "not found"),
+        ("fact('LEI', '')", "not found"),
+        ("fact('Employees', 0)", '<dd class="col-sm-8">0</dd>'),  # zero is a value
+        ("risk_badge(none)", "risk pending"),
+        ("figure(none)", "missing"),
+        ("pct_range(25, 50)", "25\u201350%"),  # an en dash between the bounds
+        ("pct_range(100, 100)", "100%"),
+        ("cite(none)", ""),
+    ],
+)
+def test_the_macros_never_guess_a_missing_value(app: Flask, call: str, expected: str) -> None:
+    with app.test_request_context():
+        html = render_template_string("{% from '_macros.html' import cite, fact, figure, pct_range, risk_badge %}{{ " + call + " }}")
+
+    assert expected in html
+
+
+def test_no_template_writes_a_chip_or_a_badge_by_hand() -> None:
+    for path in sorted(TEMPLATES.rglob("*.html")):
+        if path.name != "_macros.html":
+            text = path.read_text(encoding="utf-8")
+            assert not [markup for markup in MACRO_ONLY if markup in text], f"{path.name}: use _macros.html"

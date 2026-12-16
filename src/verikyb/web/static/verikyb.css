@@ -1,0 +1,36 @@
+/* Only what Bootstrap lacks. Colours come from Bootstrap's own variables, so they match the theme;
+   a badge always carries its word too, so colour is never the only signal. */
+
+.risk-low { background-color: var(--bs-success); }
+.risk-medium { background-color: var(--bs-warning); color: var(--bs-dark); }
+.risk-high { background-color: var(--bs-danger); }
+
+/* Evidence chips: the ID a fact comes from, beside it. */
+.evidence-id {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.75em;
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  padding: 0 0.3em;
+  white-space: nowrap;
+}
+
+/* The element a figure was filed as, under the figure. */
+.source-element { font-size: 0.75em; color: var(--bs-secondary-color); }
+
+/* The DRAFT watermark across a report until its request is submitted. */
+.report-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8rem;
+  font-weight: 700;
+  color: var(--bs-body-color);
+  opacity: 0.06;
+  transform: rotate(-30deg);
+  pointer-events: none;
+  user-select: none;
+}
