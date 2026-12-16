@@ -326,6 +326,10 @@
           {
             "document": "certificate_of_incorporation",
             "issue": "address_mismatch"
+          },
+          {
+            "document": "gst_certificate",
+            "issue": "address_mismatch"
           }
         ]
       }

@@ -10,7 +10,7 @@ from typing import Literal, Self
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-from verikyb.models import CountryCode, DomainModel, Source
+from verikyb.models import CountryCode, DocumentType, DomainModel, Source
 
 
 def load_yaml[M: BaseModel](path: Path, schema: type[M]) -> M:
@@ -69,6 +69,12 @@ class ScreeningThresholds(DomainModel):
     max_candidates: int = Field(gt=0)
 
 
+class DocumentThresholds(DomainModel):
+    name_score: float = Field(gt=0, le=1)
+    address_score: float = Field(gt=0, le=1)
+    required: dict[CountryCode, list[DocumentType]] = {}
+
+
 class OwnershipThresholds(DomainModel):
     max_depth: int = Field(gt=0)
 
@@ -77,6 +83,7 @@ class Thresholds(DomainModel):
     beneficial_ownership: dict[CountryCode, BeneficialOwnershipRule]
     entity_matching: EntityMatching
     screening: ScreeningThresholds
+    documents: DocumentThresholds
     ownership: OwnershipThresholds
 
 

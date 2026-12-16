@@ -314,7 +314,8 @@ india_companies:
     expected:
       ubos: [{name: Vikram Joshi, min_pct: 52, max_pct: 52}, {name: Neha Kulkarni, min_pct: 40, max_pct: 40}]
       below_threshold: [{name: Anil Deshpande, pct: 8, threshold_pct: 10}]
-      document_issues: [{document: certificate_of_incorporation, issue: address_mismatch}]
+      # Both documents that print an address print the other one.
+      document_issues: [{document: certificate_of_incorporation, issue: address_mismatch}, {document: gst_certificate, issue: address_mismatch}]
 
 # The synthetic sanctions list that drives the screening scenarios.
 sanctions:

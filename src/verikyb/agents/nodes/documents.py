@@ -1,0 +1,127 @@
+"""DocumentAgent: reads uploaded documents into fields, each with its page and a confidence.
+
+A PDF whose every page has a text layer is read from its text by the cheap extraction model. A
+scan, an image, or a PDF with any page without text goes to a vision model; when no vision model
+answers, Tesseract OCR turns the pages into text for the extraction model. Document text is
+untrusted: it reaches a model only fenced as data, so instructions written in it are not followed.
+
+A document that cannot be read is reported as unavailable, never recorded as an empty document.
+"""
+
+import asyncio
+import hashlib
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from litellm.types.llms.openai import AllMessageValues, ChatCompletionImageObject, ChatCompletionTextObject, ChatCompletionUserMessage
+from pydantic import Field
+
+from verikyb.agents.deps import Deps, evidence
+from verikyb.case import CaseState
+from verikyb.guardrails.injection import as_data
+from verikyb.ingestion import ocr
+from verikyb.ingestion.parsers import DocumentText, UnreadableDocumentError, extract_text, image_data_url, page_images
+from verikyb.llm.gateway import LLMUnavailableError, ModelTask
+from verikyb.llm.prompts import load_prompt, prompt_messages
+from verikyb.llm.structured import complete_structured
+from verikyb.models import Confidence, Document, DocumentType, DomainModel, ExtractedField, ExtractionMethod, Source
+
+
+class FieldReading(DomainModel):
+    name: str
+    value: str
+    page: int = Field(ge=1)
+    confidence: Confidence
+
+
+class DocumentReading(DomainModel):
+    """What the model must return for one document."""
+
+    doc_type: DocumentType
+    fields: list[FieldReading]
+
+
+class NotReadError(Exception):
+    """Neither a model nor OCR could read the document."""
+
+
+async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
+    request = case.request
+    documents: list[Document] = []
+    found, unavailable = [], []
+    seen: dict[str, str] = {}  # digest -> the file it was first read from
+    for path in map(Path, case.document_paths):
+        if not path.is_file():
+            unavailable.append(f"document {path.name}: file not found")
+            continue
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in seen:
+            unavailable.append(f"document {path.name}: the same file as {seen[digest]}, read once")
+            continue
+        seen[digest] = path.name
+        try:
+            reading, method, pages, notes = await _read(path.name, data, deps)
+        except UnreadableDocumentError as error:
+            unavailable.append(f"document {path.name}: cannot be read ({error})")
+            continue
+        except (LLMUnavailableError, NotReadError) as error:
+            unavailable.append(f"document {path.name}: not read ({error})")
+            continue
+        unavailable += notes
+        document_id = f"DOC-{digest[:12]}"
+        documents.append(
+            Document(
+                document_id=document_id,
+                request_id=request.request_id,
+                filename=path.name,
+                doc_type=reading.doc_type,
+                sha256=digest,
+                page_count=pages,
+                uploaded_by=request.created_by,
+                uploaded_at=datetime.now(UTC),
+                fields=[ExtractedField(name=f.name, value=f.value, page=f.page, confidence=f.confidence, method=method) for f in reading.fields],
+            )
+        )
+        found += [evidence(request.request_id, Source.DOCUMENT, f"{document_id}:{f.name}", f"{path.name}, page {f.page}: {f.name} = {f.value}") for f in reading.fields]
+    return {"documents": documents, "evidence": found, "unavailable": unavailable}
+
+
+async def _read(name: str, data: bytes, deps: Deps) -> tuple[DocumentReading, ExtractionMethod, int, list[str]]:
+    """The reading, how it was read, the page count, and notes on pages nothing could read."""
+    layers = await asyncio.to_thread(extract_text, data, _no_ocr)
+    pages = len(layers.pages)
+    if not layers.unread_pages:
+        return await _from_text(_fenced(name, layers), deps), ExtractionMethod.TEXT, pages, []
+    try:
+        images = await asyncio.to_thread(page_images, data)
+        return await _from_images(images, deps), ExtractionMethod.VISION, pages, []
+    except LLMUnavailableError as vision_error:
+        read = await asyncio.to_thread(extract_text, data, ocr.tesseract_text)  # the text layer, and OCR for the rest
+        if not read.text:
+            raise NotReadError(f"no vision model answered ({vision_error}) and OCR found no text") from vision_error
+        notes = [f"document {name}: page {n} could not be read" for n in read.unread_pages]
+        return await _from_text(_fenced(name, read), deps), ExtractionMethod.OCR, pages, notes
+
+
+def _no_ocr(image: bytes) -> None:
+    """Text layers only: a page without one is found first, then read by a model or OCR."""
+    return None
+
+
+def _fenced(name: str, read: DocumentText) -> str:
+    """Each page as its own data block, so the model can say which page a field is on."""
+    return "\n".join(as_data(f"{name}, page {page.number}", page.text) for page in read.pages if page.text)
+
+
+async def _from_text(text: str, deps: Deps) -> DocumentReading:
+    messages = prompt_messages("document_extraction", text)
+    return await complete_structured(deps.llm, ModelTask.EXTRACTION, messages, DocumentReading)
+
+
+async def _from_images(images: list[bytes], deps: Deps) -> DocumentReading:
+    parts: list[ChatCompletionTextObject | ChatCompletionImageObject] = [ChatCompletionTextObject(type="text", text="The document pages, in order:")]
+    parts += [ChatCompletionImageObject(type="image_url", image_url={"url": image_data_url(image)}) for image in images]
+    messages: list[AllMessageValues] = [{"role": "system", "content": load_prompt("document_extraction").render()}, ChatCompletionUserMessage(role="user", content=parts)]
+    return await complete_structured(deps.llm, ModelTask.VISION, messages, DocumentReading)
