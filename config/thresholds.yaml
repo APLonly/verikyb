@@ -32,5 +32,11 @@ screening:
   candidate_score: 0.85  # list entries scoring at least this are adjudicated, never auto-cleared
   max_candidates: 5  # per screened party
 
+documents:
+  name_score: 0.85  # document and registry names at or above this are the same name
+  address_score: 0.85
+  required:  # the documents each jurisdiction's customers must provide (POL-8.1)
+    IN: [certificate_of_incorporation, pan_card, gst_certificate, shareholding_extract]
+
 ownership:
   max_depth: 6  # how many company layers to follow upwards

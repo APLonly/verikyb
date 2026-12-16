@@ -39,5 +39,5 @@ class Document(DomainModel):
     page_count: int = Field(ge=1)
     uploaded_by: str
     uploaded_at: AwareDatetime
-    fields: list[ExtractionMethod] = []
+    fields: list[ExtractedField] = []
     injection_score: Confidence | None = None
