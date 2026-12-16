@@ -23,6 +23,16 @@ from verikyb.sources.registry import RegistryCompany
 
 # The screening role of a company that one of the customer's directors also serves.
 OTHER_COMPANY = "other company of director"
+# How `unavailable` notes begin for a check that ran only in part; the rules look for them.
+UNSCREENED_PARTY = "screening of "
+NEWS_SEARCH_FAILED = "news for "
+
+
+def screening_summary_id(request_id: str) -> str:
+    """The evidence ID of the screening summary, written whenever screening ran."""
+    return f"{Source.SANCTIONS}:screening:{request_id}"
+
+
 REGISTRY_SOURCES = {"GB": Source.COMPANIES_HOUSE, "IN": Source.INDIA_REGISTRY}
 
 

@@ -63,6 +63,7 @@ class Adjudication(StrEnum):
 class ScreeningHit(DomainModel):
     hit_id: str
     screened_name: str
+    party_role: str = Field(description="Who the screened party is: customer, a director's role, owner, or another company a director serves")
     matched_name: str
     list_name: ScreeningList
     list_entry_id: str
