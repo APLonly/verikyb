@@ -1,0 +1,84 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Ardent Freight Services Ltd",
+        "company_number": "99000101",
+        "jurisdiction": "GB",
+        "status": "agents_running",
+        "risk_tier": null,
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:36.335045Z"
+      },
+      "document_paths": [],
+      "registry": null,
+      "customer": null,
+      "officers": [],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": null,
+      "documents": [],
+      "field_checks": [],
+      "document_issues": [],
+      "ownership": null,
+      "screening_hits": [],
+      "media": [],
+      "financials": [],
+      "parent_financials": [],
+      "ratios": [],
+      "answers": [],
+      "flags": [],
+      "report": null,
+      "insights": [],
+      "critic_notes": [],
+      "decision": null,
+      "returned_reviews": [],
+      "evidence": [],
+      "unavailable": [],
+      "withheld": []
+    },
+    "waiting_for": {
+      "kind": "confirm_entity",
+      "request_id": "KYB-01",
+      "reason": "Company number 99000101 is registered to Larkfield Ventures Ltd, not 'Ardent Freight Services Ltd'",
+      "candidates": [
+        {
+          "number": "99000101",
+          "name": "Larkfield Ventures Ltd",
+          "status": "active",
+          "score": 1.0
+        }
+      ]
+    },
+    "failed": null,
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "3f2a48f46ef54226856aa01fe9d5e0b9",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:36.335119Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Ardent Freight Services Ltd\",\"company_number\":\"99000101\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:36.335045Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "167f50ba865143ab822d011154ad2169",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:36.365993Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    }
+  ]
+}

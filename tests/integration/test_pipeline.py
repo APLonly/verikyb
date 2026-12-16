@@ -8,15 +8,16 @@ from typing import Any
 
 import pytest
 from litellm.types.llms.openai import AllMessageValues
+from pydantic import ValidationError
 
 from verikyb import cli
 from verikyb.agents import runner
 from verikyb.agents.graph import STEPS, checkpoint_serializer
 from verikyb.agents.runner import Pipeline, WrongStepError, open_pipeline
-from verikyb.case import CaseState
+from verikyb.case import CaseState, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
 from verikyb.config import Question
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
-from verikyb.models import Adjudication, RequestStatus, RiskLevel
+from verikyb.models import Adjudication, DecisionOutcome, FlagStatus, RequestStatus, RiskLevel
 from verikyb.services import Services
 from verikyb.settings import Settings
 
@@ -62,7 +63,7 @@ async def test_request_pauses_for_review_and_resumes_to_a_decision(settings: Set
         case = paused.case
         flags = {flag.rule_id: flag for flag in case.flags}
         assert paused.waiting_for is not None
-        assert paused.waiting_for["kind"] == "human_review"
+        assert paused.waiting_for.kind == "human_review"
         assert case.decision is None  # nothing decided before the reviewer answers
         assert case.request.status is RequestStatus.READY_FOR_REVIEW
         assert case.request.risk_tier is RiskLevel.HIGH
@@ -117,14 +118,14 @@ async def test_an_unclear_match_pauses_for_the_analyst_then_runs_on(settings: Se
     async with _pipeline(settings, services) as pipeline:
         paused = await pipeline.start("Ardent Freight Services Ltd", "GB", "99000101", [], "analyst-1")  # Larkfield's number
         assert paused.waiting_for is not None
-        assert paused.waiting_for["kind"] == "confirm_entity"
+        assert isinstance(paused.waiting_for, ConfirmEntityPause)
 
-        [offered] = [candidate["number"] for candidate in paused.waiting_for["candidates"]]
+        [offered] = [candidate.number for candidate in paused.waiting_for.candidates]
 
         resumed = await pipeline.resume("KYB-01", "confirm_entity", offered)
 
     assert resumed.waiting_for is not None
-    assert resumed.waiting_for["kind"] == "human_review"
+    assert resumed.waiting_for.kind == "human_review"
     assert resumed.case.registry is not None
     assert resumed.case.registry.number == offered == "99000101"  # the analyst's choice is taken
 
@@ -136,7 +137,7 @@ async def test_a_high_risk_approval_goes_to_a_second_reviewer(settings: Settings
         assert paused.case.request.risk_tier is RiskLevel.HIGH
 
         waiting = await pipeline.resume("KYB-01", "human_review", {"outcome": "approve", "risk_level": "high", "decided_by": "reviewer-1"})
-        assert waiting.waiting_for == {"kind": "second_review", "request_id": "KYB-01", "first_reviewer": "reviewer-1"}
+        assert waiting.waiting_for == SecondReviewPause(request_id="KYB-01", first_reviewer="reviewer-1", outcome=DecisionOutcome.APPROVE, risk_level=RiskLevel.HIGH)
         assert waiting.case.request.status is RequestStatus.READY_FOR_REVIEW
 
         done = await pipeline.resume("KYB-01", "second_review", {"reviewer": "reviewer-2"})
@@ -246,3 +247,119 @@ def test_verikyb_says_how_to_build_a_missing_demo_set(settings: Settings, tmp_pa
 
     assert cli.main(["show", "KYB-01"]) == 1
     assert "run `make data`" in capsys.readouterr().err
+
+
+# Sending back, clearing flags, and a run that stopped
+
+
+@pytest.mark.anyio
+async def test_a_decision_sent_back_returns_to_the_first_review(settings: Settings, services: Services) -> None:
+    async with _pipeline(settings, services) as pipeline:
+        await pipeline.start("Quillon Trade Finance Ltd", "GB", "99000102", [], "analyst-1")
+        await pipeline.resume("KYB-01", "human_review", {"outcome": "approve", "risk_level": "high", "decided_by": "reviewer-1"})
+
+        returned = await pipeline.resume("KYB-01", "second_review", {"reviewer": "reviewer-2", "approve": False, "reason": "Circular ownership not explained"})
+
+        assert isinstance(returned.waiting_for, HumanReviewPause)
+        assert (returned.waiting_for.returned_by, returned.waiting_for.returned_reason) == ("reviewer-2", "Circular ownership not explained")
+        assert returned.case.decision is None
+        done = await pipeline.resume("KYB-01", "human_review", {"outcome": "reject", "risk_level": "high", "decided_by": "reviewer-1"})
+        assert done.case.request.status is RequestStatus.SUBMITTED
+        assert len(done.case.returned_reviews) == 1
+        assert _actions(pipeline, "KYB-01")[-2:] == ["second_review_returned", "decision_submitted"]
+
+
+@pytest.mark.anyio
+async def test_a_reviewer_clears_a_flag_with_a_reason_before_deciding(settings: Settings, services: Services) -> None:
+    async with _pipeline(settings, services) as pipeline:
+        paused = await pipeline.start("Calder & Finch Payments Ltd", "GB", "99000105", [], "analyst-1")
+        [flag] = paused.case.flags
+        assert isinstance(paused.waiting_for, HumanReviewPause)
+        assert paused.waiting_for.flags == 1
+
+        cleared = await pipeline.clear_flag("KYB-01", flag.flag_id, " Accounts filed on 2026-07-02 ", "reviewer-1")
+
+        assert isinstance(cleared.waiting_for, HumanReviewPause)  # paused again, for the decision
+        assert cleared.waiting_for.flags == 0
+        [after] = cleared.case.flags
+        assert (after.status, after.cleared_reason) == (FlagStatus.CLEARED, "Accounts filed on 2026-07-02")
+        assert cleared.case.request.risk_tier is RiskLevel.MEDIUM  # the rules' suggestion stands
+        [event] = pipeline.deps.audit.events("KYB-01")[-1:]
+        assert (event.action, event.target, event.user_id, event.reason) == ("flag_cleared", flag.flag_id, "reviewer-1", "Accounts filed on 2026-07-02")
+
+        with pytest.raises(LookupError, match=f"no open flag {flag.flag_id}"):
+            await pipeline.clear_flag("KYB-01", flag.flag_id, "again", "reviewer-1")
+        done = await pipeline.resume("KYB-01", "human_review", {"outcome": "approve", "risk_level": "medium", "decided_by": "reviewer-1"})
+        assert done.case.request.status is RequestStatus.SUBMITTED
+
+
+@pytest.mark.anyio
+async def test_a_flag_is_cleared_only_with_a_reason_and_only_before_the_decision(settings: Settings, services: Services) -> None:
+    async with _pipeline(settings, services) as pipeline:
+        paused = await pipeline.start("Quillon Trade Finance Ltd", "GB", "99000102", [], "analyst-1")
+        flag_id = paused.case.flags[0].flag_id
+
+        with pytest.raises(ValidationError, match="a cleared flag needs a reason"):
+            await pipeline.clear_flag("KYB-01", flag_id, "   ", "reviewer-1")
+        await pipeline.resume("KYB-01", "human_review", {"outcome": "approve", "risk_level": "high", "decided_by": "reviewer-1"})
+        with pytest.raises(WrongStepError, match="waiting for second_review"):
+            await pipeline.clear_flag("KYB-01", flag_id, "Explained", "reviewer-1")
+
+
+class FlakyNews:
+    """A news search that fails in a way no node expects, until it is mended."""
+
+    def __init__(self, news: Any) -> None:
+        self.news, self.broken = news, True
+
+    async def search(self, name: str) -> Any:
+        if self.broken:
+            raise RuntimeError("news service changed its format")
+        return await self.news.search(name)
+
+
+@pytest.mark.anyio
+async def test_a_run_that_stops_on_an_error_says_where_survives_a_restart_and_can_be_retried(settings: Settings, services: Services, news: Any) -> None:
+    flaky = FlakyNews(news)
+    async with open_pipeline(settings, llm=NoModel(), services=services, news=flaky, today=TODAY) as first:
+        stopped = await first.start("Calder & Finch Payments Ltd", "GB", "99000105", [], "analyst-1")
+
+        assert stopped.failed is not None
+        assert stopped.failed.step == "adverse_media_agent"
+        assert "news service changed its format" in stopped.failed.error
+        assert stopped.waiting_for is None
+        assert stopped.case.request.status is RequestStatus.AGENTS_RUNNING
+        [event] = [e for e in first.deps.audit.events("KYB-01") if e.action == "run_failed"]
+        assert (event.target, event.reason) == ("adverse_media_agent", "RuntimeError: news service changed its format")
+        assert "verikyb retry KYB-01" in cli.render(stopped, settings)
+
+    flaky.broken = False
+    async with open_pipeline(settings, llm=NoModel(), services=services, news=flaky, today=TODAY) as second:  # a restart
+        reloaded = await second.load("KYB-01")
+        assert reloaded.failed == stopped.failed
+
+        retried = await second.retry("KYB-01")
+
+        assert retried.failed is None
+        assert isinstance(retried.waiting_for, HumanReviewPause)
+        with pytest.raises(WrongStepError, match="has not stopped on an error"):
+            await second.retry("KYB-01")
+
+
+@pytest.mark.usefixtures("offline_cli")
+def test_verikyb_clears_a_flag_and_a_second_reviewer_sends_back(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["run", "Quillon Trade Finance Ltd", "--number", "99000102"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["clear-flag", "KYB-01", "FLAG-1", "--reviewer", "reviewer-1", "--reason", "Holding company explained"]) == 0
+    assert "[cleared: Holding company explained]" in capsys.readouterr().out
+    assert cli.main(["review", "KYB-01", "--decision", "approve", "--risk-level", "high", "--reviewer", "reviewer-1"]) == 0
+    assert "verikyb second-review KYB-01" in capsys.readouterr().out
+    assert cli.main(["second-review", "KYB-01", "--reviewer", "reviewer-2", "--send-back"]) == 1  # no reason
+    assert "sending a decision back needs a reason" in capsys.readouterr().err
+
+    assert cli.main(["second-review", "KYB-01", "--reviewer", "reviewer-2", "--send-back", "--reason", "Cycle unexplained"]) == 0
+
+    out = capsys.readouterr().out
+    assert "approve at high risk by reviewer-1, sent back by reviewer-2: Cycle unexplained" in out
+    assert "Sent back by reviewer-2: Cycle unexplained." in out

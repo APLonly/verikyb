@@ -21,7 +21,7 @@ from pydantic import TypeAdapter
 
 from verikyb.agents.deps import Deps, evidence
 from verikyb.agents.tools import ToolUnavailableError
-from verikyb.case import CaseState, registry_source, search_key
+from verikyb.case import Candidate, CaseState, ConfirmEntityPause, question, registry_source, search_key
 from verikyb.mcp_server.schemas import FcaFirmDetails, GleifParents, OfficerRecord, Tool
 from verikyb.models import Customer, Evidence, KYBRequest, Source
 from verikyb.resolution.adjudicator import MatchDecision, confirmed_by_adjudicator, match_decision
@@ -35,7 +35,6 @@ FCA_HITS = TypeAdapter(list[FcaSearchHit])
 FCA_FIRM: TypeAdapter[FcaFirmDetails | None] = TypeAdapter(FcaFirmDetails | None)
 PARENTS = TypeAdapter(GleifParents)
 CANDIDATES_SHOWN = 5
-CONFIRM_ENTITY = "confirm_entity"
 NONE_OF_THESE = "none"  # the analyst's answer when no candidate is the customer
 
 
@@ -133,14 +132,8 @@ async def _choose(request: KYBRequest, candidates: list[RegistryCompany], deps: 
 def _ask_analyst(request: KYBRequest, ranked: list[RegistryCompany], reason: str) -> RegistryCompany | None:
     """Pauses the run for the analyst to pick a company; returns their choice, or None when they
     answer `NONE_OF_THESE` (or a number that was not offered)."""
-    chosen = interrupt(
-        {
-            "kind": CONFIRM_ENTITY,
-            "request_id": request.request_id,
-            "reason": reason,
-            "candidates": [{"number": c.number, "name": c.name, "status": c.status, "score": round(_score(request, c), 3)} for c in ranked[:CANDIDATES_SHOWN]],
-        }
-    )
+    candidates = [Candidate(number=c.number, name=c.name, status=c.status, score=round(_score(request, c), 3)) for c in ranked[:CANDIDATES_SHOWN]]
+    chosen = interrupt(question(ConfirmEntityPause(request_id=request.request_id, reason=reason, candidates=candidates)))
     return next((candidate for candidate in ranked if candidate.number == chosen), None)
 
 

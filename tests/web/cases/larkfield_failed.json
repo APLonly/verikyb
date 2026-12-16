@@ -1,0 +1,458 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Larkfield Ventures Ltd",
+        "company_number": "99000101",
+        "jurisdiction": "GB",
+        "status": "agents_running",
+        "risk_tier": null,
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:44.881078Z"
+      },
+      "document_paths": [],
+      "registry": {
+        "number": "99000101",
+        "name": "Larkfield Ventures Ltd",
+        "jurisdiction": "GB",
+        "status": "active",
+        "incorporated_on": "2019-03-14",
+        "legal_form": "ltd",
+        "address": {
+          "lines": [
+            "12 Harbour Walk"
+          ],
+          "locality": "Bristol",
+          "postal_code": "BS1 5DB",
+          "country": "GB"
+        },
+        "activity_codes": [
+          "66190"
+        ],
+        "previous_names": [],
+        "last_accounts_made_up_to": "2025-03-31",
+        "accounts_next_due": "2026-12-31",
+        "accounts_overdue": false,
+        "confirmation_statement_overdue": false,
+        "has_charges": false,
+        "has_insolvency_history": false
+      },
+      "customer": {
+        "request_id": "KYB-01",
+        "legal_name": "Larkfield Ventures Ltd",
+        "jurisdiction": "GB",
+        "is_synthetic": true,
+        "company_number": "99000101",
+        "lei": "SYNT00LARKVENTUR0189",
+        "frn": null,
+        "fca_status": null,
+        "fca_permissions": [],
+        "trading_names": [],
+        "registered_address": {
+          "lines": [
+            "12 Harbour Walk"
+          ],
+          "locality": "Bristol",
+          "postal_code": "BS1 5DB",
+          "country": "GB"
+        },
+        "incorporation_date": "2019-03-14",
+        "legal_form": "ltd",
+        "sic_codes": [
+          "66190"
+        ],
+        "website": null,
+        "field_sources": {
+          "legal_name": [
+            "companies_house:99000101:profile"
+          ],
+          "company_number": [
+            "companies_house:99000101:profile"
+          ],
+          "registered_address": [
+            "companies_house:99000101:profile"
+          ],
+          "incorporation_date": [
+            "companies_house:99000101:profile"
+          ],
+          "legal_form": [
+            "companies_house:99000101:profile"
+          ],
+          "sic_codes": [
+            "companies_house:99000101:profile"
+          ],
+          "lei": [
+            "gleif:99000101"
+          ]
+        },
+        "last_refreshed": "2026-12-16T15:10:45.315154Z"
+      },
+      "officers": [
+        {
+          "officer": {
+            "name": "MARSH, Eleanor",
+            "role": "director",
+            "officer_id": "h5bP6FebgdVV1VmnamUEYKxLL-p",
+            "appointed_on": "2019-03-14",
+            "resigned_on": null,
+            "nationality": "British",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1971,
+            "birth_month": 4
+          },
+          "other_appointments": [
+            {
+              "company_number": "99000201",
+              "company_name": "Larkfield Holdings Ltd",
+              "company_status": "active",
+              "role": "director",
+              "appointed_on": "2018-06-02",
+              "resigned_on": null
+            },
+            {
+              "company_number": "99000202",
+              "company_name": "Brightwater Holdings Ltd",
+              "company_status": "active",
+              "role": "director",
+              "appointed_on": "2015-01-20",
+              "resigned_on": null
+            }
+          ]
+        },
+        {
+          "officer": {
+            "name": "OKORO, Daniel",
+            "role": "director",
+            "officer_id": "vBxg-0PRlhJOd-wkdU-EaP1kbSr",
+            "appointed_on": "2019-03-14",
+            "resigned_on": null,
+            "nationality": "British",
+            "country_of_residence": "United Kingdom",
+            "birth_year": 1984,
+            "birth_month": 11
+          },
+          "other_appointments": []
+        }
+      ],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": {
+        "record": {
+          "lei": "SYNT00LARKVENTUR0189",
+          "legal_name": "Larkfield Ventures Ltd",
+          "jurisdiction": "GB",
+          "registered_as": "99000101",
+          "country": "GB",
+          "entity_status": "ACTIVE",
+          "registration_status": "ISSUED"
+        },
+        "direct_parent": {
+          "lei": "SYNT00LARKHOLDNG0270",
+          "legal_name": "Larkfield Holdings Ltd",
+          "jurisdiction": "GB",
+          "registered_as": "99000201",
+          "country": "GB",
+          "entity_status": "ACTIVE",
+          "registration_status": "ISSUED"
+        },
+        "ultimate_parent": {
+          "lei": "SYNT00BRIGHTWATR0394",
+          "legal_name": "Brightwater Holdings Ltd",
+          "jurisdiction": "GB",
+          "registered_as": "99000202",
+          "country": "GB",
+          "entity_status": "ACTIVE",
+          "registration_status": "ISSUED"
+        }
+      },
+      "documents": [],
+      "field_checks": [],
+      "document_issues": [],
+      "ownership": {
+        "customer_id": "company:GB:99000101",
+        "threshold_pct": 25.0,
+        "parties": [
+          {
+            "party_id": "company:GB:99000101",
+            "name": "Larkfield Ventures Ltd",
+            "kind": "entity",
+            "registration_number": "99000101",
+            "country": "GB",
+            "address": "12 Harbour Walk, BS1 5DB",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "company:GB:99000201",
+            "name": "Larkfield Holdings Ltd",
+            "kind": "entity",
+            "registration_number": "99000201",
+            "country": "England",
+            "address": "12 Harbour Walk, BS1 5DB",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "company:GB:99000202",
+            "name": "Brightwater Holdings Ltd",
+            "kind": "entity",
+            "registration_number": "99000202",
+            "country": "England",
+            "address": "4 Queen Square, BA1 2HN",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:eleanor marsh",
+            "name": "Eleanor Marsh",
+            "kind": "person",
+            "registration_number": null,
+            "country": "United Kingdom",
+            "address": null,
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:tomas varga",
+            "name": "Tomas Varga",
+            "kind": "person",
+            "registration_number": null,
+            "country": "United Kingdom",
+            "address": null,
+            "owners_untraced": null
+          }
+        ],
+        "edges": [
+          {
+            "owner_id": "company:GB:99000201",
+            "owner_kind": "entity",
+            "owned_id": "company:GB:99000101",
+            "kind": "shares",
+            "min_pct": 75.0,
+            "max_pct": 100.0,
+            "evidence_ids": [
+              "companies_house:99000101:owners"
+            ]
+          },
+          {
+            "owner_id": "company:GB:99000202",
+            "owner_kind": "entity",
+            "owned_id": "company:GB:99000201",
+            "kind": "shares",
+            "min_pct": 75.0,
+            "max_pct": 100.0,
+            "evidence_ids": [
+              "companies_house:99000201:owners"
+            ]
+          },
+          {
+            "owner_id": "person:eleanor marsh",
+            "owner_kind": "person",
+            "owned_id": "company:GB:99000202",
+            "kind": "shares",
+            "min_pct": 50.0,
+            "max_pct": 75.0,
+            "evidence_ids": [
+              "companies_house:99000202:owners"
+            ]
+          },
+          {
+            "owner_id": "person:tomas varga",
+            "owner_kind": "person",
+            "owned_id": "company:GB:99000202",
+            "kind": "shares",
+            "min_pct": 25.0,
+            "max_pct": 50.0,
+            "evidence_ids": [
+              "companies_house:99000202:owners"
+            ]
+          }
+        ],
+        "holdings": [
+          {
+            "party_id": "person:eleanor marsh",
+            "name": "Eleanor Marsh",
+            "kind": "person",
+            "min_pct": 28.125,
+            "max_pct": 75.0,
+            "exact": false,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 3,
+            "status": "ubo",
+            "paths": [
+              [
+                "Eleanor Marsh",
+                "Brightwater Holdings Ltd",
+                "Larkfield Holdings Ltd",
+                "Larkfield Ventures Ltd"
+              ]
+            ]
+          },
+          {
+            "party_id": "person:tomas varga",
+            "name": "Tomas Varga",
+            "kind": "person",
+            "min_pct": 14.0625,
+            "max_pct": 50.0,
+            "exact": false,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 3,
+            "status": "possible_ubo",
+            "paths": [
+              [
+                "Tomas Varga",
+                "Brightwater Holdings Ltd",
+                "Larkfield Holdings Ltd",
+                "Larkfield Ventures Ltd"
+              ]
+            ]
+          }
+        ],
+        "cycles": [],
+        "depth": 3,
+        "shared_addresses": [
+          [
+            "Larkfield Holdings Ltd",
+            "Larkfield Ventures Ltd"
+          ]
+        ],
+        "untraced": []
+      },
+      "screening_hits": [],
+      "media": [],
+      "financials": [],
+      "parent_financials": [],
+      "ratios": [],
+      "answers": [],
+      "flags": [],
+      "report": null,
+      "insights": [],
+      "critic_notes": [],
+      "decision": null,
+      "returned_reviews": [],
+      "evidence": [
+        {
+          "evidence_id": "companies_house:99000101:profile",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000101/profile",
+          "excerpt": "Larkfield Ventures Ltd (99000101), active, incorporated 2019-03-14; registered office 12 Harbour Walk, BS1 5DB; activity codes 66190; accounts overdue: False",
+          "retrieved_at": "2026-12-16T15:10:44.941484Z"
+        },
+        {
+          "evidence_id": "companies_house:99000101:officers",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000101/officers",
+          "excerpt": "MARSH, Eleanor (director); OKORO, Daniel (director)",
+          "retrieved_at": "2026-12-16T15:10:45.283919Z"
+        },
+        {
+          "evidence_id": "companies_house:officer:h5bP6FebgdVV1VmnamUEYKxLL-p:appointments",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/officer/h5bP6FebgdVV1VmnamUEYKxLL-p/appointments",
+          "excerpt": "MARSH, Eleanor also serves: Larkfield Holdings Ltd (99000201); Brightwater Holdings Ltd (99000202)",
+          "retrieved_at": "2026-12-16T15:10:45.283951Z"
+        },
+        {
+          "evidence_id": "fca:search:larkfield-ventures",
+          "request_id": "KYB-01",
+          "source": "fca",
+          "locator": "fca/search/larkfield-ventures",
+          "excerpt": "No firm on the FCA register matches Larkfield Ventures Ltd (99000101)",
+          "retrieved_at": "2026-12-16T15:10:45.295653Z"
+        },
+        {
+          "evidence_id": "gleif:99000101",
+          "request_id": "KYB-01",
+          "source": "gleif",
+          "locator": "gleif/99000101",
+          "excerpt": "LEI SYNT00LARKVENTUR0189; direct parent: Larkfield Holdings Ltd; ultimate parent: Brightwater Holdings Ltd",
+          "retrieved_at": "2026-12-16T15:10:45.315135Z"
+        },
+        {
+          "evidence_id": "companies_house:99000101:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000101/owners",
+          "excerpt": "Larkfield Holdings Ltd holds 75-100% of Larkfield Ventures Ltd",
+          "retrieved_at": "2026-12-16T15:10:45.381847Z"
+        },
+        {
+          "evidence_id": "companies_house:99000201:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000201/owners",
+          "excerpt": "Brightwater Holdings Ltd holds 75-100% of Larkfield Holdings Ltd",
+          "retrieved_at": "2026-12-16T15:10:45.381866Z"
+        },
+        {
+          "evidence_id": "companies_house:99000202:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/99000202/owners",
+          "excerpt": "Eleanor Marsh holds 50-75% of Brightwater Holdings Ltd; Tomas Varga holds 25-50% of Brightwater Holdings Ltd",
+          "retrieved_at": "2026-12-16T15:10:45.381873Z"
+        },
+        {
+          "evidence_id": "sanctions:screening:KYB-01",
+          "request_id": "KYB-01",
+          "source": "sanctions",
+          "locator": "sanctions/screening/KYB-01",
+          "excerpt": "Screened 6 of 6 parties: Larkfield Ventures Ltd, Eleanor Marsh, Larkfield Holdings Ltd, Brightwater Holdings Ltd, Daniel Okoro, Tomas Varga; lists searched: synthetic; 0 candidate matches",
+          "retrieved_at": "2026-12-16T15:10:45.405223Z"
+        }
+      ],
+      "unavailable": [
+        "screening adjudication: no reasoning model answered; candidates left for review",
+        "sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions"
+      ],
+      "withheld": []
+    },
+    "waiting_for": null,
+    "failed": {
+      "step": "adverse_media_agent",
+      "error": "RuntimeError('news service changed its format')"
+    },
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "0bc39aed6824444ea3de4395007b338c",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:44.881139Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Larkfield Ventures Ltd\",\"company_number\":\"99000101\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:44.881078Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "a7d5b24eccf2445ea31793d2f0b718e2",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:44.911240Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    },
+    {
+      "event_id": "e11f9a62cc284a3c8980b6b61c9d31f2",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:45.448785Z",
+      "action": "run_failed",
+      "target": "adverse_media_agent",
+      "old_value": null,
+      "new_value": null,
+      "reason": "RuntimeError: news service changed its format"
+    }
+  ]
+}

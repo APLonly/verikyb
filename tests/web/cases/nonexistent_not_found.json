@@ -1,0 +1,139 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Nonexistent Widgets Ltd",
+        "company_number": null,
+        "jurisdiction": "GB",
+        "status": "ready_for_review",
+        "risk_tier": "high",
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:41.880731Z"
+      },
+      "document_paths": [],
+      "registry": null,
+      "customer": null,
+      "officers": [],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": null,
+      "documents": [],
+      "field_checks": [],
+      "document_issues": [],
+      "ownership": null,
+      "screening_hits": [],
+      "media": [],
+      "financials": [],
+      "parent_financials": [],
+      "ratios": [],
+      "answers": [],
+      "flags": [
+        {
+          "flag_id": "FLAG-1",
+          "rule_id": "assessment.no_registry_record",
+          "category": "regulatory",
+          "severity": "high",
+          "title": "The registry record could not be retrieved, so the customer cannot be assessed",
+          "evidence_ids": [
+            "companies_house:search:nonexistent-widgets"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-10.3"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        }
+      ],
+      "report": {
+        "request_id": "KYB-01",
+        "version": 1,
+        "generated_at": "2026-12-16T15:10:41.944883Z",
+        "summary": "Nonexistent Widgets Ltd: the rules engine suggests a high risk tier with 1 risk flag. Not available: registry: Registry lookup for 'Nonexistent Widgets Ltd' failed: Error executing tool lookup_company: no recorded response for https://api.company-information.service.gov.uk/search/companies?q=Nonexistent+Widgets+Ltd&items_per_page=20. This report was assembled from the case facts without a language model.",
+        "sections": [
+          {
+            "title": "Risk assessment",
+            "claims": [
+              {
+                "text": "HIGH: The registry record could not be retrieved, so the customer cannot be assessed.",
+                "evidence_ids": [
+                  "companies_house:search:nonexistent-widgets"
+                ]
+              }
+            ]
+          }
+        ],
+        "is_draft": true
+      },
+      "insights": [],
+      "critic_notes": [],
+      "decision": null,
+      "returned_reviews": [],
+      "evidence": [
+        {
+          "evidence_id": "companies_house:search:nonexistent-widgets",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/search/nonexistent-widgets",
+          "excerpt": "Registry lookup for 'Nonexistent Widgets Ltd' failed: Error executing tool lookup_company: no recorded response for https://api.company-information.service.gov.uk/search/companies?q=Nonexistent+Widgets+Ltd&items_per_page=20",
+          "retrieved_at": "2026-12-16T15:10:41.922862Z"
+        }
+      ],
+      "unavailable": [
+        "registry: Registry lookup for 'Nonexistent Widgets Ltd' failed: Error executing tool lookup_company: no recorded response for https://api.company-information.service.gov.uk/search/companies?q=Nonexistent+Widgets+Ltd&items_per_page=20",
+        "report writer: no reasoning model answered; report assembled from the facts"
+      ],
+      "withheld": []
+    },
+    "waiting_for": {
+      "kind": "human_review",
+      "request_id": "KYB-01",
+      "suggested_risk_level": "high",
+      "flags": 1,
+      "error": null,
+      "returned_by": null,
+      "returned_reason": null
+    },
+    "failed": null,
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "4f5368ffae3b4e2b92d1f167a622b309",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:41.880794Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Nonexistent Widgets Ltd\",\"company_number\":null,\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:41.880731Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "c6cb2888c37c494b850c259f706500f9",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:41.909934Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    },
+    {
+      "event_id": "0dfb8e8628ca4709be636f3d275d5f70",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:41.945753Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "agents_running",
+      "new_value": "ready_for_review",
+      "reason": null
+    }
+  ]
+}

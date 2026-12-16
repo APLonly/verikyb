@@ -1,0 +1,1398 @@
+{
+  "detail": {
+    "case": {
+      "request": {
+        "request_id": "KYB-01",
+        "customer_name": "Deccan Polymer Works Private Limited",
+        "company_number": "U22209MH2017PTC990110",
+        "jurisdiction": "IN",
+        "status": "ready_for_review",
+        "risk_tier": "medium",
+        "assignee": "analyst-1",
+        "created_by": "analyst-1",
+        "created_at": "2026-12-16T15:10:43.433299Z"
+      },
+      "document_paths": [
+        "D:\\Project\\15. verikyb\\data\\synthetic\\documents\\U22209MH2017PTC990110_certificate_of_incorporation.pdf",
+        "D:\\Project\\15. verikyb\\data\\synthetic\\documents\\U22209MH2017PTC990110_gst_certificate.pdf",
+        "D:\\Project\\15. verikyb\\data\\synthetic\\documents\\U22209MH2017PTC990110_pan_card.pdf",
+        "D:\\Project\\15. verikyb\\data\\synthetic\\documents\\U22209MH2017PTC990110_shareholding_extract.pdf"
+      ],
+      "registry": {
+        "number": "U22209MH2017PTC990110",
+        "name": "Deccan Polymer Works Private Limited",
+        "jurisdiction": "IN",
+        "status": "Active",
+        "incorporated_on": "2017-02-15",
+        "legal_form": "Private Limited Company",
+        "address": {
+          "lines": [
+            "Survey No. 52",
+            "Hinjewadi Phase 2"
+          ],
+          "locality": "Pune",
+          "postal_code": "411057",
+          "country": "IN"
+        },
+        "activity_codes": [
+          "22209"
+        ],
+        "previous_names": [],
+        "last_accounts_made_up_to": null,
+        "accounts_next_due": null,
+        "accounts_overdue": false,
+        "confirmation_statement_overdue": false,
+        "has_charges": false,
+        "has_insolvency_history": false
+      },
+      "customer": {
+        "request_id": "KYB-01",
+        "legal_name": "Deccan Polymer Works Private Limited",
+        "jurisdiction": "IN",
+        "is_synthetic": true,
+        "company_number": "U22209MH2017PTC990110",
+        "lei": null,
+        "frn": null,
+        "fca_status": null,
+        "fca_permissions": [],
+        "trading_names": [],
+        "registered_address": {
+          "lines": [
+            "Survey No. 52",
+            "Hinjewadi Phase 2"
+          ],
+          "locality": "Pune",
+          "postal_code": "411057",
+          "country": "IN"
+        },
+        "incorporation_date": "2017-02-15",
+        "legal_form": "Private Limited Company",
+        "sic_codes": [
+          "22209"
+        ],
+        "website": null,
+        "field_sources": {
+          "legal_name": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "company_number": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "registered_address": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "incorporation_date": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "legal_form": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "sic_codes": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        "last_refreshed": "2026-12-16T15:10:44.327569Z"
+      },
+      "officers": [
+        {
+          "officer": {
+            "name": "Vikram Joshi",
+            "role": "Director",
+            "officer_id": "09900101",
+            "appointed_on": "2017-02-15",
+            "resigned_on": null,
+            "nationality": "Indian",
+            "country_of_residence": null,
+            "birth_year": null,
+            "birth_month": null
+          },
+          "other_appointments": []
+        },
+        {
+          "officer": {
+            "name": "Neha Kulkarni",
+            "role": "Director",
+            "officer_id": "09900102",
+            "appointed_on": "2019-06-01",
+            "resigned_on": null,
+            "nationality": "Indian",
+            "country_of_residence": null,
+            "birth_year": null,
+            "birth_month": null
+          },
+          "other_appointments": []
+        }
+      ],
+      "fca": null,
+      "prior_fca_permissions": null,
+      "gleif": {
+        "record": null,
+        "direct_parent": null,
+        "ultimate_parent": null
+      },
+      "documents": [
+        {
+          "document_id": "DOC-eb3c4078a54a",
+          "request_id": "KYB-01",
+          "filename": "U22209MH2017PTC990110_certificate_of_incorporation.pdf",
+          "doc_type": "certificate_of_incorporation",
+          "sha256": "eb3c4078a54ab49e5f3e182346520fda7137b97614d0eb55a72ccf74cb7b3da3",
+          "page_count": 1,
+          "uploaded_by": "analyst-1",
+          "uploaded_at": "2026-12-16T15:10:44.360201Z",
+          "fields": [
+            {
+              "name": "company_name",
+              "value": "Deccan Polymer Works Private Limited",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "cin",
+              "value": "U22209MH2017PTC990110",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "pan",
+              "value": "AAPCD9904P",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "roc",
+              "value": "RoC-Pune",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "incorporation_date",
+              "value": "2017-02-15",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "registered_office",
+              "value": "Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            }
+          ],
+          "injection_score": null
+        },
+        {
+          "document_id": "DOC-c169be3b97ba",
+          "request_id": "KYB-01",
+          "filename": "U22209MH2017PTC990110_gst_certificate.pdf",
+          "doc_type": "gst_certificate",
+          "sha256": "c169be3b97ba81ea4aa568e5d9776a560e3a11f828263d7167f0f812a43d4a27",
+          "page_count": 1,
+          "uploaded_by": "analyst-1",
+          "uploaded_at": "2026-12-16T15:10:44.365301Z",
+          "fields": [
+            {
+              "name": "gstin",
+              "value": "27AAPCD9904P1ZQ",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "legal_name",
+              "value": "Deccan Polymer Works Private Limited",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "trade_name",
+              "value": "Deccan Polymer Works Private Limited",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "constitution",
+              "value": "Private Limited Company",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "address",
+              "value": "Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "liability_date",
+              "value": "2017-07-01",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "registration_type",
+              "value": "Regular",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            }
+          ],
+          "injection_score": null
+        },
+        {
+          "document_id": "DOC-fb5d9b2ab009",
+          "request_id": "KYB-01",
+          "filename": "U22209MH2017PTC990110_pan_card.pdf",
+          "doc_type": "pan_card",
+          "sha256": "fb5d9b2ab009a0f3451f0078748eef06fcceb111b04b8cc153d50aac24b7d970",
+          "page_count": 1,
+          "uploaded_by": "analyst-1",
+          "uploaded_at": "2026-12-16T15:10:44.381828Z",
+          "fields": [
+            {
+              "name": "pan",
+              "value": "AAPCD9904P",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "name",
+              "value": "Deccan Polymer Works Private Limited",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "incorporation_date",
+              "value": "2017-02-15",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            }
+          ],
+          "injection_score": null
+        },
+        {
+          "document_id": "DOC-d6d131091125",
+          "request_id": "KYB-01",
+          "filename": "U22209MH2017PTC990110_shareholding_extract.pdf",
+          "doc_type": "shareholding_extract",
+          "sha256": "d6d1310911253bfaec972fb095fbbef4dcea9eda2fb9497258254f4808bc83e7",
+          "page_count": 1,
+          "uploaded_by": "analyst-1",
+          "uploaded_at": "2026-12-16T15:10:44.386739Z",
+          "fields": [
+            {
+              "name": "company_name",
+              "value": "Deccan Polymer Works Private Limited",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "cin",
+              "value": "U22209MH2017PTC990110",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "as_at",
+              "value": "2026-03-31",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "valid_until",
+              "value": "2027-03-31",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_1_name",
+              "value": "Vikram Joshi",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_1_shares",
+              "value": "5200",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_1_pct",
+              "value": "52.0",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_2_name",
+              "value": "Neha Kulkarni",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_2_shares",
+              "value": "4000",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_2_pct",
+              "value": "40.0",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_3_name",
+              "value": "Anil Deshpande",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_3_shares",
+              "value": "800",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            },
+            {
+              "name": "shareholder_3_pct",
+              "value": "8.0",
+              "page": 1,
+              "confidence": 0.95,
+              "method": "text"
+            }
+          ],
+          "injection_score": null
+        }
+      ],
+      "field_checks": [
+        {
+          "document": "certificate_of_incorporation",
+          "field": "company_name",
+          "document_value": "Deccan Polymer Works Private Limited",
+          "registry_value": "Deccan Polymer Works Private Limited",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-eb3c4078a54a:company_name",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "certificate_of_incorporation",
+          "field": "cin",
+          "document_value": "U22209MH2017PTC990110",
+          "registry_value": "U22209MH2017PTC990110",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-eb3c4078a54a:cin",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "certificate_of_incorporation",
+          "field": "registered_office",
+          "document_value": "Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+          "registry_value": "Survey No. 52, Hinjewadi Phase 2, 411057",
+          "score": 0.0,
+          "matches": false,
+          "evidence_ids": [
+            "document:DOC-eb3c4078a54a:registered_office",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "gst_certificate",
+          "field": "legal_name",
+          "document_value": "Deccan Polymer Works Private Limited",
+          "registry_value": "Deccan Polymer Works Private Limited",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-c169be3b97ba:legal_name",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "gst_certificate",
+          "field": "address",
+          "document_value": "Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+          "registry_value": "Survey No. 52, Hinjewadi Phase 2, 411057",
+          "score": 0.0,
+          "matches": false,
+          "evidence_ids": [
+            "document:DOC-c169be3b97ba:address",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "pan_card",
+          "field": "name",
+          "document_value": "Deccan Polymer Works Private Limited",
+          "registry_value": "Deccan Polymer Works Private Limited",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-fb5d9b2ab009:name",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "shareholding_extract",
+          "field": "company_name",
+          "document_value": "Deccan Polymer Works Private Limited",
+          "registry_value": "Deccan Polymer Works Private Limited",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-d6d131091125:company_name",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "shareholding_extract",
+          "field": "cin",
+          "document_value": "U22209MH2017PTC990110",
+          "registry_value": "U22209MH2017PTC990110",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-d6d131091125:cin",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "shareholding_extract",
+          "field": "shareholder_1_name",
+          "document_value": "Vikram Joshi",
+          "registry_value": "Vikram Joshi",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-d6d131091125:shareholder_1_name",
+            "india_registry:U22209MH2017PTC990110:owners"
+          ]
+        },
+        {
+          "document": "shareholding_extract",
+          "field": "shareholder_2_name",
+          "document_value": "Neha Kulkarni",
+          "registry_value": "Neha Kulkarni",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-d6d131091125:shareholder_2_name",
+            "india_registry:U22209MH2017PTC990110:owners"
+          ]
+        },
+        {
+          "document": "shareholding_extract",
+          "field": "shareholder_3_name",
+          "document_value": "Anil Deshpande",
+          "registry_value": "Anil Deshpande",
+          "score": 1.0,
+          "matches": true,
+          "evidence_ids": [
+            "document:DOC-d6d131091125:shareholder_3_name",
+            "india_registry:U22209MH2017PTC990110:owners"
+          ]
+        }
+      ],
+      "document_issues": [
+        {
+          "document": "certificate_of_incorporation",
+          "issue": "address_mismatch",
+          "detail": "certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "evidence_ids": [
+            "document:DOC-eb3c4078a54a:registered_office",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        },
+        {
+          "document": "gst_certificate",
+          "issue": "address_mismatch",
+          "detail": "GST certificate, address: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "evidence_ids": [
+            "document:DOC-c169be3b97ba:address",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ]
+        }
+      ],
+      "ownership": {
+        "customer_id": "company:IN:U22209MH2017PTC990110",
+        "threshold_pct": 10.0,
+        "parties": [
+          {
+            "party_id": "company:IN:U22209MH2017PTC990110",
+            "name": "Deccan Polymer Works Private Limited",
+            "kind": "entity",
+            "registration_number": "U22209MH2017PTC990110",
+            "country": "IN",
+            "address": "Survey No. 52, Hinjewadi Phase 2, 411057",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:vikram joshi",
+            "name": "Vikram Joshi",
+            "kind": "person",
+            "registration_number": null,
+            "country": "India",
+            "address": null,
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:neha kulkarni",
+            "name": "Neha Kulkarni",
+            "kind": "person",
+            "registration_number": null,
+            "country": "India",
+            "address": null,
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:anil deshpande",
+            "name": "Anil Deshpande",
+            "kind": "person",
+            "registration_number": null,
+            "country": "India",
+            "address": null,
+            "owners_untraced": null
+          }
+        ],
+        "edges": [
+          {
+            "owner_id": "person:vikram joshi",
+            "owner_kind": "person",
+            "owned_id": "company:IN:U22209MH2017PTC990110",
+            "kind": "shares",
+            "min_pct": 52.0,
+            "max_pct": 52.0,
+            "evidence_ids": [
+              "india_registry:U22209MH2017PTC990110:owners"
+            ]
+          },
+          {
+            "owner_id": "person:neha kulkarni",
+            "owner_kind": "person",
+            "owned_id": "company:IN:U22209MH2017PTC990110",
+            "kind": "shares",
+            "min_pct": 40.0,
+            "max_pct": 40.0,
+            "evidence_ids": [
+              "india_registry:U22209MH2017PTC990110:owners"
+            ]
+          },
+          {
+            "owner_id": "person:anil deshpande",
+            "owner_kind": "person",
+            "owned_id": "company:IN:U22209MH2017PTC990110",
+            "kind": "shares",
+            "min_pct": 8.0,
+            "max_pct": 8.0,
+            "evidence_ids": [
+              "india_registry:U22209MH2017PTC990110:owners"
+            ]
+          }
+        ],
+        "holdings": [
+          {
+            "party_id": "person:vikram joshi",
+            "name": "Vikram Joshi",
+            "kind": "person",
+            "min_pct": 52.0,
+            "max_pct": 52.0,
+            "exact": true,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "ubo",
+            "paths": [
+              [
+                "Vikram Joshi",
+                "Deccan Polymer Works Private Limited"
+              ]
+            ]
+          },
+          {
+            "party_id": "person:neha kulkarni",
+            "name": "Neha Kulkarni",
+            "kind": "person",
+            "min_pct": 40.0,
+            "max_pct": 40.0,
+            "exact": true,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "ubo",
+            "paths": [
+              [
+                "Neha Kulkarni",
+                "Deccan Polymer Works Private Limited"
+              ]
+            ]
+          },
+          {
+            "party_id": "person:anil deshpande",
+            "name": "Anil Deshpande",
+            "kind": "person",
+            "min_pct": 8.0,
+            "max_pct": 8.0,
+            "exact": true,
+            "control_only": false,
+            "through_cycle": false,
+            "layers": 1,
+            "status": "below_threshold",
+            "paths": [
+              [
+                "Anil Deshpande",
+                "Deccan Polymer Works Private Limited"
+              ]
+            ]
+          }
+        ],
+        "cycles": [],
+        "depth": 1,
+        "shared_addresses": [],
+        "untraced": []
+      },
+      "screening_hits": [],
+      "media": [],
+      "financials": [],
+      "parent_financials": [],
+      "ratios": [],
+      "answers": [
+        {
+          "question_id": "legal_name",
+          "status": "auto_filled",
+          "value": "Deccan Polymer Works Private Limited",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "trading_names",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "company_number",
+          "status": "auto_filled",
+          "value": "U22209MH2017PTC990110",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "lei",
+          "status": "auto_filled",
+          "value": "No LEI registered",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:U22209MH2017PTC990110"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "registered_address",
+          "status": "auto_filled",
+          "value": "Survey No. 52, Hinjewadi Phase 2, Pune, 411057",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "incorporation_date",
+          "status": "auto_filled",
+          "value": "2017-02-15",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "legal_form",
+          "status": "auto_filled",
+          "value": "Private Limited Company",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "nature_of_business",
+          "status": "auto_filled",
+          "value": "Activity codes: 22209",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 0.5
+        },
+        {
+          "question_id": "countries_of_operation",
+          "status": "auto_filled",
+          "value": "IN",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 0.6
+        },
+        {
+          "question_id": "website",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "fca_status",
+          "status": "auto_filled",
+          "value": "Not applicable: not a UK firm",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "fca_permissions",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "directors",
+          "status": "auto_filled",
+          "value": "Vikram Joshi; Neha Kulkarni",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:officers"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "pscs",
+          "status": "auto_filled",
+          "value": "Vikram Joshi (52-52%); Neha Kulkarni (40-40%); Anil Deshpande (8-8%)",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:owners"
+          ],
+          "confidence": 1.0
+        },
+        {
+          "question_id": "ubos",
+          "status": "auto_filled",
+          "value": "Vikram Joshi (52%); Neha Kulkarni (40%)",
+          "source": "india_registry",
+          "evidence_ids": [
+            "india_registry:U22209MH2017PTC990110:owners"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "parent_group",
+          "status": "auto_filled",
+          "value": "No parent reported to GLEIF",
+          "source": "gleif",
+          "evidence_ids": [
+            "gleif:U22209MH2017PTC990110"
+          ],
+          "confidence": 0.8
+        },
+        {
+          "question_id": "sanctions_exposure",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "pep_exposure",
+          "status": "auto_filled",
+          "value": "No",
+          "source": "sanctions",
+          "evidence_ids": [
+            "sanctions:screening:KYB-01"
+          ],
+          "confidence": 0.9
+        },
+        {
+          "question_id": "adverse_media",
+          "status": "auto_filled",
+          "value": "No adverse media found",
+          "source": "news",
+          "evidence_ids": [
+            "news:search:deccan-polymer-works",
+            "news:search:vikram-joshi",
+            "news:search:neha-kulkarni"
+          ],
+          "confidence": 0.7
+        },
+        {
+          "question_id": "latest_accounts_date",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "overdue_filings",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "insolvency_history",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "charges",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "source_of_funds",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        },
+        {
+          "question_id": "expected_volumes",
+          "status": "needs_customer_input",
+          "value": null,
+          "source": null,
+          "evidence_ids": [],
+          "confidence": null
+        }
+      ],
+      "flags": [
+        {
+          "flag_id": "FLAG-1",
+          "rule_id": "documents.mismatch",
+          "category": "filing",
+          "severity": "medium",
+          "title": "certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "evidence_ids": [
+            "document:DOC-eb3c4078a54a:registered_office",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-8.3"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        },
+        {
+          "flag_id": "FLAG-2",
+          "rule_id": "documents.mismatch",
+          "category": "filing",
+          "severity": "medium",
+          "title": "GST certificate, address: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "evidence_ids": [
+            "document:DOC-c169be3b97ba:address",
+            "india_registry:U22209MH2017PTC990110:profile"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-8.3"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        }
+      ],
+      "report": {
+        "request_id": "KYB-01",
+        "version": 1,
+        "generated_at": "2026-12-16T15:10:44.492425Z",
+        "summary": "Deccan Polymer Works Private Limited: the rules engine suggests a medium risk tier with 2 risk flags. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; financials: no free filings source for this jurisdiction; nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "sections": [
+          {
+            "title": "Identity and registration",
+            "claims": [
+              {
+                "text": "Deccan Polymer Works Private Limited is registered under number U22209MH2017PTC990110, incorporated 2017-02-15, status Active.",
+                "evidence_ids": [
+                  "india_registry:U22209MH2017PTC990110:profile"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Ownership and control",
+            "claims": [
+              {
+                "text": "Vikram Joshi holds 52-52% (ubo).",
+                "evidence_ids": [
+                  "india_registry:U22209MH2017PTC990110:owners"
+                ]
+              },
+              {
+                "text": "Neha Kulkarni holds 40-40% (ubo).",
+                "evidence_ids": [
+                  "india_registry:U22209MH2017PTC990110:owners"
+                ]
+              },
+              {
+                "text": "Anil Deshpande holds 8-8% (below threshold).",
+                "evidence_ids": [
+                  "india_registry:U22209MH2017PTC990110:owners"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Screening and adverse media",
+            "claims": [
+              {
+                "text": "Sanctions and PEP screening: Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: synthetic; 0 candidate matches.",
+                "evidence_ids": [
+                  "sanctions:screening:KYB-01"
+                ]
+              },
+              {
+                "text": "No adverse news found in 3 news searches.",
+                "evidence_ids": [
+                  "news:search:deccan-polymer-works",
+                  "news:search:vikram-joshi",
+                  "news:search:neha-kulkarni"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Risk assessment",
+            "claims": [
+              {
+                "text": "MEDIUM: certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'.",
+                "evidence_ids": [
+                  "document:DOC-eb3c4078a54a:registered_office",
+                  "india_registry:U22209MH2017PTC990110:profile"
+                ]
+              },
+              {
+                "text": "MEDIUM: GST certificate, address: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'.",
+                "evidence_ids": [
+                  "document:DOC-c169be3b97ba:address",
+                  "india_registry:U22209MH2017PTC990110:profile"
+                ]
+              }
+            ]
+          }
+        ],
+        "is_draft": true
+      },
+      "insights": [],
+      "critic_notes": [],
+      "decision": null,
+      "returned_reviews": [],
+      "evidence": [
+        {
+          "evidence_id": "india_registry:U22209MH2017PTC990110:profile",
+          "request_id": "KYB-01",
+          "source": "india_registry",
+          "locator": "india_registry/U22209MH2017PTC990110/profile",
+          "excerpt": "Deccan Polymer Works Private Limited (U22209MH2017PTC990110), Active, incorporated 2017-02-15; registered office Survey No. 52, Hinjewadi Phase 2, 411057; activity codes 22209; accounts overdue: False",
+          "retrieved_at": "2026-12-16T15:10:43.496256Z"
+        },
+        {
+          "evidence_id": "india_registry:U22209MH2017PTC990110:officers",
+          "request_id": "KYB-01",
+          "source": "india_registry",
+          "locator": "india_registry/U22209MH2017PTC990110/officers",
+          "excerpt": "Vikram Joshi (Director); Neha Kulkarni (Director)",
+          "retrieved_at": "2026-12-16T15:10:43.515710Z"
+        },
+        {
+          "evidence_id": "gleif:U22209MH2017PTC990110",
+          "request_id": "KYB-01",
+          "source": "gleif",
+          "locator": "gleif/U22209MH2017PTC990110",
+          "excerpt": "No LEI is registered with GLEIF for company number U22209MH2017PTC990110",
+          "retrieved_at": "2026-12-16T15:10:44.327536Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:company_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/company_name",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: company_name = Deccan Polymer Works Private Limited",
+          "retrieved_at": "2026-12-16T15:10:44.360311Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:cin",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/cin",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: cin = U22209MH2017PTC990110",
+          "retrieved_at": "2026-12-16T15:10:44.360324Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:pan",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/pan",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: pan = AAPCD9904P",
+          "retrieved_at": "2026-12-16T15:10:44.360330Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:roc",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/roc",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: roc = RoC-Pune",
+          "retrieved_at": "2026-12-16T15:10:44.360335Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:incorporation_date",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/incorporation_date",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: incorporation_date = 2017-02-15",
+          "retrieved_at": "2026-12-16T15:10:44.360340Z"
+        },
+        {
+          "evidence_id": "document:DOC-eb3c4078a54a:registered_office",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-eb3c4078a54a/registered_office",
+          "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: registered_office = Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+          "retrieved_at": "2026-12-16T15:10:44.360346Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:gstin",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/gstin",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: gstin = 27AAPCD9904P1ZQ",
+          "retrieved_at": "2026-12-16T15:10:44.365351Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:legal_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/legal_name",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: legal_name = Deccan Polymer Works Private Limited",
+          "retrieved_at": "2026-12-16T15:10:44.365360Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:trade_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/trade_name",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: trade_name = Deccan Polymer Works Private Limited",
+          "retrieved_at": "2026-12-16T15:10:44.365365Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:constitution",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/constitution",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: constitution = Private Limited Company",
+          "retrieved_at": "2026-12-16T15:10:44.365370Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:address",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/address",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: address = Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
+          "retrieved_at": "2026-12-16T15:10:44.365375Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:liability_date",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/liability_date",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: liability_date = 2017-07-01",
+          "retrieved_at": "2026-12-16T15:10:44.365380Z"
+        },
+        {
+          "evidence_id": "document:DOC-c169be3b97ba:registration_type",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-c169be3b97ba/registration_type",
+          "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: registration_type = Regular",
+          "retrieved_at": "2026-12-16T15:10:44.365385Z"
+        },
+        {
+          "evidence_id": "document:DOC-fb5d9b2ab009:pan",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-fb5d9b2ab009/pan",
+          "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: pan = AAPCD9904P",
+          "retrieved_at": "2026-12-16T15:10:44.381867Z"
+        },
+        {
+          "evidence_id": "document:DOC-fb5d9b2ab009:name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-fb5d9b2ab009/name",
+          "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: name = Deccan Polymer Works Private Limited",
+          "retrieved_at": "2026-12-16T15:10:44.381875Z"
+        },
+        {
+          "evidence_id": "document:DOC-fb5d9b2ab009:incorporation_date",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-fb5d9b2ab009/incorporation_date",
+          "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: incorporation_date = 2017-02-15",
+          "retrieved_at": "2026-12-16T15:10:44.381881Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:company_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/company_name",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: company_name = Deccan Polymer Works Private Limited",
+          "retrieved_at": "2026-12-16T15:10:44.386796Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:cin",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/cin",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: cin = U22209MH2017PTC990110",
+          "retrieved_at": "2026-12-16T15:10:44.386804Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:as_at",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/as_at",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: as_at = 2026-03-31",
+          "retrieved_at": "2026-12-16T15:10:44.386809Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:valid_until",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/valid_until",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: valid_until = 2027-03-31",
+          "retrieved_at": "2026-12-16T15:10:44.386814Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_1_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_1_name",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_name = Vikram Joshi",
+          "retrieved_at": "2026-12-16T15:10:44.386819Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_1_shares",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_1_shares",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_shares = 5200",
+          "retrieved_at": "2026-12-16T15:10:44.386824Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_1_pct",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_1_pct",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_pct = 52.0",
+          "retrieved_at": "2026-12-16T15:10:44.386828Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_2_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_2_name",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_name = Neha Kulkarni",
+          "retrieved_at": "2026-12-16T15:10:44.386833Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_2_shares",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_2_shares",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_shares = 4000",
+          "retrieved_at": "2026-12-16T15:10:44.386837Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_2_pct",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_2_pct",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_pct = 40.0",
+          "retrieved_at": "2026-12-16T15:10:44.386842Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_3_name",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_3_name",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_name = Anil Deshpande",
+          "retrieved_at": "2026-12-16T15:10:44.386847Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_3_shares",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_3_shares",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_shares = 800",
+          "retrieved_at": "2026-12-16T15:10:44.386852Z"
+        },
+        {
+          "evidence_id": "document:DOC-d6d131091125:shareholder_3_pct",
+          "request_id": "KYB-01",
+          "source": "document",
+          "locator": "document/DOC-d6d131091125/shareholder_3_pct",
+          "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_pct = 8.0",
+          "retrieved_at": "2026-12-16T15:10:44.386856Z"
+        },
+        {
+          "evidence_id": "india_registry:U22209MH2017PTC990110:owners",
+          "request_id": "KYB-01",
+          "source": "india_registry",
+          "locator": "india_registry/U22209MH2017PTC990110/owners",
+          "excerpt": "Vikram Joshi 52%; Neha Kulkarni 40%; Anil Deshpande 8%",
+          "retrieved_at": "2026-12-16T15:10:44.397767Z"
+        },
+        {
+          "evidence_id": "sanctions:screening:KYB-01",
+          "request_id": "KYB-01",
+          "source": "sanctions",
+          "locator": "sanctions/screening/KYB-01",
+          "excerpt": "Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: synthetic; 0 candidate matches",
+          "retrieved_at": "2026-12-16T15:10:44.465091Z"
+        },
+        {
+          "evidence_id": "news:search:deccan-polymer-works",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/deccan-polymer-works",
+          "excerpt": "News search for 'Deccan Polymer Works Private Limited': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:44.467326Z"
+        },
+        {
+          "evidence_id": "news:search:vikram-joshi",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/vikram-joshi",
+          "excerpt": "News search for 'Vikram Joshi': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:44.468387Z"
+        },
+        {
+          "evidence_id": "news:search:neha-kulkarni",
+          "request_id": "KYB-01",
+          "source": "news",
+          "locator": "news/search/neha-kulkarni",
+          "excerpt": "News search for 'Neha Kulkarni': 0 articles",
+          "retrieved_at": "2026-12-16T15:10:44.469311Z"
+        }
+      ],
+      "unavailable": [
+        "screening adjudication: no reasoning model answered; candidates left for review",
+        "sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions",
+        "financials: no free filings source for this jurisdiction",
+        "nature of business: no extraction model answered",
+        "report writer: no reasoning model answered; report assembled from the facts"
+      ],
+      "withheld": []
+    },
+    "waiting_for": {
+      "kind": "human_review",
+      "request_id": "KYB-01",
+      "suggested_risk_level": "medium",
+      "flags": 2,
+      "error": null,
+      "returned_by": null,
+      "returned_reason": null
+    },
+    "failed": null,
+    "running": false
+  },
+  "audit": [
+    {
+      "event_id": "320599732a704d58bbffaa86a836ac0b",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:43.433385Z",
+      "action": "request_created",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Deccan Polymer Works Private Limited\",\"company_number\":\"U22209MH2017PTC990110\",\"jurisdiction\":\"IN\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:43.433299Z\"}",
+      "reason": null
+    },
+    {
+      "event_id": "a7efd3d119f24840a1373f8f3b1e667a",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:43.462993Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "draft",
+      "new_value": "agents_running",
+      "reason": null
+    },
+    {
+      "event_id": "d4328a0720674c93a96d9dd9143cbe6d",
+      "request_id": "KYB-01",
+      "user_id": "analyst-1",
+      "persona": "analyst",
+      "at": "2026-12-16T15:10:44.495268Z",
+      "action": "status_changed",
+      "target": "status",
+      "old_value": "agents_running",
+      "new_value": "ready_for_review",
+      "reason": null
+    }
+  ]
+}

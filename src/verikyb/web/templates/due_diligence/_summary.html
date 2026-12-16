@@ -1,0 +1,175 @@
+{# The summary tab: who the customer is, the suggested risk and the run's state, the open issues,
+   what could not be checked, and the audit trail. `detail` is a RequestDetail; `audit` its events.
+   Nothing missing is hidden: a check that did not run is listed, and an empty value says so. #}
+{% from "_macros.html" import address, cite, fact, label, risk_badge, score, status_badge, web_link, when %}
+{% set case = detail.case %}
+{% set customer = case.customer %}
+{% set waiting = detail.waiting_for %}
+{% if customer and not customer.is_synthetic %}
+  <p class="alert alert-warning py-2 small">Real firm: automated signals, not findings.</p>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <section class="col-md-7" aria-labelledby="customer-title">
+    <div class="card h-100"><div class="card-body">
+      <h2 id="customer-title" class="h6 text-uppercase text-body-secondary">Customer</h2>
+      {% if customer %}
+        {% set sources = customer.field_sources %}
+        <dl class="row small mb-0">
+          {{ fact("Legal name", customer.legal_name, sources.get("legal_name")) }}
+          {{ fact("Company number", customer.company_number, sources.get("company_number")) }}
+          {{ fact("Registry status", case.registry.status if case.registry else none, sources.get("company_number")) }}
+          {{ fact("Registered address", address(customer.registered_address), sources.get("registered_address")) }}
+          {{ fact("Incorporated", customer.incorporation_date, sources.get("incorporation_date")) }}
+          {{ fact("Legal form", customer.legal_form, sources.get("legal_form")) }}
+          {{ fact("LEI", customer.lei, sources.get("lei")) }}
+          {% if customer.jurisdiction == "GB" %}{{ fact("FCA status", customer.fca_status and customer.fca_status ~ " (FRN " ~ customer.frn ~ ")", sources.get("fca_status")) }}{% endif %}
+        </dl>
+      {% else %}
+        <p class="small mb-0">{{ case.request.customer_name }} is not identified in the registers{% if waiting and waiting.kind == "confirm_entity" %} yet: the analyst picks the company{% endif %}.</p>
+      {% endif %}
+    </div></div>
+  </section>
+
+  <section class="col-md-5" aria-labelledby="risk-title">
+    <div class="card h-100"><div class="card-body">
+      <h2 id="risk-title" class="h6 text-uppercase text-body-secondary">Suggested risk tier</h2>
+      {% set open_flags = case.flags | selectattr("status", "equalto", "open") | list %}
+      <p class="fs-5 mb-1">{{ risk_badge(case.request.risk_tier) }}</p>
+      <p class="small text-body-secondary">From the rules engine: {{ case.flags | length }} risk flags, {{ open_flags | length }} open. A reviewer decides.</p>
+      <h2 class="h6 text-uppercase text-body-secondary">Agent run</h2>
+      <p class="small mb-0" id="run-state">
+        {% if detail.running %}Running now.
+        {% elif detail.failed %}<span class="text-danger">Stopped at {{ detail.failed.step | replace("_", " ") }}: {{ detail.failed.error }}</span> It can be run again once the cause is fixed.
+        {% elif waiting and waiting.kind == "confirm_entity" %}Paused: the analyst picks the registry match ({{ waiting.reason }}).
+        {% elif waiting and waiting.kind == "second_review" %}Paused: {{ waiting.outcome | replace("_", " ") }} at {{ waiting.risk_level }} risk by {{ waiting.first_reviewer }} waits for a second, different reviewer.
+        {% elif waiting %}Paused for the reviewer's decision.
+        {% elif case.request.status == "submitted" %}Finished; the decision is submitted.
+        {% else %}Not running.{% endif %}
+      </p>
+      {% if waiting and waiting.kind == "human_review" and waiting.returned_by %}
+        <p class="small alert alert-warning py-1 mt-2 mb-0">Sent back by {{ waiting.returned_by }}: {{ waiting.returned_reason }}</p>
+      {% endif %}
+      {% if case.decision %}
+        {% set decision = case.decision %}
+        <h2 class="h6 text-uppercase text-body-secondary mt-3">Decision</h2>
+        <p class="small mb-0">{{ label(decision.outcome) }} at {{ risk_badge(decision.risk_level) }} by {{ decision.decided_by }}, {{ when(decision.decided_at) }}
+          {%- if decision.second_reviewer %}; second reviewer {{ decision.second_reviewer }}{% endif %}.
+          {%- if decision.override_reason %} Suggested {{ decision.suggested_risk_level }}; changed because: {{ decision.override_reason }}{% endif %}</p>
+      {% endif %}
+    </div></div>
+  </section>
+</div>
+
+<section class="mb-4" aria-labelledby="overview-title">
+  <h2 id="overview-title" class="h6 text-uppercase text-body-secondary">Summary</h2>
+  <p>{{ case.report.summary if case.report else "The agents have not written the report yet." }}</p>
+</section>
+
+<section class="mb-4" aria-labelledby="issues-title">
+  <h2 id="issues-title" class="h6 text-uppercase text-body-secondary">Open issues</h2>
+  {% if open_flags or case.document_issues %}
+    <ul class="list-unstyled small">
+      {% for flag in open_flags %}
+        <li class="mb-1">{{ risk_badge(flag.severity) }} {{ flag.title }}{{ cite(flag.evidence_ids) }} <span class="text-body-secondary">({{ flag.policy_citations | join(", ") }})</span></li>
+      {% endfor %}
+      {% for issue in case.document_issues %}
+        <li class="mb-1"><span class="badge text-bg-secondary">{{ issue.document | replace("_", " ") }}: {{ issue.issue | replace("_", " ") }}</span> {{ issue.detail }}{{ cite(issue.evidence_ids) }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="small text-body-secondary">None found.</p>
+  {% endif %}
+  {% set cleared = case.flags | selectattr("status", "equalto", "cleared") | list %}
+  {% if cleared %}
+    <p class="small mb-1">Cleared by a reviewer:</p>
+    <ul class="small">{% for flag in cleared %}<li><del>{{ flag.title }}</del>{{ cite(flag.evidence_ids) }}: {{ flag.cleared_reason }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if case.returned_reviews %}
+    <p class="small mb-1">Decisions sent back:</p>
+    <ul class="small">{% for returned in case.returned_reviews %}<li>{{ returned.outcome | replace("_", " ") }} at {{ returned.risk_level }} risk by {{ returned.first_reviewer }}, sent back by {{ returned.returned_by }}: {{ returned.reason }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="screening-title">
+  <h2 id="screening-title" class="h6 text-uppercase text-body-secondary">Screening</h2>
+  {% if case.screening_hits %}
+    <table class="table table-sm small align-top">
+      <thead><tr><th scope="col">Screened</th><th scope="col">Matched</th><th scope="col">List</th><th scope="col">Score</th><th scope="col">Adjudication</th></tr></thead>
+      <tbody>
+        {% for hit in case.screening_hits %}
+          <tr>
+            <td>{{ hit.screened_name }} <span class="text-body-secondary">({{ hit.party_role }})</span></td>
+            <td>{{ hit.matched_name }} <span class="text-body-secondary">{{ hit.list_entry_id }}</span></td>
+            <td>{{ hit.list_name }} ({{ hit.kind }})</td>
+            <td>{{ score(hit.match_score) }}</td>
+            <td>{{ status_badge(hit.adjudication) }} {{ hit.rationale or "" }}{{ cite(hit.evidence_ids) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="small text-body-secondary">No candidate matches on the lists searched.</p>
+  {% endif %}
+  <h3 class="h6 mt-3">News</h3>
+  {% if case.media %}
+    <ul class="list-unstyled small">
+      {% for item in case.media %}
+        <li class="mb-1">
+          {% if item.adverse %}<span class="badge text-bg-danger">adverse</span>{% elif item.adverse is none %}<span class="badge text-bg-warning">not assessed</span>{% else %}<span class="badge text-bg-light">not adverse</span>{% endif %}
+          {{ web_link(item.url, item.title) }} <span class="text-body-secondary">{{ item.outlet }}, {{ item.seen_at.strftime("%d %b %Y") }}; about {{ item.subject }}</span>
+          {%- if item.summary %}: {{ item.summary }}{% endif %}{{ cite(item.evidence_ids) }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="small text-body-secondary">No news reported.</p>
+  {% endif %}
+</section>
+
+{% if case.field_checks %}
+  <section class="mb-4" aria-labelledby="documents-title">
+    <h2 id="documents-title" class="h6 text-uppercase text-body-secondary">Documents against the registry</h2>
+    <table class="table table-sm small align-top">
+      <thead><tr><th scope="col">Document</th><th scope="col">Field</th><th scope="col">Document says</th><th scope="col">Registry says</th><th scope="col">Agrees</th></tr></thead>
+      <tbody>
+        {% for check in case.field_checks %}
+          <tr{% if not check.matches %} class="table-warning"{% endif %}>
+            <td>{{ check.document | replace("_", " ") }}</td>
+            <td>{{ check.field | replace("_", " ") }}</td>
+            <td>{{ check.document_value }}</td>
+            <td>{{ check.registry_value }}</td>
+            <td>{{ "yes" if check.matches else "no" }} ({{ score(check.score) }}){{ cite(check.evidence_ids) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+
+<section class="mb-4" aria-labelledby="gaps-title">
+  <h2 id="gaps-title" class="h6 text-uppercase text-body-secondary">Could not be checked</h2>
+  <ul class="small">{% for note in case.unavailable %}<li>{{ note }}</li>{% else %}<li>Every check ran.</li>{% endfor %}</ul>
+  {% if case.withheld %}
+    <p class="small mb-1">Withheld on purpose:</p>
+    <ul class="small">{% for note in case.withheld %}<li>{{ note }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section aria-labelledby="audit-title">
+  <h2 id="audit-title" class="h6 text-uppercase text-body-secondary">Audit trail</h2>
+  <table class="table table-sm small align-top">
+    <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Change</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      {% for event in audit %}
+        <tr>
+          <td class="text-nowrap">{{ when(event.at) }}</td>
+          <td>{{ event.user_id }} <span class="text-body-secondary">({{ event.persona }})</span></td>
+          <td>{{ label(event.action) }}{% if event.target %} <code>{{ event.target }}</code>{% endif %}</td>
+          <td>{% if event.old_value %}<del>{{ event.old_value | truncate(80) }}</del> &rarr; {% endif %}{{ (event.new_value or "") | truncate(80) }}</td>
+          <td>{{ event.reason or "" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
