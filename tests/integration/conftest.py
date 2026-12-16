@@ -1,6 +1,7 @@
 """Fixtures for running pipeline nodes: the real in-process MCP tools over the recordings, and a
 `Deps` factory whose model, tools and news search a test can swap."""
 
+import json
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -26,7 +27,7 @@ from verikyb.sources.news import GdeltNews
 
 ROOT = Path(__file__).resolve().parents[2]
 TODAY = date(2026, 12, 16)
-SYNTHETIC_NUMBERS = frozenset({"99000101", "99000102", "99000103", "99000104", "99000105", "99000106", "99000201", "99000202", "99000203", "99000204", "99000205", "U46201MH2016PTC990107", "U13209MP2018PTC990108", "U46309GA2015PTC990109", "U22209MH2017PTC990110"})
+SYNTHETIC_NUMBERS = frozenset(json.loads((ROOT / "data" / "fixtures" / "synthetic_companies.json").read_text(encoding="utf-8")))
 # Every node up to the reviewer's pause, in order.
 PIPELINE = (entity_resolver.run, registry_verifier.run, ownership.run, screening.run, adverse_media.run, financials.run, questionnaire.run, risk_officer.run)
 PRIOR_PERMISSIONS = {"99000106": ["Issuing electronic money", "Payment services - money remittance", "Payment services - issuing payment instruments"]}
@@ -41,8 +42,8 @@ class NoModel:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    """Replay mode on the committed recordings; no sanctions list downloaded."""
-    return Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path / "sanctions")
+    """Replay mode on the committed recordings; no sanctions list downloaded; state in a temporary directory."""
+    return Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path / "sanctions", state_dir=tmp_path / "state")
 
 
 class NoGuidance:
