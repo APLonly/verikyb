@@ -1,0 +1,174 @@
+"""The `verikyb` command: create a KYB request, let the agents run, and record the review.
+
+verikyb run "Ardent Freight Services Ltd" --jurisdiction GB
+verikyb review KYB-01 --decision reject --risk-level high --reviewer reviewer-1
+verikyb second-review KYB-01 --reviewer reviewer-2
+verikyb confirm-entity KYB-01 --company-number 99000101
+verikyb show KYB-01
+
+A command that cannot be done, or an answer the reviewer's rules reject, exits with status 1.
+"""
+
+import argparse
+import asyncio
+import logging
+import sys
+import textwrap
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
+from verikyb.agents.runner import Pipeline, WrongStepError, open_pipeline
+from verikyb.case import CaseView
+from verikyb.config import load_questionnaire
+from verikyb.models import DecisionOutcome, RiskLevel
+from verikyb.settings import Settings, get_settings
+from verikyb.sources.http import SourceUnavailableError
+
+WIDTH = 100
+RESUMING = ("review", "second-review", "confirm-entity")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    settings = get_settings()
+    logging.basicConfig(level=logging.WARNING)
+    outcome = asyncio.run(_dispatch(args, settings))
+    if isinstance(outcome, str):
+        print(f"error: {outcome}", file=sys.stderr)
+        return 1
+    print(render(outcome, settings))
+    if args.command in RESUMING and outcome.waiting_for and "error" in outcome.waiting_for:
+        print(f"error: answer rejected: {outcome.waiting_for['error']}", file=sys.stderr)
+        return 1
+    return 0
+
+
+async def _dispatch(args: argparse.Namespace, settings: Settings) -> CaseView | str:
+    try:
+        async with open_pipeline(settings) as pipeline:
+            try:
+                return await _command(pipeline, args)
+            except (LookupError, WrongStepError) as error:  # caught before the MCP task group wraps it
+                return str(error)
+            except ValidationError as error:
+                return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+    except (FileNotFoundError, SourceUnavailableError) as error:  # demo data missing, found before anything is opened
+        return str(error)
+
+
+async def _command(pipeline: Pipeline, args: argparse.Namespace) -> CaseView:
+    if args.command == "run":
+        return await pipeline.start(args.name, args.jurisdiction, args.number, args.documents, args.analyst)
+    if args.command == "review":
+        answer = {"outcome": args.decision, "risk_level": args.risk_level, "decided_by": args.reviewer, "override_reason": args.reason}
+        return await pipeline.resume(args.request_id, "human_review", answer)
+    if args.command == "second-review":
+        return await pipeline.resume(args.request_id, "second_review", {"reviewer": args.reviewer})
+    if args.command == "confirm-entity":
+        return await pipeline.resume(args.request_id, "confirm_entity", args.company_number)
+    return await pipeline.load(args.request_id)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="verikyb", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="create a KYB request and run the agents")
+    run.add_argument("name", help="company name as the customer gave it")
+    run.add_argument("--jurisdiction", default="GB", choices=["GB", "IN"])
+    run.add_argument("--number", help="registration number, if known")
+    run.add_argument("--documents", nargs="*", default=[], type=_existing_file, help="document files to read")
+    run.add_argument("--analyst", default="analyst-1")
+    review = commands.add_parser("review", help="the reviewer's decision")
+    review.add_argument("request_id")
+    review.add_argument("--decision", required=True, choices=list(DecisionOutcome))
+    review.add_argument("--risk-level", required=True, choices=list(RiskLevel))
+    review.add_argument("--reviewer", required=True)
+    review.add_argument("--reason", help="required when overriding the suggested risk level")
+    second = commands.add_parser("second-review", help="second reviewer for a high-risk approval")
+    second.add_argument("request_id")
+    second.add_argument("--reviewer", required=True)
+    confirm = commands.add_parser("confirm-entity", help="pick the registry match for a request")
+    confirm.add_argument("request_id")
+    confirm.add_argument("--company-number", required=True, help=f"one of the candidates, or '{NONE_OF_THESE}'")
+    show = commands.add_parser("show", help="print a request")
+    show.add_argument("request_id")
+    return parser
+
+
+def _existing_file(value: str) -> str:
+    """A document path, checked now rather than found missing halfway through the run, and kept
+    absolute so the run does not depend on the directory it was started from."""
+    path = Path(value)
+    if not path.is_file():
+        raise argparse.ArgumentTypeError(f"no such file: {value}")
+    return str(path.resolve())
+
+
+def render(view: CaseView, settings: Settings) -> str:
+    """A readable text report of a case, ending with what it waits for and the command to answer."""
+    case, request = view.case, view.case.request
+    name = case.registry.name if case.registry else request.customer_name
+    out = [f"{request.request_id}  {name}  |  status: {request.status}  |  suggested risk: {(request.risk_tier or 'pending').upper()}"]
+    if case.customer and not case.customer.is_synthetic:
+        out.append("Real firm: automated signals, not findings.")
+    if case.report:
+        out += _heading("Summary") + _wrap(case.report.summary)
+    if case.flags:
+        out += _heading("Risk flags")
+        for flag in case.flags:
+            out += _wrap(f"{flag.severity.upper():6} {flag.category}: {flag.title}", hang="       ")
+            out.append(f"       policy: {', '.join(flag.policy_citations)}")
+    questions = {q.id: q.text for q in load_questionnaire(settings.config_dir).questions}
+    if case.answers:
+        out += _heading("KYB questionnaire")
+        for answer in case.answers:
+            out.append(f"- {questions.get(answer.question_id, answer.question_id)}")
+            confidence = f", confidence {answer.confidence:.2f}" if answer.confidence is not None else ""
+            detail = f"{answer.value}  [{answer.source}{confidence}; cites {', '.join(answer.evidence_ids)}]" if answer.value is not None else "(needs customer input)"
+            out += _wrap(detail, indent="    ")
+    if case.report:
+        draft = "DRAFT " if case.report.is_draft else ""
+        out += _heading(f"Due diligence report ({draft}v{case.report.version})")
+        for section in case.report.sections:
+            out.append(section.title)
+            for claim in section.claims:
+                out += _wrap(f"- {claim.text} [{', '.join(claim.evidence_ids)}]", hang="  ")
+    for title, notes in (("Insights", [i.text for i in case.insights]), ("Critic notes", case.critic_notes), ("Not available", case.unavailable), ("Withheld", case.withheld)):
+        if notes:
+            out += _heading(title) + [line for note in notes for line in _wrap(f"- {note}", hang="  ")]
+    if case.decision:
+        decision = case.decision
+        second = f", second reviewer {decision.second_reviewer}" if decision.second_reviewer else ""
+        reason = f" (override: {decision.override_reason})" if decision.is_override else ""
+        out += [*_heading("Decision"), f"{decision.outcome} at {decision.risk_level} risk by {decision.decided_by}{second}{reason}"]
+    if view.waiting_for:
+        out += _heading("Waiting for") + _wrap(_next_step(request.request_id, view.waiting_for))
+    return "\n".join(out)
+
+
+def _next_step(request_id: str, waiting: dict[str, object]) -> str:
+    """What the request waits for and the exact command to answer it, with the rejected answer's
+    error when there was one."""
+    kind = waiting.get("kind")
+    error = f" Previous answer rejected: {waiting['error']}" if waiting.get("error") else ""
+    if kind == "confirm_entity":
+        candidates = waiting.get("candidates")
+        listed = "; ".join(f"{c['number']} {c['name']} ({c['status']}, score {c['score']})" for c in candidates) if isinstance(candidates, list) else ""
+        return f"the analyst to pick the registry match ({waiting.get('reason')}): {listed}. verikyb confirm-entity {request_id} --company-number <number|{NONE_OF_THESE}>"
+    if kind == "second_review":
+        return f"a second reviewer (not {waiting.get('first_reviewer')}): verikyb second-review {request_id} --reviewer <id>.{error}"
+    return f"human review (suggested {waiting.get('suggested_risk_level')}): verikyb review {request_id} --decision <{'|'.join(DecisionOutcome)}> --risk-level <{'|'.join(RiskLevel)}> --reviewer <id> [--reason <why>].{error}"
+
+
+def _heading(title: str) -> list[str]:
+    return ["", f"== {title} =="]
+
+
+def _wrap(text: str, indent: str = "", hang: str = "") -> list[str]:
+    return textwrap.wrap(text, WIDTH, initial_indent=indent, subsequent_indent=indent + hang) or [""]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

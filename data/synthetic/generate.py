@@ -1,7 +1,7 @@
 """Builds the synthetic half of the demo set from companies.yaml, without network access:
 
 - API-shaped recordings under data/fixtures, so the same source clients replay synthetic and real companies alike (Companies House, FCA, GLEIF, GDELT)
-- the synthetic sanctions list, the mock India registry and the prior-review snapshot
+- the synthetic sanctions list, the mock India registry, the prior-review snapshot and the list of synthetic company numbers
 - Indian documents, as a PDF and a scanned-looking PNG, under data/synthetic/documents
 - ground truth for the evaluations: data/synthetic/ground_truth.json
 
@@ -87,6 +87,8 @@ def main() -> None:
             if c.fca
         ],
     )
+    # Lets the pipeline tell fictional customers from real ones (real firms get no risk signals).
+    _write_json(FIXTURES / "synthetic_companies.json", sorted([c.number for c in world.uk_companies] + [c.cin for c in world.india_companies]))
     _write_json(HERE / "ground_truth.json", _ground_truth(world, documents))
     print(f"Synthetic data: {len(world.uk_companies)} UK and {len(world.india_companies)} Indian companies, {len(documents)} documents, {len(world.sanctions)} list entries.")
 

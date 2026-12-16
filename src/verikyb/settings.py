@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     config_dir: Path = Path("config")
     fixtures_dir: Path = Path("data/fixtures")
     models_dir: Path = Path("data/models")  # embedding and reranker models, downloaded on first use
-    state_dir: Path = Path("data/state")  # SQLite files: the audit log, later the run checkpoints
+    state_dir: Path = Path("data/state")  # SQLite files: the audit log and the run checkpoints
     sanctions_dir: Path = Path("data/processed/sanctions")  # the lists `make data` downloads
     # The PEP list (opensanctions_peps, ~720k entries) needs several GB of memory: opt in when needed.
     sanctions_lists: list[str] = ["ofac_sdn", "un_consolidated", "opensanctions_sanctions"]

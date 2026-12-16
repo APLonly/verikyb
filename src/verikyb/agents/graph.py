@@ -1,0 +1,90 @@
+"""The KYB pipeline as a LangGraph state graph, from intake to the reviewer's decision.
+
+Every node is a plain async function `run(case, deps) -> changes`. The checkpointer saves the case
+after each node (SQLite in demo mode), so a request pauses at an interrupt (an unclear registry
+match, or human review) and resumes from the same point later, even in another process.
+"""
+
+import typing
+from collections.abc import Awaitable, Callable
+from enum import Enum
+from typing import Any, Protocol
+
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from verikyb.agents import critic, screening_agent_raw_sdk
+from verikyb.agents.deps import Deps
+from verikyb.agents.nodes import adverse_media, decision, documents, entity_resolver, financials, human_review, intake, ownership, questionnaire, registry_verifier, report_writer, risk_officer
+from verikyb.case import CaseState
+
+Node = Callable[[CaseState, Deps], Awaitable[dict[str, Any]]]
+
+
+class GraphNode(Protocol):
+    """What LangGraph calls: the case only, with the dependencies already bound."""
+
+    async def __call__(self, state: CaseState) -> dict[str, Any]: ...
+
+
+STEPS: tuple[tuple[str, Node], ...] = (
+    ("intake", intake.run),
+    ("entity_resolver", entity_resolver.run),
+    ("document_agent", documents.run),
+    ("registry_verifier", registry_verifier.run),
+    ("ownership_investigator", ownership.run),
+    ("screening_agent", screening_agent_raw_sdk.run),
+    ("adverse_media_agent", adverse_media.run),
+    ("financials_agent", financials.run),
+    ("questionnaire_filler", questionnaire.run),
+    ("risk_officer", risk_officer.run),
+    ("report_writer", report_writer.run),
+    ("critic", critic.run),
+    ("human_review", human_review.run),
+    ("decision", decision.run),
+)
+
+
+def build_graph(deps: Deps) -> StateGraph[CaseState]:
+    """The steps in a straight line, START to END: every request takes the same path."""
+    graph = StateGraph(CaseState)
+    previous = START
+    for name, step in STEPS:
+        graph.add_node(name, _bind(step, deps))
+        graph.add_edge(previous, name)
+        previous = name
+    graph.add_edge(previous, END)
+    return graph
+
+
+def checkpoint_serializer() -> JsonPlusSerializer:
+    """Only the case file's own models and enums may be revived from a checkpoint (besides
+    LangGraph's safe built-ins), so a tampered checkpoint cannot construct arbitrary objects."""
+    allowed: list[type] = sorted(_types(CaseState), key=lambda cls: (cls.__module__, cls.__qualname__))
+    return JsonPlusSerializer(allowed_msgpack_modules=allowed)
+
+
+def _bind(step: Node, deps: Deps) -> GraphNode:
+    async def node(state: CaseState) -> dict[str, Any]:
+        return await step(state, deps)
+
+    return node
+
+
+def _types(model: type[BaseModel], seen: set[type] | None = None) -> set[type]:
+    """Every model and enum reachable from `model`'s fields, inside `list[...]`, `X | None` and
+    `Annotated[...]` too."""
+    seen = set() if seen is None else seen
+    seen.add(model)
+    for field in model.model_fields.values():
+        pending: list[Any] = [field.annotation]
+        while pending:
+            annotation = pending.pop()
+            pending += typing.get_args(annotation)
+            if isinstance(annotation, type) and annotation not in seen:
+                if issubclass(annotation, BaseModel):
+                    _types(annotation, seen)
+                elif issubclass(annotation, Enum):
+                    seen.add(annotation)
+    return seen
