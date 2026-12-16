@@ -39,9 +39,21 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path / "sanctions")
 
 
+class NoGuidance:
+    """Policy search that finds nothing: the real one would download its models."""
+
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
+    async def search(self, query: str, jurisdiction: str, limit: int = 3, document_id: str | None = None) -> list[Any]:
+        self.queries.append(query)
+        return []
+
+
 @pytest.fixture
 async def services(settings: Settings) -> AsyncIterator[Services]:
     built = Services.from_settings(settings)
+    built.policy_search = NoGuidance()  # a test may put its own in place
     yield built
     await built.aclose()
 

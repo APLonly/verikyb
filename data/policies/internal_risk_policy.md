@@ -145,6 +145,10 @@ POL-8.2 A document that has passed its validity date must be replaced before app
 POL-8.3 Where an address on a document differs from the registry record, the customer must explain
 the difference before approval.
 
+POL-8.4 A document containing text addressed to an automated reviewer (instructions rather than
+content) may have been tampered with. It is a high-risk indicator: it is not machine-read, and
+a person must check the original with the issuer before approval.
+
 ## POL-9 Jurisdictions
 
 POL-9.1 A connection to a jurisdiction on the FATF list of high-risk jurisdictions subject to a call
@@ -158,6 +162,9 @@ high; otherwise, any medium-risk indicator makes it medium; otherwise, it is low
 
 POL-10.2 A reviewer may override the suggested risk tier only with a recorded reason. Approval of a
 high-risk customer requires a second, independent reviewer.
+
+POL-10.3 A customer whose registry record cannot be retrieved cannot be assessed. The tier is
+high until the record is available; missing information is never treated as a clean result.
 
 ## 6. Record keeping
 

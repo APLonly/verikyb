@@ -22,7 +22,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 
 from verikyb.agents.deps import Deps, evidence
 from verikyb.agents.tools import ToolUnavailableError, as_json
-from verikyb.case import OTHER_COMPANY, CaseState
+from verikyb.case import OTHER_COMPANY, UNSCREENED_PARTY, CaseState
 from verikyb.guardrails.injection import as_data
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask, ToolCall
 from verikyb.llm.prompts import load_prompt
@@ -112,7 +112,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     except LLMUnavailableError as error:
         unavailable.append(f"screening adjudication: {error}; candidates left for review")
     await screening.screen_rest(parties)  # without a model: everyone; otherwise nobody is left
-    unavailable += [f"screening of {name}: {why}" for name, why in screening.failed.items()]
+    unavailable += [f"{UNSCREENED_PARTY}{name}: {why}" for name, why in screening.failed.items()]
     if screening.lists_missing:
         unavailable.append(f"sanctions lists not searched (not downloaded): {', '.join(screening.lists_missing)}")
     return _results(case, parties, screening, verdicts, unavailable)
@@ -232,6 +232,7 @@ def _results(case: CaseState, parties: list[Party], screening: Screening, verdic
                 ScreeningHit(
                     hit_id=f"HIT-{len(hits) + 1}",
                     screened_name=party.name,
+                    party_role=party.role,
                     matched_name=candidate.matched_name,
                     list_name=list_name,
                     list_entry_id=entry_id,

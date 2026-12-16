@@ -77,6 +77,7 @@ class DocumentThresholds(DomainModel):
 
 class OwnershipThresholds(DomainModel):
     max_depth: int = Field(gt=0)
+    layers_needing_documentation: int = Field(gt=0)
 
 
 class Budgets(DomainModel):

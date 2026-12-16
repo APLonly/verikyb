@@ -11,7 +11,7 @@ from typing import Any
 
 from verikyb.agents.deps import Deps, evidence
 from verikyb.agents.tools import as_json
-from verikyb.case import CaseState, MediaFinding, search_key
+from verikyb.case import NEWS_SEARCH_FAILED, CaseState, MediaFinding, search_key
 from verikyb.guardrails.injection import as_data
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import prompt_messages
@@ -47,7 +47,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         try:
             results = await deps.news.search(subject)
         except SourceUnavailableError as error:
-            unavailable.append(f"news for {subject}: {error}")
+            unavailable.append(f"{NEWS_SEARCH_FAILED}{subject}: {error}")
             continue
         found.append(evidence(rid, Source.NEWS, search_key(subject), f"News search for '{subject}': {len(results)} articles"))
         for article in results:
