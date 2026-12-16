@@ -40,3 +40,6 @@ documents:
 
 ownership:
   max_depth: 6  # how many company layers to follow upwards
+
+budgets:
+  screening_tool_calls: 30  # the screening agent's tool loop stops here; unscreened parties are then screened in code

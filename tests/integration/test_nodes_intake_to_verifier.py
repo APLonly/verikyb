@@ -4,8 +4,8 @@ model is a fake that "reads" a synthetic document by returning its ground-truth 
 
 import json
 import sys
-from collections.abc import AsyncIterator, Callable
-from datetime import UTC, date, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,22 +19,17 @@ from pydantic import TypeAdapter
 
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import documents, entity_resolver, intake, registry_verifier
-from verikyb.agents.tools import Toolbox, open_toolbox
-from verikyb.audit.log import AuditLog
+from verikyb.agents.tools import Toolbox
 from verikyb.case import CaseState
-from verikyb.config import load_high_risk_countries, load_questionnaire, load_thresholds
 from verikyb.ingestion import ocr
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
 from verikyb.mcp_server.schemas import Tool
 from verikyb.models import ExtractionMethod, KYBRequest, RequestStatus
-from verikyb.services import Services
-from verikyb.settings import Settings, SourceMode
 from verikyb.sources.registry import RegistryCompany
 
 ROOT = Path(__file__).resolve().parents[2]
 SYNTHETIC = ROOT / "data" / "synthetic"
 TRUTH = json.loads((SYNTHETIC / "ground_truth.json").read_text(encoding="utf-8"))
-TODAY = date(2026, 12, 16)
 
 
 def request(name: str, number: str | None = None, jurisdiction: str = "GB") -> KYBRequest:
@@ -79,44 +74,12 @@ def _answer(content: str) -> LLMResult:
     return LLMResult(content=content, model="fake", input_tokens=None, output_tokens=None, cost_usd=None)
 
 
-class NoNews:
-    async def search(self, name: str) -> list[Any]:
-        return []
-
-
 @pytest.fixture
-async def services(tmp_path: Path) -> AsyncIterator[Services]:
-    built = Services.from_settings(Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path))
-    yield built
-    await built.aclose()
-
-
-@pytest.fixture
-async def toolbox(services: Services) -> AsyncIterator[Toolbox]:
-    async with open_toolbox(services) as box:
-        yield box
-
-
-@pytest.fixture
-def make_deps(toolbox: Toolbox, tmp_path: Path) -> Callable[..., Deps]:
-    audit = AuditLog(tmp_path / "audit.sqlite")
-    config = ROOT / "config"
+def make_deps(deps_factory: Callable[..., Deps]) -> Callable[..., Deps]:
+    """`Deps` whose model, unless given, is the ground-truth document reader."""
 
     def build(llm: Any = None, tools: Any = None) -> Deps:
-        return Deps(
-            tools=tools or toolbox,
-            llm=llm or FakeLLM(),
-            news=NoNews(),
-            audit=audit,
-            thresholds=load_thresholds(config),
-            questionnaire=load_questionnaire(config),
-            high_risk=load_high_risk_countries(config),
-            us_parents={},
-            prior_permissions={},
-            synthetic_companies=frozenset(c["number"] for c in TRUTH["companies"]),
-            screen_real_firms=False,
-            today=TODAY,
-        )
+        return deps_factory(llm=llm or FakeLLM(), tools=tools)
 
     return build
 
