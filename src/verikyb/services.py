@@ -1,7 +1,8 @@
 """Everything the MCP tools, the agents and the chat read from, created once per process.
 
-One client per source, so each source's rate limiter is shared by every caller. The searches and
-their models are built on first use: loading them takes seconds, and many commands never need them.
+One client per source, so each source's rate limiter is shared by every caller. The sanctions
+index, the searches and their models are built on first use: loading them takes seconds, and many
+commands never need them.
 """
 
 from dataclasses import dataclass, field
@@ -20,6 +21,7 @@ from verikyb.sources.fca import FcaClient
 from verikyb.sources.gleif import GleifClient
 from verikyb.sources.mock_india import MockIndiaRegistry
 from verikyb.sources.registry import RegistryAdapter
+from verikyb.sources.sanctions import SanctionsIndex, load_entries, synthetic_list
 
 
 @dataclass
@@ -32,6 +34,8 @@ class Services:
     gleif: GleifClient
     edgar: EdgarClient
     policy_search: PolicySearch | None = field(default=None, repr=False)
+    sanctions_index: SanctionsIndex | None = field(default=None, repr=False)
+    sanctions_coverage: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())  # (lists searched, lists missing)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -51,6 +55,18 @@ class Services:
         if jurisdiction not in registries:
             raise ValueError(f"no registry adapter for jurisdiction {jurisdiction}")
         return registries[jurisdiction]
+
+    @property
+    def sanctions(self) -> SanctionsIndex:
+        """The synthetic list plus every configured list that has been downloaded, loaded on first
+        use. `sanctions_coverage` then says which lists were searched and which are missing, so
+        screening without them never looks complete."""
+        if self.sanctions_index is None:
+            lists = {name: self.settings.sanctions_dir / f"{name}.jsonl" for name in self.settings.sanctions_lists}
+            found = [name for name, path in lists.items() if path.exists()]
+            self.sanctions_index = SanctionsIndex(load_entries([synthetic_list(self.settings.fixtures_dir), *(lists[name] for name in found)]))
+            self.sanctions_coverage = (("synthetic", *found), tuple(name for name in lists if name not in found))
+        return self.sanctions_index
 
     @property
     def policy(self) -> PolicySearch:

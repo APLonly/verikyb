@@ -64,9 +64,20 @@ class EntityMatching(DomainModel):
         return self
 
 
+class ScreeningThresholds(DomainModel):
+    candidate_score: float = Field(gt=0, le=1)
+    max_candidates: int = Field(gt=0)
+
+
+class OwnershipThresholds(DomainModel):
+    max_depth: int = Field(gt=0)
+
+
 class Thresholds(DomainModel):
     beneficial_ownership: dict[CountryCode, BeneficialOwnershipRule]
     entity_matching: EntityMatching
+    screening: ScreeningThresholds
+    ownership: OwnershipThresholds
 
 
 class HighRiskCountries(DomainModel):
