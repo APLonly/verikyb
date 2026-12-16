@@ -79,12 +79,17 @@ class OwnershipThresholds(DomainModel):
     max_depth: int = Field(gt=0)
 
 
+class Budgets(DomainModel):
+    screening_tool_calls: int = Field(gt=0)
+
+
 class Thresholds(DomainModel):
     beneficial_ownership: dict[CountryCode, BeneficialOwnershipRule]
     entity_matching: EntityMatching
     screening: ScreeningThresholds
     documents: DocumentThresholds
     ownership: OwnershipThresholds
+    budgets: Budgets
 
 
 class HighRiskCountries(DomainModel):

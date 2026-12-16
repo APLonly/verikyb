@@ -52,6 +52,8 @@ def main() -> None:
         if company.customer:
             _fca(company)
             _news(company.name, company)
+            for key in company.directors:  # the adverse-media agent searches each director too
+                _news(world.people[key].name, None)
     for key, person in world.people.items():
         _appointments(key, person, [c for c in world.uk_companies if key in c.directors])
 
@@ -65,6 +67,8 @@ def main() -> None:
             {"filter[entity.registeredAs]": india.cin},
         )
         _news(india.name, None)
+        for director in india.directors:
+            _news(director.name, None)
         documents += [render(india, doc_type, DOCUMENTS) for doc_type in india.documents]
     _write_json(
         FIXTURES / "india_registry" / "companies.json",
