@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     sanctions_dir: Path = Path("data/processed/sanctions")  # the lists `make data` downloads
     # The PEP list (opensanctions_peps, ~720k entries) needs several GB of memory: opt in when needed.
     sanctions_lists: list[str] = ["ofac_sdn", "un_consolidated", "opensanctions_sanctions"]
+    # The public demo never shows sanctions or adverse-media signals for real firms.
+    screen_real_firms: bool = False
     cache_ttl_hours: NonNegativeFloat = 24.0
 
 
