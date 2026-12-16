@@ -2,11 +2,14 @@
 
 verikyb run "Ardent Freight Services Ltd" --jurisdiction GB
 verikyb review KYB-01 --decision reject --risk-level high --reviewer reviewer-1
-verikyb second-review KYB-01 --reviewer reviewer-2
+verikyb second-review KYB-01 --reviewer reviewer-2 [--send-back --reason "..."]
+verikyb clear-flag KYB-01 FLAG-2 --reviewer reviewer-1 --reason "..."
 verikyb confirm-entity KYB-01 --company-number 99000101
+verikyb retry KYB-01
 verikyb show KYB-01
 
-A command that cannot be done, or an answer the reviewer's rules reject, exits with status 1.
+A command that cannot be done, an answer the review rules reject, or a run that stopped on an
+error exits with status 1.
 """
 
 import argparse
@@ -20,9 +23,9 @@ from pydantic import ValidationError
 
 from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
 from verikyb.agents.runner import Pipeline, WrongStepError, open_pipeline
-from verikyb.case import CaseView
+from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
 from verikyb.config import load_questionnaire
-from verikyb.models import DecisionOutcome, RiskLevel
+from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.http import SourceUnavailableError
 
@@ -39,8 +42,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {outcome}", file=sys.stderr)
         return 1
     print(render(outcome, settings))
-    if args.command in RESUMING and outcome.waiting_for and "error" in outcome.waiting_for:
-        print(f"error: answer rejected: {outcome.waiting_for['error']}", file=sys.stderr)
+    if outcome.failed:
+        print(f"error: the run stopped at {outcome.failed.step}: {outcome.failed.error}", file=sys.stderr)
+        return 1
+    rejected = getattr(outcome.waiting_for, "error", None)
+    if args.command in RESUMING and rejected:
+        print(f"error: answer rejected: {rejected}", file=sys.stderr)
         return 1
     return 0
 
@@ -65,9 +72,14 @@ async def _command(pipeline: Pipeline, args: argparse.Namespace) -> CaseView:
         answer = {"outcome": args.decision, "risk_level": args.risk_level, "decided_by": args.reviewer, "override_reason": args.reason}
         return await pipeline.resume(args.request_id, "human_review", answer)
     if args.command == "second-review":
-        return await pipeline.resume(args.request_id, "second_review", {"reviewer": args.reviewer})
+        second = {"reviewer": args.reviewer} | ({"approve": False, "reason": args.reason} if args.send_back else {})
+        return await pipeline.resume(args.request_id, "second_review", second)
+    if args.command == "clear-flag":
+        return await pipeline.clear_flag(args.request_id, args.flag_id, args.reason, args.reviewer)
     if args.command == "confirm-entity":
         return await pipeline.resume(args.request_id, "confirm_entity", args.company_number)
+    if args.command == "retry":
+        return await pipeline.retry(args.request_id)
     return await pipeline.load(args.request_id)
 
 
@@ -89,9 +101,18 @@ def _parser() -> argparse.ArgumentParser:
     second = commands.add_parser("second-review", help="second reviewer for a high-risk approval")
     second.add_argument("request_id")
     second.add_argument("--reviewer", required=True)
+    second.add_argument("--send-back", action="store_true", help="do not approve: send the decision back to the first review")
+    second.add_argument("--reason", help="required with --send-back")
+    clear = commands.add_parser("clear-flag", help="clear a risk flag, with the reason, before deciding")
+    clear.add_argument("request_id")
+    clear.add_argument("flag_id")
+    clear.add_argument("--reviewer", required=True)
+    clear.add_argument("--reason", required=True)
     confirm = commands.add_parser("confirm-entity", help="pick the registry match for a request")
     confirm.add_argument("request_id")
     confirm.add_argument("--company-number", required=True, help=f"one of the candidates, or '{NONE_OF_THESE}'")
+    retry = commands.add_parser("retry", help="run a request that stopped on an error again")
+    retry.add_argument("request_id")
     show = commands.add_parser("show", help="print a request")
     show.add_argument("request_id")
     return parser
@@ -118,7 +139,8 @@ def render(view: CaseView, settings: Settings) -> str:
     if case.flags:
         out += _heading("Risk flags")
         for flag in case.flags:
-            out += _wrap(f"{flag.severity.upper():6} {flag.category}: {flag.title}", hang="       ")
+            cleared = f" [cleared: {flag.cleared_reason}]" if flag.status is FlagStatus.CLEARED else ""
+            out += _wrap(f"{flag.flag_id} {flag.severity.upper():6} {flag.category}: {flag.title}{cleared}", hang="       ")
             out.append(f"       policy: {', '.join(flag.policy_citations)}")
     questions = {q.id: q.text for q in load_questionnaire(settings.config_dir).questions}
     if case.answers:
@@ -138,28 +160,34 @@ def render(view: CaseView, settings: Settings) -> str:
     for title, notes in (("Insights", [i.text for i in case.insights]), ("Critic notes", case.critic_notes), ("Not available", case.unavailable), ("Withheld", case.withheld)):
         if notes:
             out += _heading(title) + [line for note in notes for line in _wrap(f"- {note}", hang="  ")]
+    if case.returned_reviews:
+        out += _heading("Sent back by the second reviewer") + [line for r in case.returned_reviews for line in _wrap(f"- {r.outcome} at {r.risk_level} risk by {r.first_reviewer}, sent back by {r.returned_by}: {r.reason}", hang="  ")]
     if case.decision:
         decision = case.decision
         second = f", second reviewer {decision.second_reviewer}" if decision.second_reviewer else ""
         reason = f" (override: {decision.override_reason})" if decision.is_override else ""
         out += [*_heading("Decision"), f"{decision.outcome} at {decision.risk_level} risk by {decision.decided_by}{second}{reason}"]
+    if view.failed:
+        out += _heading("Run stopped") + _wrap(f"{view.failed.step} failed: {view.failed.error}. Once the cause is fixed: verikyb retry {request.request_id}")
     if view.waiting_for:
         out += _heading("Waiting for") + _wrap(_next_step(request.request_id, view.waiting_for))
     return "\n".join(out)
 
 
-def _next_step(request_id: str, waiting: dict[str, object]) -> str:
+def _next_step(request_id: str, waiting: HumanReviewPause | SecondReviewPause | ConfirmEntityPause) -> str:
     """What the request waits for and the exact command to answer it, with the rejected answer's
     error when there was one."""
-    kind = waiting.get("kind")
-    error = f" Previous answer rejected: {waiting['error']}" if waiting.get("error") else ""
-    if kind == "confirm_entity":
-        candidates = waiting.get("candidates")
-        listed = "; ".join(f"{c['number']} {c['name']} ({c['status']}, score {c['score']})" for c in candidates) if isinstance(candidates, list) else ""
-        return f"the analyst to pick the registry match ({waiting.get('reason')}): {listed}. verikyb confirm-entity {request_id} --company-number <number|{NONE_OF_THESE}>"
-    if kind == "second_review":
-        return f"a second reviewer (not {waiting.get('first_reviewer')}): verikyb second-review {request_id} --reviewer <id>.{error}"
-    return f"human review (suggested {waiting.get('suggested_risk_level')}): verikyb review {request_id} --decision <{'|'.join(DecisionOutcome)}> --risk-level <{'|'.join(RiskLevel)}> --reviewer <id> [--reason <why>].{error}"
+    match waiting:
+        case ConfirmEntityPause(reason=reason, candidates=candidates):
+            listed = "; ".join(f"{c.number} {c.name} ({c.status}, score {c.score})" for c in candidates)
+            return f"the analyst to pick the registry match ({reason}): {listed}. verikyb confirm-entity {request_id} --company-number <number|{NONE_OF_THESE}>"
+        case SecondReviewPause():
+            error = f" Previous answer rejected: {waiting.error}" if waiting.error else ""
+            return f'a second reviewer (not {waiting.first_reviewer}) to approve {waiting.outcome} at {waiting.risk_level} risk: verikyb second-review {request_id} --reviewer <id>, or send it back: --send-back --reason "<why>".{error}'
+        case HumanReviewPause():
+            returned = f" Sent back by {waiting.returned_by}: {waiting.returned_reason}." if waiting.returned_by else ""
+            error = f" Previous answer rejected: {waiting.error}" if waiting.error else ""
+            return f"human review (suggested {waiting.suggested_risk_level}, {waiting.flags} open flags):{returned} verikyb review {request_id} --decision <{'|'.join(DecisionOutcome)}> --risk-level <{'|'.join(RiskLevel)}> --reviewer <id> [--reason <why>].{error}"
 
 
 def _heading(title: str) -> list[str]:

@@ -6,6 +6,7 @@ request ID, so a request paused in one process is resumed from its checkpoint in
 """
 
 import json
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, date, datetime
@@ -19,17 +20,18 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from verikyb.agents.deps import Deps
-from verikyb.agents.graph import build_graph, checkpoint_serializer
+from verikyb.agents.graph import HUMAN_REVIEW, build_graph, checkpoint_serializer
 from verikyb.agents.tools import open_toolbox
 from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
-from verikyb.case import CaseState, CaseView
+from verikyb.case import CaseState, CaseView, RunFailure
 from verikyb.config import load_demo_set, load_high_risk_countries, load_questionnaire
 from verikyb.llm.gateway import LLM, LLMGateway
-from verikyb.models import KYBRequest, Persona
+from verikyb.models import FlagStatus, KYBRequest, Persona, RiskFlag
 from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.sources.news import GdeltNews, NewsSearch
 
+logger = logging.getLogger(__name__)
 Progress = Callable[[str], Awaitable[None]]  # told the name of each step as it finishes
 ID_ATTEMPTS = 5  # another process may take the next request ID between reading and writing it
 SYNTHETIC_COMPANIES = "synthetic_companies.json"
@@ -77,28 +79,65 @@ class Pipeline:
         await self._drive(Command(resume=answer), request_id, progress)
         return await self.load(request_id)
 
+    async def retry(self, request_id: str, progress: Progress | None = None) -> CaseView:
+        """Runs a request that stopped on an error again, from the step that failed."""
+        view = await self.load(request_id)
+        if view.failed is None:
+            raise WrongStepError(f"{request_id} has not stopped on an error")
+        await self._drive(None, request_id, progress)
+        return await self.load(request_id)
+
+    async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str) -> CaseView:
+        """A reviewer's clearing of a risk flag, with the reason, while the request awaits review.
+
+        The suggested risk tier stays as the rules set it: a reviewer who decides on a lower level
+        overrides it, with a reason, at the decision. Editing the case clears the pending
+        interrupt, so the graph runs again to pause at human review once more; that node does
+        nothing before it asks, so nothing is repeated.
+        """
+        view = await self.expect(request_id, HUMAN_REVIEW)
+        flags = view.case.flags
+        flag = next((f for f in flags if f.flag_id == flag_id and f.status is FlagStatus.OPEN), None)
+        if flag is None:
+            raise LookupError(f"{request_id} has no open flag {flag_id}")
+        cleared = RiskFlag.model_validate({**flag.model_dump(), "status": FlagStatus.CLEARED, "cleared_reason": reason.strip()})
+        await self.graph.aupdate_state(_thread(request_id), {"flags": [cleared if f is flag else f for f in flags]})
+        self.deps.audit.record(request_id, reviewer, Persona.REVIEWER, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
+        await self._drive(None, request_id, None)
+        return await self.load(request_id)
+
     async def load(self, request_id: str) -> CaseView:
-        """The request as last saved, and what it is waiting for, if anything."""
+        """The request as last saved, what it is waiting for, if anything, and the error it
+        stopped on, if it did; the checkpoint keeps all three, so they survive a restart."""
         snapshot = await self.graph.aget_state(_thread(request_id))
         if not snapshot.values:
             raise LookupError(f"no request {request_id}")
         waiting = snapshot.interrupts[0].value if snapshot.interrupts else None
-        return CaseView(case=CaseState.model_validate(snapshot.values), waiting_for=waiting)
+        failed = next((RunFailure(step=task.name, error=_described(task.error)) for task in snapshot.tasks if task.error), None)
+        return CaseView(case=CaseState.model_validate(snapshot.values), waiting_for=waiting, failed=failed)
 
     async def expect(self, request_id: str, kind: str) -> CaseView:
         """The request, if it is waiting for this kind of answer."""
         view = await self.load(request_id)
         waiting = view.waiting_for
-        if waiting is None or waiting.get("kind") != kind:
-            raise WrongStepError(f"{request_id} is not waiting for {kind}; it is waiting for {waiting.get('kind') if waiting else 'nothing'}")
+        if waiting is None or waiting.kind != kind:
+            raise WrongStepError(f"{request_id} is not waiting for {kind}; it is waiting for {waiting.kind if waiting else 'nothing'}")
         return view
 
-    async def _drive(self, start: CaseState | Command[Any], request_id: str, progress: Progress | None) -> None:
-        """Runs the graph until it pauses or ends, telling `progress` each step as it finishes."""
-        async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
-            for step in update:
-                if progress and step != "__interrupt__":
-                    await progress(step)
+    async def _drive(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None) -> None:
+        """Runs the graph until it pauses or ends, telling `progress` each step as it finishes. A
+        step that raises stops the run: the checkpoint keeps the step and its error (see `load`),
+        the audit log records it, and `retry` runs that step again."""
+        try:
+            async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
+                for step in update:
+                    if progress and step != "__interrupt__":
+                        await progress(step)
+        except Exception as error:
+            logger.exception("the run of %s stopped", request_id)
+            snapshot = await self.graph.aget_state(_thread(request_id))
+            step = next((task.name for task in snapshot.tasks if task.error), None)
+            self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=step, reason=f"{type(error).__name__}: {error}")
 
 
 @asynccontextmanager
@@ -137,6 +176,11 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
         )
         saver = AsyncSqliteSaver(db, serde=checkpoint_serializer())
         yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps)
+
+
+def _described(error: Exception | str) -> str:
+    """A stored error is its text already (read back from a checkpoint); a live one is named."""
+    return error if isinstance(error, str) else f"{type(error).__name__}: {error}"
 
 
 def _thread(request_id: str) -> RunnableConfig:

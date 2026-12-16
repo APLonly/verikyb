@@ -15,10 +15,10 @@ from litellm.types.llms.openai import AllMessageValues
 from verikyb.agents import critic
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import decision, human_review, report_writer
-from verikyb.case import CaseState
+from verikyb.case import CaseState, ReturnedReview
 from verikyb.guardrails.output_checks import supported
 from verikyb.llm.gateway import LLMResult, ModelTask
-from verikyb.models import Claim, Decision, DecisionOutcome, KYBRequest, Report, ReportSection, RequestStatus, RiskCategory, RiskFlag, RiskLevel
+from verikyb.models import Claim, Decision, DecisionOutcome, FlagStatus, KYBRequest, Report, ReportSection, RequestStatus, RiskCategory, RiskFlag, RiskLevel
 
 SCENARIOS = [
     ("Larkfield Ventures Ltd", "99000101"),
@@ -305,10 +305,10 @@ async def test_a_high_risk_approval_waits_for_a_second_different_reviewer(review
     await review.start(_case(RiskLevel.HIGH))
 
     question = await review.answer(_answer(level="high"))
-    assert question == {"kind": "second_review", "request_id": RID, "first_reviewer": "reviewer-1"}
+    assert question == {"kind": "second_review", "request_id": RID, "first_reviewer": "reviewer-1", "outcome": "approve", "risk_level": "high"}
     assert review.actions() == []  # not in effect yet
 
-    for answer, error in (({"reviewer": "reviewer-1"}, "the second reviewer must be a different person"), ({"name": "reviewer-2"}, "the answer must name the reviewer"), ("yes", "the answer must name the reviewer")):
+    for answer, error in (({"reviewer": "reviewer-1"}, "the second reviewer must be a different person"), ({"name": "reviewer-2"}, "reviewer: Field required"), ("yes", "the answer must name the reviewer")):
         question = await review.answer(answer)
         assert question is not None
         assert question["kind"] == "second_review"
@@ -349,3 +349,33 @@ async def test_the_decision_node_does_nothing_without_a_decision_in_effect(deps_
     assert await decision.run(_case(), deps) == {}
     assert await decision.run(pending, deps) == {}  # still awaiting its second reviewer
     assert deps.audit.events(RID) == []
+
+
+@pytest.mark.anyio
+async def test_the_second_reviewer_may_send_the_decision_back_with_a_reason(review: Review) -> None:
+    await review.start(_case(RiskLevel.HIGH))
+    await review.answer(_answer(level="high"))
+
+    for answer, error in (({"reviewer": "reviewer-2", "approve": False}, "sending a decision back needs a reason"), ({"reviewer": "reviewer-1", "approve": False, "reason": "No"}, "the second reviewer must be a different person")):
+        question = await review.answer(answer)
+        assert question is not None
+        assert error in question["error"]
+
+    assert await review.answer({"reviewer": "reviewer-2", "approve": False, "reason": " Owner not verified "}) is None  # the node ends
+
+    case = await review.case()
+    assert case.decision is None  # nothing decided: the graph turns back to the first review
+    assert case.returned_reviews == [ReturnedReview(first_reviewer="reviewer-1", outcome=DecisionOutcome.APPROVE, risk_level=RiskLevel.HIGH, returned_by="reviewer-2", reason="Owner not verified")]
+    [event] = review.audit.events(RID)
+    assert (event.action, event.user_id, event.old_value, event.reason) == ("second_review_returned", "reviewer-2", "approve at high risk by reviewer-1", "Owner not verified")
+
+
+@pytest.mark.anyio
+async def test_the_first_review_shows_a_return_and_counts_only_open_flags(review: Review) -> None:
+    returned = ReturnedReview(first_reviewer="reviewer-1", outcome=DecisionOutcome.APPROVE, risk_level=RiskLevel.HIGH, returned_by="reviewer-2", reason="Owner not verified")
+    case = _case(RiskLevel.HIGH)
+    cleared = case.flags[0].model_copy(update={"status": FlagStatus.CLEARED, "cleared_reason": "Explained"})
+
+    question = await review.start(case.model_copy(update={"returned_reviews": [returned], "flags": [cleared]}))
+
+    assert question == {"kind": "human_review", "request_id": RID, "suggested_risk_level": "high", "flags": 0, "returned_by": "reviewer-2", "returned_reason": "Owner not verified"}

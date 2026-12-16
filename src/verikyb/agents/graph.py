@@ -19,6 +19,7 @@ from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import adverse_media, decision, documents, entity_resolver, financials, human_review, intake, ownership, questionnaire, registry_verifier, report_writer, risk_officer
 from verikyb.case import CaseState
 
+HUMAN_REVIEW, DECISION = "human_review", "decision"
 Node = Callable[[CaseState, Deps], Awaitable[dict[str, Any]]]
 
 
@@ -41,21 +42,29 @@ STEPS: tuple[tuple[str, Node], ...] = (
     ("risk_officer", risk_officer.run),
     ("report_writer", report_writer.run),
     ("critic", critic.run),
-    ("human_review", human_review.run),
-    ("decision", decision.run),
+    (HUMAN_REVIEW, human_review.run),
+    (DECISION, decision.run),
 )
 
 
 def build_graph(deps: Deps) -> StateGraph[CaseState]:
-    """The steps in a straight line, START to END: every request takes the same path."""
+    """The steps in a straight line, START to END: every request takes the same path. The one
+    turn back: a decision the second reviewer sent back goes to human review again."""
     graph = StateGraph(CaseState)
     previous = START
     for name, step in STEPS:
         graph.add_node(name, _bind(step, deps))
-        graph.add_edge(previous, name)
+        if previous == HUMAN_REVIEW:
+            graph.add_conditional_edges(HUMAN_REVIEW, _after_review, [HUMAN_REVIEW, name])
+        else:
+            graph.add_edge(previous, name)
         previous = name
     graph.add_edge(previous, END)
     return graph
+
+
+def _after_review(case: CaseState) -> str:
+    return DECISION if case.decision else HUMAN_REVIEW
 
 
 def checkpoint_serializer() -> JsonPlusSerializer:
