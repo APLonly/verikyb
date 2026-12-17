@@ -18,7 +18,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from verikyb.models import AuditEvent, Persona
+from verikyb.models import AuditEvent, KYBRequest, Persona
 
 REQUEST_CREATED = "request_created"
 SCHEMA = f"""
@@ -104,6 +104,18 @@ class AuditLog:
             rows = self._db.execute("SELECT event FROM audit_events WHERE request_id = ? ORDER BY seq", (request_id,)).fetchall()
         return [AuditEvent.model_validate_json(row[0]) for row in rows]
 
+    def created_requests(self) -> list[KYBRequest]:
+        """Every request as it was created, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT event FROM audit_events WHERE action = ? ORDER BY seq", (REQUEST_CREATED,)).fetchall()
+        return [_created(AuditEvent.model_validate_json(row[0])) for row in rows]
+
+    def created_request(self, request_id: str) -> KYBRequest | None:
+        """The request as it was created, or None if no request has this ID."""
+        with self._lock:
+            row = self._db.execute("SELECT event FROM audit_events WHERE request_id = ? AND action = ?", (request_id, REQUEST_CREATED)).fetchone()
+        return _created(AuditEvent.model_validate_json(row[0])) if row else None
+
     def next_request_id(self) -> str:
         """The ID after the highest one created: KYB-10 follows KYB-09, KYB-100 follows KYB-99."""
         with self._lock:
@@ -135,6 +147,13 @@ class AuditLog:
     def _last_hash(self) -> str:
         row = self._db.execute("SELECT hash FROM audit_events ORDER BY seq DESC LIMIT 1").fetchone()
         return str(row[0]) if row else ""
+
+
+def _created(event: AuditEvent) -> KYBRequest:
+    """`request_created` keeps the whole request as its new value."""
+    if event.new_value is None:
+        raise ValueError(f"the request_created event of {event.request_id} has no request")
+    return KYBRequest.model_validate_json(event.new_value)
 
 
 def _chained(previous: str, data: str) -> str:

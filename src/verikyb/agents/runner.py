@@ -1,4 +1,4 @@
-"""Creating, running, resuming and reading KYB requests: shared by the CLI and (later) the API.
+"""Creating, running, resuming and reading KYB requests: shared by the CLI and the API.
 
 `open_pipeline` wires one process: the MCP tool server with its in-process client, the LLM gateway,
 the SQLite checkpointer and the audit log. Every request is a LangGraph thread whose ID is the
@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 Progress = Callable[[str], Awaitable[None]]  # told the name of each step as it finishes
 ID_ATTEMPTS = 5  # another process may take the next request ID between reading and writing it
 SYNTHETIC_COMPANIES = "synthetic_companies.json"
+
+
+class NotFoundError(LookupError):
+    """No request, or nothing in it, has this ID. (A bare KeyError is a bug, not this.)"""
 
 
 class WrongStepError(Exception):
@@ -99,7 +103,7 @@ class Pipeline:
         flags = view.case.flags
         flag = next((f for f in flags if f.flag_id == flag_id and f.status is FlagStatus.OPEN), None)
         if flag is None:
-            raise LookupError(f"{request_id} has no open flag {flag_id}")
+            raise NotFoundError(f"{request_id} has no open flag {flag_id}")
         cleared = RiskFlag.model_validate({**flag.model_dump(), "status": FlagStatus.CLEARED, "cleared_reason": reason.strip()})
         await self.graph.aupdate_state(_thread(request_id), {"flags": [cleared if f is flag else f for f in flags]})
         self.deps.audit.record(request_id, reviewer, Persona.REVIEWER, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
@@ -108,13 +112,25 @@ class Pipeline:
 
     async def load(self, request_id: str) -> CaseView:
         """The request as last saved, what it is waiting for, if anything, and the error it
-        stopped on, if it did; the checkpoint keeps all three, so they survive a restart."""
+        stopped on, if it did; the checkpoint keeps all three, so they survive a restart. A request
+        whose run has not saved anything yet is the request as it was created."""
         snapshot = await self.graph.aget_state(_thread(request_id))
         if not snapshot.values:
-            raise LookupError(f"no request {request_id}")
+            created = self.deps.audit.created_request(request_id)
+            if created is None:
+                raise NotFoundError(f"no request {request_id}")
+            return CaseView(case=CaseState(request=created), waiting_for=None)
         waiting = snapshot.interrupts[0].value if snapshot.interrupts else None
         failed = next((RunFailure(step=task.name, error=_described(task.error)) for task in snapshot.tasks if task.error), None)
         return CaseView(case=CaseState.model_validate(snapshot.values), waiting_for=waiting, failed=failed)
+
+    async def requests(self) -> list[KYBRequest]:
+        """Every request, newest first, with its status and risk tier as last saved."""
+        found = []
+        for created in reversed(self.deps.audit.created_requests()):
+            snapshot = await self.graph.aget_state(_thread(created.request_id))
+            found.append(KYBRequest.model_validate(snapshot.values["request"]) if snapshot.values else created)
+        return found
 
     async def expect(self, request_id: str, kind: str) -> CaseView:
         """The request, if it is waiting for this kind of answer."""
