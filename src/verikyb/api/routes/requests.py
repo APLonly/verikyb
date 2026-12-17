@@ -26,14 +26,14 @@ router = APIRouter(
 
 
 @router.get("/questionnaire", summary="The KYB questionnaire's questions, in order")
-async def questionnaire(pipeline: PipelineDep, _: Anyone) -> list[QuestionView]:
+async def questionnaire(_: Anyone, pipeline: PipelineDep) -> list[QuestionView]:
     return [QuestionView.of(question) for question in pipeline.deps.questionnaire.questions]
 
 
 @router.get("/requests", summary="List requests, newest first, with optional filters")
 async def list_requests(
-    pipeline: PipelineDep,
     _: Anyone,
+    pipeline: PipelineDep,
     status: RequestStatus | None = None,
     risk_tier: RiskLevel | None = None,
     assignee: str | None = None,
@@ -55,10 +55,10 @@ async def list_requests(
     },
 )
 async def create_request(
+    actor: Analyst,
     pipeline: PipelineDep,
     worker: WorkerDep,
     settings: SettingsDep,
-    actor: Analyst,
     customer_name: Annotated[CustomerName, Form(description="As the customer gave it")],
     jurisdiction: Annotated[Jurisdiction, Form()],
     company_number: Annotated[CompanyNumber | None, Form(description="If known: letters and digits")] = None,
@@ -79,7 +79,7 @@ async def create_request(
 
 
 @router.get("/requests/{request_id}", summary="One request: its case, what it waits for, and whether it is running", responses=NOT_FOUND)
-async def get_request(request_id: str, pipeline: PipelineDep, worker: WorkerDep, _: Anyone) -> RequestDetail:
+async def get_request(_: Anyone, request_id: str, pipeline: PipelineDep, worker: WorkerDep) -> RequestDetail:
     return _detail(await pipeline.load(request_id), running=worker.is_running(request_id))
 
 

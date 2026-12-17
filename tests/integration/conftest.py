@@ -1,5 +1,5 @@
 """Fixtures for running pipeline nodes: the real in-process MCP tools over the recordings, and a
-`Deps` factory whose model, tools and news search a test can swap."""
+`Deps` factory whose model, tools and news search a test can swap; and the API over that pipeline."""
 
 import json
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -7,7 +7,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+from fastapi import FastAPI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from litellm.types.llms.openai import AllMessageValues
@@ -16,6 +18,7 @@ from verikyb.agents import screening_agent_raw_sdk as screening
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import adverse_media, entity_resolver, financials, ownership, questionnaire, registry_verifier, risk_officer
 from verikyb.agents.tools import Toolbox, open_toolbox
+from verikyb.api.app import create_app
 from verikyb.audit.log import AuditLog
 from verikyb.case import CaseState
 from verikyb.config import load_high_risk_countries, load_questionnaire, load_thresholds
@@ -143,3 +146,31 @@ def assess(deps_factory: Callable[..., Deps], run_node: Callable[..., Any]) -> C
         return case
 
     return run
+
+
+@pytest.fixture
+def open_api(settings: Settings, services: Services) -> Callable[..., Any]:
+    """Opens the app as uvicorn would (its lifespan, then requests) on this test's event loop, so
+    a test can wait for the runs the app starts in the background."""
+
+    def build(**changes: Any) -> RunningApi:
+        return RunningApi(create_app(settings.model_copy(update=changes), llm=NoModel(), services=services, today=TODAY))
+
+    return build
+
+
+class RunningApi:
+    """`async with` it to start the app and get an HTTP client to it; `app` is the app itself."""
+
+    def __init__(self, app: FastAPI) -> None:
+        self.app = app
+
+    async def __aenter__(self) -> httpx.AsyncClient:
+        self._lifespan = self.app.router.lifespan_context(self.app)
+        await self._lifespan.__aenter__()
+        self._http = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://api")
+        return self._http
+
+    async def __aexit__(self, *error: object) -> None:
+        await self._http.aclose()
+        await self._lifespan.__aexit__(None, None, None)
