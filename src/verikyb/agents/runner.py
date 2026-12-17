@@ -7,6 +7,7 @@ request ID, so a request paused in one process is resumed from its checkpoint in
 
 import json
 import logging
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, date, datetime
@@ -21,12 +22,13 @@ from langgraph.types import Command
 
 from verikyb.agents.deps import Deps
 from verikyb.agents.graph import HUMAN_REVIEW, build_graph, checkpoint_serializer
+from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
 from verikyb.agents.tools import open_toolbox
 from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
-from verikyb.case import CaseState, CaseView, RunFailure
-from verikyb.config import load_demo_set, load_high_risk_countries, load_questionnaire
+from verikyb.case import CaseState, CaseView, ConfirmEntityPause, RunFailure
+from verikyb.config import Question, load_demo_set, load_high_risk_countries, load_questionnaire
 from verikyb.llm.gateway import LLM, LLMGateway
-from verikyb.models import FlagStatus, KYBRequest, Persona, RiskFlag
+from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
 from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.sources.news import GdeltNews, NewsSearch
@@ -35,10 +37,15 @@ logger = logging.getLogger(__name__)
 Progress = Callable[[str], Awaitable[None]]  # told the name of each step as it finishes
 ID_ATTEMPTS = 5  # another process may take the next request ID between reading and writing it
 SYNTHETIC_COMPANIES = "synthetic_companies.json"
+SECOND_REVIEW, CONFIRM_ENTITY = "second_review", "confirm_entity"  # the other pauses' kinds, beside HUMAN_REVIEW
 
 
 class NotFoundError(LookupError):
     """No request, or nothing in it, has this ID. (A bare KeyError is a bug, not this.)"""
+
+
+class InvalidAnswerError(ValueError):
+    """A person's answer that breaks a rule of the question or of the review."""
 
 
 class WrongStepError(Exception):
@@ -83,12 +90,53 @@ class Pipeline:
         await self._run_graph(Command(resume=answer), request_id, progress)
         return await self.load(request_id)
 
+    async def confirm_entity(self, request_id: str, company_number: str | None, analyst: str, progress: Progress | None = None) -> CaseView:
+        """The analyst's pick among the companies offered, or None for none of them (the company
+        is then not found); audited, then the agents carry on."""
+        check_entity_choice(await self.expect(request_id, CONFIRM_ENTITY), company_number)
+        self.deps.audit.record(request_id, analyst, Persona.ANALYST, "entity_confirmed", target="company_number", new_value=company_number or NONE_OF_THESE)
+        await self._run_graph(Command(resume=company_number or NONE_OF_THESE), request_id, progress)
+        return await self.load(request_id)
+
     async def retry(self, request_id: str, progress: Progress | None = None) -> CaseView:
-        """Runs a request that stopped on an error again, from the step that failed."""
-        view = await self.load(request_id)
-        if view.failed is None:
-            raise WrongStepError(f"{request_id} has not stopped on an error")
+        """Runs a request that stopped again, from where it stopped: the step that failed, or the
+        next step of a run cut off before it finished (the process was stopped mid-run)."""
+        await self.expect_stopped(request_id)
         await self._run_graph(None, request_id, progress)
+        return await self.load(request_id)
+
+    async def expect_stopped(self, request_id: str) -> CaseView:
+        """The request, if its run stopped on an error or before it finished; not one that is
+        paused for a person, decided, or not started."""
+        view = await self.load(request_id)
+        snapshot = await self.graph.aget_state(_thread(request_id))
+        if view.failed is None and (view.waiting_for is not None or not snapshot.next):
+            raise WrongStepError(f"{request_id} has not stopped: {_state_of(view, started=bool(snapshot.values))}")
+        return view
+
+    async def edit_answer(self, request_id: str, question_id: str, value: str, reason: str, analyst: str) -> CaseView:
+        """An analyst's correction of a questionnaire answer, with the reason, while the request
+        awaits review. Any question can be answered, also one the agents left without an answer
+        (when the company was not found, they answer none).
+
+        The new answer cites no evidence: the agents' evidence backed the old value, not this one,
+        and the audit log keeps the reason. Editing the case clears the pending interrupt, so the
+        graph runs again to pause at human review once more (see `clear_flag`).
+        """
+        view = await self.expect(request_id, HUMAN_REVIEW)
+        question = next((q for q in self.deps.questionnaire.questions if q.id == question_id), None)
+        if question is None:
+            raise NotFoundError(f"the questionnaire has no question {question_id}")
+        new_value = checked_answer(question, value)
+        answers = view.case.answers
+        old = next((a for a in answers if a.question_id == question_id), None)
+        if old is not None and old.value == new_value:
+            raise InvalidAnswerError(f"{question_id} already says {new_value!r}")
+        new = QuestionnaireAnswer(question_id=question_id, status=AnswerStatus.EDITED_BY_ANALYST, value=new_value, source=Source.ANALYST)
+        edited = [new if a is old else a for a in answers] if old else [*answers, new]
+        await self.graph.aupdate_state(_thread(request_id), {"answers": edited})
+        self.deps.audit.record(request_id, analyst, Persona.ANALYST, "answer_edited", target=question_id, old_value=old.value if old else None, new_value=new_value, reason=reason.strip())
+        await self._run_graph(None, request_id, None)
         return await self.load(request_id)
 
     async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str) -> CaseView:
@@ -192,6 +240,42 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
         )
         saver = AsyncSqliteSaver(db, serde=checkpoint_serializer())
         yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps)
+
+
+def check_entity_choice(view: CaseView, company_number: str | None) -> None:
+    """InvalidAnswerError for a number that was not among the companies offered: the resolver
+    would take it for none of them, and a typing mistake would leave the company not found."""
+    assert isinstance(view.waiting_for, ConfirmEntityPause)
+    offered = [candidate.number for candidate in view.waiting_for.candidates]
+    if company_number is not None and company_number not in offered:
+        raise InvalidAnswerError(f"{company_number} was not offered; choose one of {', '.join(offered)}, or none of them")
+
+
+def checked_answer(question: Question, value: str) -> str:
+    """The value as the answer to this question, or InvalidAnswerError saying why it cannot be: a
+    yes/no answer starts with Yes or No (details may follow), a date is YYYY-MM-DD."""
+    value = value.strip()
+    if not value:
+        raise InvalidAnswerError(f"{question.id}: the answer is blank")
+    if question.answer_type == "yes_no":
+        word = re.match(r"(yes|no)\b", value, re.IGNORECASE)
+        if word is None:
+            raise InvalidAnswerError(f"{question.id}: a yes/no answer starts with Yes or No")
+        return word.group(1).capitalize() + value[word.end() :]
+    if question.answer_type == "date":
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            raise InvalidAnswerError(f"{question.id}: a date is written YYYY-MM-DD") from None
+    return value
+
+
+def _state_of(view: CaseView, *, started: bool) -> str:
+    if view.waiting_for is not None:
+        return f"it is waiting for {view.waiting_for.kind}"
+    if view.case.request.status is RequestStatus.SUBMITTED:
+        return "it is decided"
+    return "it is finished" if started else "its run has not started"
 
 
 def _described(error: Exception | str) -> str:

@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from verikyb import __version__
-from verikyb.agents.runner import NotFoundError, WrongStepError, open_pipeline
+from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
 from verikyb.api.routes import health, requests
 from verikyb.api.worker import Worker
 from verikyb.llm.gateway import LLM
@@ -47,5 +47,9 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     @app.exception_handler(WrongStepError)
     async def wrong_step(_: Request, error: WrongStepError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=status.HTTP_409_CONFLICT)
+
+    @app.exception_handler(InvalidAnswerError)
+    async def invalid_answer(_: Request, error: InvalidAnswerError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     return app

@@ -12,6 +12,7 @@ listeners; a queue backed by Redis, surviving restarts and spreading across proc
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from verikyb.agents.runner import Progress, WrongStepError
@@ -53,15 +54,33 @@ class Worker:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._history: dict[str, list[ProgressEvent]] = {}  # the last run's events, per request
         self._listeners: dict[str, list[asyncio.Queue[ProgressEvent]]] = {}
+        self._acting: set[str] = set()  # requests a person is changing right now
 
     def submit(self, request_id: str, work: Work) -> None:
         if self.is_running(request_id):
             raise WrongStepError(f"the agents are already working on {request_id}")
+        if request_id in self._acting:
+            raise WrongStepError(f"{request_id} is being changed; try again when that is done")
         self._history[request_id] = []
         self._tasks[request_id] = asyncio.create_task(self._run(request_id, work), name=f"run {request_id}")
 
     def is_running(self, request_id: str) -> bool:
         return request_id in self._tasks
+
+    @asynccontextmanager
+    async def acting_on(self, request_id: str) -> AsyncIterator[None]:
+        """For a change a person waits for (an edit, a decision): one at a time per request, and
+        never during a run. Without it, two reviewers deciding at once could both find the request
+        waiting for review, and the second decision would land on the next question."""
+        if self.is_running(request_id):
+            raise WrongStepError(f"the agents are working on {request_id}; wait for them to pause")
+        if request_id in self._acting:
+            raise WrongStepError(f"{request_id} is being changed; try again when that is done")
+        self._acting.add(request_id)
+        try:
+            yield
+        finally:
+            self._acting.discard(request_id)
 
     async def stop(self) -> None:
         """At shutdown: cancel the runs still going and wait for them; each tells its listeners
