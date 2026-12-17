@@ -1,0 +1,113 @@
+{# The due diligence report as a page. `report` is a ReportView: the same model the PDF is built
+   from (reports/pdf.py), with every text already worked out, so the page and the PDF show the
+   same content. Watermarked DRAFT until the decision is submitted. Every claim shows its evidence;
+   what the critic removed, what was not available and what was withheld are listed, never
+   dropped; every item of evidence cited is at the end. #}
+{% from "_macros.html" import cite, risk_badge %}
+{% if not report.written %}
+  <p class="text-body-secondary">{{ report.not_written }}</p>
+{% else %}
+  <article class="report position-relative{% if report.is_draft %} report-draft{% endif %}" aria-labelledby="report-title">
+    {% if report.is_draft %}<div class="report-watermark" aria-hidden="true">DRAFT</div>{% endif %}
+    <header class="mb-3">
+      <h2 id="report-title" class="h4 mb-1">{{ report.customer_name }}</h2>
+      <p class="small text-body-secondary mb-1">
+        {{ report.request_id }} · {{ report.company_number or "no company number" }} · {{ report.jurisdiction }} · version {{ report.version }}, {{ report.generated }}
+      </p>
+      <p class="small fw-semibold mb-0">{{ report.state }}</p>
+      {% if report.decided_by %}<p class="small mb-0">{{ report.decided_by }}</p>{% endif %}
+      {% if report.real_firm %}<p class="alert alert-warning py-2 small mt-2 mb-0">Real firm: automated signals, not findings.</p>{% endif %}
+    </header>
+
+    <section class="mb-3" aria-labelledby="report-summary">
+      <h3 id="report-summary" class="h5">Summary</h3>
+      <p>{{ report.summary }}</p>
+    </section>
+
+    {% for section in report.sections %}
+      <section class="mb-3">
+        <h3 class="h5">{{ section.title }}</h3>
+        <ul>
+          {% for claim in section.claims %}
+            <li>{{ claim.text }}{% if claim.evidence_ids %}{{ cite(claim.evidence_ids) }}{% else %} <span class="badge text-bg-danger">unsupported</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+
+    <section class="mb-3" aria-labelledby="report-flags">
+      <h3 id="report-flags" class="h5">Risk flags</h3>
+      <p class="small">Suggested tier from the rules engine: {{ risk_badge(report.suggested_risk) }}</p>
+      {% if report.flags %}
+        <table class="table table-sm small align-top">
+          <thead><tr><th scope="col">Severity</th><th scope="col">Flag</th><th scope="col">Rule</th><th scope="col">Policy</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            {% for flag in report.flags %}
+              <tr>
+                <td>{{ risk_badge(flag.severity) }}</td>
+                <td>{{ flag.title }}{{ cite(flag.evidence_ids) }}</td>
+                <td><code>{{ flag.rule_id }}</code></td>
+                <td>{{ flag.policy | join(", ") }}</td>
+                <td>{{ flag.status }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="small text-body-secondary">No rule raised a flag.</p>
+      {% endif %}
+    </section>
+
+    {% if report.insights %}
+      <section class="mb-3" aria-labelledby="report-insights">
+        <h3 id="report-insights" class="h5">Insights</h3>
+        <ul>
+          {% for insight in report.insights %}
+            <li><span class="badge text-bg-light">{{ insight.kind }}</span> {{ insight.text }}{{ cite(insight.evidence_ids) }}
+              {%- if insight.figures %}<div class="small text-body-secondary">Figures: {{ insight.figures }}</div>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if report.answers %}
+      <section class="mb-3" aria-labelledby="report-answers">
+        <h3 id="report-answers" class="h5">KYB questionnaire</h3>
+        <table class="table table-sm small align-top">
+          <thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">How it was answered</th></tr></thead>
+          <tbody>
+            {% for answer in report.answers %}
+              <tr><td>{{ answer.question }}</td><td>{{ answer.value }}{{ cite(answer.evidence_ids) }}</td><td>{{ answer.status }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+
+    {% for group in report.notes %}
+      <section class="mb-3">
+        <h3 class="h5">{{ group.title }}</h3>
+        <ul class="small">{% for line in group.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+      </section>
+    {% endfor %}
+
+    <section aria-labelledby="report-evidence">
+      <h3 id="report-evidence" class="h5">Evidence cited</h3>
+      <table class="table table-sm small align-top">
+        <thead><tr><th scope="col">ID</th><th scope="col">Source</th><th scope="col">Where to find it again</th><th scope="col">Excerpt</th><th scope="col">Retrieved</th></tr></thead>
+        <tbody>
+          {% for item in report.evidence %}
+            <tr{% if not item.retrieved %} class="table-warning"{% endif %}>
+              <td>{{ cite([item.evidence_id]) }}</td>
+              <td>{{ item.source }}</td>
+              <td><code>{{ item.locator }}</code></td>
+              <td>{{ item.excerpt }}</td>
+              <td class="text-nowrap">{{ item.retrieved }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </article>
+{% endif %}

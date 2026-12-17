@@ -345,3 +345,34 @@ async def test_nothing_is_changed_while_the_agents_are_running(open_api: Callabl
 
     assert (edit.status_code, retry.status_code) == (409, 409)
     assert edit.json()["detail"] == "the agents are working on KYB-01; wait for them to pause"
+
+
+# The report
+
+
+@pytest.mark.anyio
+async def test_the_report_is_a_draft_pdf_until_the_decision_is_submitted(open_api: Callable[..., Any]) -> None:
+    client = open_api()
+    async with client as http:
+        client.app.state.pipeline.create("Calder & Finch Payments Ltd", "GB", "99000105", "analyst-1")  # KYB-01, not run
+        unwritten = (await http.get("/requests/KYB-01/report", headers=REVIEWER)).json()
+        no_pdf = await http.get("/requests/KYB-01/report.pdf", headers=REVIEWER)
+
+        await client.app.state.pipeline.start(*CALDER)  # KYB-02, to the reviewer's pause
+        page = (await http.get("/requests/KYB-02/report", headers=ANALYST)).json()
+        draft = await http.get("/requests/KYB-02/report.pdf", headers=ANALYST)
+        suggested = (await _detail(http, "KYB-02"))["waiting_for"]["suggested_risk_level"]
+        await http.post("/requests/KYB-02/decision", json={"outcome": "reject", "risk_level": suggested}, headers=REVIEWER)
+        final = await http.get("/requests/KYB-02/report.pdf", headers=ANALYST)
+        missing = await http.get("/requests/KYB-99/report.pdf", headers=ANALYST)
+
+    assert (unwritten["written"], unwritten["not_written"]) == (False, "The agents have not written the report yet.")
+    assert no_pdf.status_code == 409
+    assert no_pdf.json() == {"detail": "The agents have not written the report yet."}
+    assert (page["written"], page["is_draft"], page["version"]) == (True, True, 1)
+    assert draft.status_code == 200
+    assert draft.headers["content-type"] == "application/pdf"
+    assert draft.content.startswith(b"%PDF")
+    assert draft.headers["content-disposition"] == 'attachment; filename="KYB-02-due-diligence-v1-draft.pdf"'
+    assert final.headers["content-disposition"] == 'attachment; filename="KYB-02-due-diligence-v1.pdf"'
+    assert missing.status_code == 404
