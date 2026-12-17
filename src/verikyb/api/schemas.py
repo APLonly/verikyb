@@ -3,7 +3,7 @@ web client, so no FastAPI imports."""
 
 from typing import Annotated, Literal, Self
 
-from pydantic import StringConstraints
+from pydantic import AwareDatetime, StringConstraints, model_validator
 
 from verikyb.case import CaseView
 from verikyb.config import Question
@@ -32,6 +32,25 @@ class RequestDetail(CaseView):
     stopped on, and whether the agents are working on it right now."""
 
     running: bool
+
+
+class ProgressEvent(DomainModel):
+    """One message on a request's live status stream: a step the agents finished, or, last, how
+    the run ended. Every stream ends with exactly one `done` event."""
+
+    kind: Literal["step", "done"]
+    label: str  # for people: "Ownership traced", "Waiting for review"
+    at: AwareDatetime
+    step: str | None = None  # the graph step that finished, on a step event
+    # On the done event: paused for a person, decided, stopped on an error, or stopped before
+    # finishing (the API was shut down mid-run).
+    outcome: Literal["waiting", "submitted", "failed", "stopped"] | None = None
+
+    @model_validator(mode="after")
+    def _step_or_outcome(self) -> Self:
+        if (self.kind == "step") != (self.step is not None) or (self.kind == "done") != (self.outcome is not None):
+            raise ValueError("a step event names its step; a done event, its outcome")
+        return self
 
 
 class RequestList(DomainModel):

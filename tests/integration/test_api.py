@@ -2,18 +2,21 @@
 and reading requests, and what every route documents at /docs."""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
+from litellm.types.llms.openai import AllMessageValues
 
 from verikyb import __version__
-from verikyb.agents.runner import WrongStepError
+from verikyb.agents.graph import STEPS
 from verikyb.api.worker import Worker
 from verikyb.case import REGISTRY_SOURCES
 from verikyb.config import load_questionnaire
+from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
 from verikyb.models import RequestStatus
 from verikyb.settings import Settings
 
@@ -239,24 +242,85 @@ async def test_the_questionnaire_lists_its_questions_without_the_agents_sources(
     assert set(questions[0]) == {"id", "section", "text", "answer_type", "customer_input"}
 
 
-# The worker
+# Background runs and live events
+
+
+class HeldModel:
+    """No model answers, but not until the test lets the first call through: a run in progress."""
+
+    def __init__(self) -> None:
+        self.called, self.release = asyncio.Event(), asyncio.Event()
+
+    async def complete(self, task: ModelTask, messages: list[AllMessageValues], **_: Any) -> LLMResult:
+        self.called.set()
+        await self.release.wait()
+        raise LLMUnavailableError(f"no {task} model answered")
+
+
+def _events(stream: httpx.Response) -> list[dict[str, Any]]:
+    """The server-sent events: each `event:` name must match its data's kind."""
+    events = []
+    for block in stream.text.split("\n\n"):
+        if block:
+            name, data = block.split("\n")
+            event = json.loads(data.removeprefix("data: "))
+            assert name == f"event: {event['kind']}"
+            events.append(event)
+    return events
 
 
 @pytest.mark.anyio
-async def test_the_worker_runs_one_job_per_request_at_a_time() -> None:
-    worker, release = Worker(), asyncio.Event()
-    worker.submit("KYB-01", release.wait)
+async def test_a_run_carries_on_after_the_call_that_started_it_returns(open_api: Callable[..., Any]) -> None:
+    model = HeldModel()
+    client = open_api(llm=model)
+    async with client as http:
+        created = await _create(http)
+        await asyncio.wait_for(model.called.wait(), 30)  # the agents are mid-run
 
-    with pytest.raises(WrongStepError, match="already working on KYB-01"):
-        worker.submit("KYB-01", release.wait)
-    worker.submit("KYB-02", release.wait)  # another request is free to run
-    release.set()
-    await asyncio.sleep(0)
-    await asyncio.sleep(0)
+        assert created.status_code == 202
+        during = (await http.get("/requests/KYB-01", headers=ANALYST)).json()
+        assert during["running"] is True
+        model.release.set()
+        await _finished(client.app, "KYB-01")
+        after = (await http.get("/requests/KYB-01", headers=ANALYST)).json()
 
-    assert not worker.is_running("KYB-01")
-    worker.submit("KYB-01", release.wait)  # and once a run ends, the request can run again
-    await worker.stop()
+    assert after["running"] is False
+    assert after["waiting_for"]["kind"] == "human_review"
+
+
+@pytest.mark.anyio
+async def test_a_page_opened_mid_run_gets_the_steps_so_far_then_the_live_ones_then_done(open_api: Callable[..., Any]) -> None:
+    model = HeldModel()
+    async with open_api(llm=model) as http:
+        await _create(http)
+        await asyncio.wait_for(model.called.wait(), 30)
+        listening = asyncio.create_task(http.get("/requests/KYB-01/events", headers=REVIEWER))
+        await asyncio.sleep(0.1)  # connected, holding the steps already done
+        model.release.set()
+        stream = await listening
+
+    assert stream.status_code == 200
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert stream.headers["cache-control"] == "no-cache"
+    events = _events(stream)
+    steps = [event["step"] for event in events[:-1]]
+    assert steps[:2] == ["intake", "entity_resolver"]  # done before the page opened
+    assert "critic" in steps  # done after
+    assert steps == [name for name, _ in STEPS if name in steps]  # in graph order, each once
+    assert (events[-1]["kind"], events[-1]["outcome"], events[-1]["label"]) == ("done", "waiting", "Waiting for review")
+
+
+@pytest.mark.anyio
+async def test_with_no_run_going_the_stream_is_one_done_event(open_api: Callable[..., Any]) -> None:
+    client = open_api()
+    async with client as http:
+        client.app.state.pipeline.create("Ardent Freight Services Ltd", "GB", None, "analyst-1")  # never run
+        stream = await http.get("/requests/KYB-01/events", headers=ANALYST)
+        missing = await http.get("/requests/KYB-99/events", headers=ANALYST)
+
+    assert [(e["kind"], e["outcome"]) for e in _events(stream)] == [("done", "stopped")]
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "no request KYB-99"}
 
 
 # The documentation
@@ -270,7 +334,7 @@ async def test_every_route_is_documented_with_its_persona_and_errors(open_api: C
         assert (await http.get("/docs")).status_code == 200
 
     paths = schema["paths"]
-    assert set(paths) >= {"/health", "/questionnaire", "/requests", "/requests/{request_id}"}
+    assert set(paths) >= {"/health", "/questionnaire", "/requests", "/requests/{request_id}", "/requests/{request_id}/events"}
     for path, operations in paths.items():
         for operation in operations.values():
             assert operation["summary"], path
