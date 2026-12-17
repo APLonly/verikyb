@@ -342,7 +342,7 @@ async def test_a_run_that_stops_on_an_error_says_where_survives_a_restart_and_ca
 
         assert retried.failed is None
         assert isinstance(retried.waiting_for, HumanReviewPause)
-        with pytest.raises(WrongStepError, match="has not stopped on an error"):
+        with pytest.raises(WrongStepError, match="has not stopped: it is waiting for human_review"):
             await second.retry("KYB-01")
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
-from verikyb.agents.runner import Pipeline, WrongStepError, open_pipeline
+from verikyb.agents.runner import InvalidAnswerError, Pipeline, WrongStepError, open_pipeline
 from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
 from verikyb.config import load_questionnaire
 from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
@@ -57,7 +57,7 @@ async def _dispatch(args: argparse.Namespace, settings: Settings) -> CaseView | 
         async with open_pipeline(settings) as pipeline:
             try:
                 return await _command(pipeline, args)
-            except (LookupError, WrongStepError) as error:  # caught before the MCP task group wraps it
+            except (LookupError, WrongStepError, InvalidAnswerError) as error:  # caught before the MCP task group wraps it
                 return str(error)
             except ValidationError as error:
                 return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
@@ -77,7 +77,8 @@ async def _command(pipeline: Pipeline, args: argparse.Namespace) -> CaseView:
     if args.command == "clear-flag":
         return await pipeline.clear_flag(args.request_id, args.flag_id, args.reason, args.reviewer)
     if args.command == "confirm-entity":
-        return await pipeline.resume(args.request_id, "confirm_entity", args.company_number)
+        number = None if args.company_number == NONE_OF_THESE else args.company_number
+        return await pipeline.confirm_entity(args.request_id, number, args.analyst)
     if args.command == "retry":
         return await pipeline.retry(args.request_id)
     return await pipeline.load(args.request_id)
@@ -111,7 +112,8 @@ def _parser() -> argparse.ArgumentParser:
     confirm = commands.add_parser("confirm-entity", help="pick the registry match for a request")
     confirm.add_argument("request_id")
     confirm.add_argument("--company-number", required=True, help=f"one of the candidates, or '{NONE_OF_THESE}'")
-    retry = commands.add_parser("retry", help="run a request that stopped on an error again")
+    confirm.add_argument("--analyst", default="analyst-1")
+    retry = commands.add_parser("retry", help="run a request that stopped (on an error, or mid-run) again, from where it stopped")
     retry.add_argument("request_id")
     show = commands.add_parser("show", help="print a request")
     show.add_argument("request_id")

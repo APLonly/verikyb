@@ -7,13 +7,14 @@ from pydantic import AwareDatetime, StringConstraints, model_validator
 
 from verikyb.case import CaseView
 from verikyb.config import Question
-from verikyb.models import DomainModel, KYBRequest
+from verikyb.models import DecisionOutcome, DomainModel, KYBRequest, RiskLevel
 
 # What a new request's form accepts. Surrounding spaces are dropped before the limits apply, so a
 # name of only spaces is refused, not saved blank.
 CustomerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 CompanyNumber = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30, pattern=r"^[A-Za-z0-9]*$")]
 Jurisdiction = Literal["GB", "IN"]  # the registries the agents can search
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]  # never blank
 
 
 class ErrorResponse(DomainModel):
@@ -69,3 +70,42 @@ class QuestionView(DomainModel):
     @classmethod
     def of(cls, question: Question) -> Self:
         return cls.model_validate(question.model_dump(include=set(cls.model_fields)))
+
+
+class AnswerEdit(DomainModel):
+    """An analyst's correction of a questionnaire answer. A yes/no answer starts with Yes or No;
+    a date is YYYY-MM-DD."""
+
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    reason: Reason  # why the agents' answer was wrong: kept in the audit log
+
+
+class DecisionForm(DomainModel):
+    """A reviewer's decision. Who decided is the caller, never a field of the form."""
+
+    outcome: DecisionOutcome
+    risk_level: RiskLevel
+    override_reason: Reason | None = None  # needed when the risk level differs from the suggested one
+
+
+class SecondReviewForm(DomainModel):
+    """A second reviewer's answer to a high-risk approval: sign it off, or send it back."""
+
+    approve: bool = True
+    reason: Reason | None = None  # needed to send it back
+
+    @model_validator(mode="after")
+    def _reason_to_send_back(self) -> Self:
+        if not self.approve and self.reason is None:
+            raise ValueError("sending a decision back needs a reason")
+        return self
+
+
+class EntityChoice(DomainModel):
+    """The analyst's pick among the companies offered, or null when none of them is the customer."""
+
+    company_number: str | None
+
+
+class FlagClearing(DomainModel):
+    reason: Reason  # why the flag does not apply: kept on the flag and in the audit log

@@ -151,11 +151,11 @@ def assess(deps_factory: Callable[..., Deps], run_node: Callable[..., Any]) -> C
 @pytest.fixture
 def open_api(settings: Settings, services: Services) -> Callable[..., Any]:
     """Opens the app as uvicorn would (its lifespan, then requests) on this test's event loop, so
-    a test can wait for the runs the app starts in the background. Pass `llm` to swap the model
-    and any setting to change it."""
+    a test can wait for the runs the app starts in the background. Pass `llm` or `news` to swap
+    the model or the news search, and any setting to change it."""
 
-    def build(llm: Any = None, **settings_changes: Any) -> RunningApi:
-        return RunningApi(create_app(settings.model_copy(update=settings_changes), llm=llm or NoModel(), services=services, today=TODAY))
+    def build(llm: Any = None, news: Any = None, **settings_changes: Any) -> RunningApi:
+        return RunningApi(create_app(settings.model_copy(update=settings_changes), llm=llm or NoModel(), services=services, news=news, today=TODAY))
 
     return build
 
