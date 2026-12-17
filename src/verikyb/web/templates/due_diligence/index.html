@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import label, risk_badge, status_badge, when %}
+
+{% block title %}Due diligence · VeriKYB{% endblock %}
+
+{% block content %}
+{% set filtered = filters.values() | select | list %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h3 mb-0">KYB requests</h1>
+  {# The API refuses anyone else; the button is only not offered. #}
+  {% if current_user.persona == "analyst" %}
+    <a class="btn btn-primary" href="{{ url_for('.new') }}">New request</a>
+  {% endif %}
+</div>
+
+{# GET, so the filters are in the URL: a filtered list can be bookmarked and shared. #}
+<form class="row g-2 align-items-end mb-3" method="get" action="{{ url_for('.index') }}" role="search" aria-label="Filter requests">
+  <div class="col-md-4">
+    <label class="form-label small" for="q">Search</label>
+    <input class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="ID, customer or company number">
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="status">Status</label>
+    <select class="form-select" id="status" name="status">
+      <option value="">Any</option>
+      {% for status in RequestStatus %}
+        <option value="{{ status }}"{{ " selected" if filters.status == status }}>{{ label(status) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="risk_tier">Risk tier</label>
+    <select class="form-select" id="risk_tier" name="risk_tier" aria-describedby="risk-tier-help">
+      <option value="">Any</option>
+      {% for level in RiskLevel %}
+        <option value="{{ level }}"{{ " selected" if filters.risk_tier == level }}>{{ label(level) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2">
+    <label class="form-label small" for="assignee">Assignee</label>
+    <select class="form-select" id="assignee" name="assignee">
+      <option value="">Anyone</option>
+      {% for user_id in assignees %}
+        <option value="{{ user_id }}"{{ " selected" if filters.assignee == user_id }}>{{ user_id }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2 d-flex gap-2">
+    <button type="submit" class="btn btn-outline-secondary flex-grow-1">Filter</button>
+    {% if filtered %}<a class="btn btn-link" href="{{ url_for('.index') }}">Clear</a>{% endif %}
+  </div>
+  <p id="risk-tier-help" class="form-text mb-0">A request the rules have not rated yet has no risk tier, so a risk-tier filter leaves it out.</p>
+</form>
+
+{% if ignored %}
+  <div class="alert alert-warning py-2 small" role="alert">Not applied, because this list does not know it: {{ ignored | join(", ") }}.</div>
+{% endif %}
+
+<table class="table table-hover align-middle">
+  <caption class="small">{{ requests | length }} request{{ "" if requests | length == 1 else "s" }}{{ " matching the filters" if filtered }}, newest first.</caption>
+  <thead>
+    <tr>
+      <th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Jurisdiction</th>
+      <th scope="col">Status</th><th scope="col">Risk tier</th><th scope="col">Assignee</th><th scope="col">Created (UTC)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for kyb in requests %}
+      <tr>
+        <td><a href="{{ url_for('.workspace', request_id=kyb.request_id, tab='summary') }}">{{ kyb.request_id }}</a></td>
+        <td>{{ kyb.customer_name }}{% if kyb.company_number %} <span class="text-body-secondary small">{{ kyb.company_number }}</span>{% endif %}</td>
+        <td>{{ jurisdictions.get(kyb.jurisdiction, kyb.jurisdiction) }}</td>
+        <td>{{ status_badge(kyb.status) }}</td>
+        <td>{{ risk_badge(kyb.risk_tier) }}</td>
+        <td>{{ kyb.assignee or "unassigned" }}</td>
+        <td class="small text-nowrap">{{ when(kyb.created_at) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="text-body-secondary">{{ "No requests match these filters." if filtered else "No requests yet." }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+
+{% block title %}New request · VeriKYB{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">New KYB request</h1>
+{# The API's reason for refusing a post, whoever sent it: a form posted directly still gets one. #}
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if current_user.persona != "analyst" %}
+  {# The API refuses anyone else; the form is only not offered. #}
+  <p class="alert alert-info">Only an analyst creates requests. Switch to an analyst in the header to create one.</p>
+{% else %}
+  {# multipart/form-data: the only encoding that carries files. The API checks every field and file again. #}
+  <form class="card card-body request-form" method="post" action="{{ url_for('.create') }}" enctype="multipart/form-data">
+    {{ csrf_field() }}
+    <div class="mb-3">
+      <label class="form-label" for="customer_name">Company name</label>
+      <input class="form-control" id="customer_name" name="customer_name" value="{{ form.customer_name }}" required maxlength="200">
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="company_number">Company number <span class="text-body-secondary">(optional)</span></label>
+        <input class="form-control" id="company_number" name="company_number" value="{{ form.company_number }}" maxlength="30" pattern="[A-Za-z0-9]*" aria-describedby="company-number-help">
+        <div id="company-number-help" class="form-text">Letters and digits. Without it, the agents search the register by name.</div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="jurisdiction">Jurisdiction</label>
+        {# No default: the registry searched depends on it, so it is always chosen. #}
+        <select class="form-select" id="jurisdiction" name="jurisdiction" required>
+          <option value=""{{ " selected" if not form.jurisdiction }}>Choose a country</option>
+          {% for code, name in jurisdictions.items() %}
+            <option value="{{ code }}"{{ " selected" if form.jurisdiction == code }}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="documents">Documents <span class="text-body-secondary">(optional)</span></label>
+      <input class="form-control" type="file" id="documents" name="documents" multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" aria-describedby="documents-help">
+      <div id="documents-help" class="form-text">
+        Up to {{ config.MAX_DOCUMENTS }} files: PDF, PNG or JPEG, up to {{ "%g" | format(config.MAX_UPLOAD_MB) }} MB each.
+        An Indian company needs its certificate of incorporation, PAN card, GST certificate and shareholding extract.
+      </div>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Create and run the agents</button>
+      <a class="btn btn-link" href="{{ url_for('.index') }}">Cancel</a>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}

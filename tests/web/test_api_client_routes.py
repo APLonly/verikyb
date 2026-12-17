@@ -1,20 +1,12 @@
 """Every client method against the real API, in process, over the real pipeline offline: this
 checks the contract between the two sides, route by route."""
 
-import time
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
-from fastapi.testclient import TestClient
 
-from verikyb.api.app import create_app as create_api
 from verikyb.models import DecisionOutcome, Persona, RequestStatus, RiskLevel
-from verikyb.services import Services
-from verikyb.settings import Settings, SourceMode
 from verikyb.web.api_client import ApiClient, ApiRejectedError
 
-from ..integration.conftest import ROOT, TODAY, NoGuidance, NoModel
+from .conftest import finished as _finished
 
 PDF = b"%PDF-1.4\n% not a real document\n"
 # Every API route, and the client method that calls it: a route the client lacks fails here.
@@ -35,25 +27,6 @@ ROUTES = {
     ("GET", "/requests/{request_id}/report"): "report",
     ("GET", "/requests/{request_id}/report.pdf"): "report_pdf",
 }
-
-
-@pytest.fixture
-def api(tmp_path: Path) -> Iterator[ApiClient]:
-    """The client, with no one acting, on the real API opened as uvicorn would open it."""
-    settings = Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path / "sanctions", state_dir=tmp_path / "state")
-    services = Services.from_settings(settings)
-    services.policy_search = NoGuidance()
-    with TestClient(create_api(settings, llm=NoModel(), services=services, today=TODAY)) as http:
-        yield ApiClient(http)
-        http.portal.call(services.aclose)
-
-
-def _finished(client: ApiClient, request_id: str) -> None:
-    for _ in range(600):
-        if not client.request(request_id).running:
-            return
-        time.sleep(0.05)
-    raise AssertionError(f"the run of {request_id} did not finish")
 
 
 def test_every_api_route_has_its_client_method(api: ApiClient) -> None:

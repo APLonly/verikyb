@@ -1,0 +1,19 @@
+{# A workspace's tabs, each a real link to its own URL. HTMX loads the tab's page, keeps only its
+   #workspace (and the header's status, which may have moved on), and updates the address bar, so
+   the back button and a bookmark work; without JavaScript the links still work as links. The
+   `.workspace` endpoint is the rendering blueprint's own, so the customer workspace can use this too. #}
+{% set titles = {
+  "summary": "Summary", "questionnaire": "KYB questionnaire", "report": "Due diligence report",
+  "profile": "Profile", "finances": "Finances", "risks": "Risks", "insights": "Insights",
+  "concentration": "Concentration",
+} %}
+<nav aria-label="Request tabs" hx-boost="true" hx-target="#workspace" hx-select="#workspace" hx-swap="outerHTML" hx-select-oob="#request-status">
+  <ul class="nav nav-tabs mb-3">
+    {% for name in tabs %}
+      <li class="nav-item">
+        <a class="nav-link{{ ' active' if name == tab }}"{{ ' aria-current="page"' | safe if name == tab }}
+           href="{{ url_for('.workspace', request_id=detail.case.request.request_id, tab=name) }}">{{ titles[name] }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+</nav>

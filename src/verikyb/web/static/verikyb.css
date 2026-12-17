@@ -34,3 +34,6 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* The new-request form: a readable line length on wide screens. */
+.request-form { max-width: 48rem; }

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{{ detail.case.request.request_id }} · VeriKYB{% endblock %}
+
+{% block request_header %}{% include "_request_status.html" %}{% endblock %}
+
+{% block content %}
+{% set kyb = detail.case.request %}
+<p class="mb-1 small"><a href="{{ url_for('.index') }}">KYB requests</a></p>
+<h1 class="h4 mb-3">{{ kyb.customer_name }}{% if kyb.company_number %} <span class="text-body-secondary fs-6">{{ kyb.company_number }}</span>{% endif %}</h1>
+
+{# Tab switches replace this element, so everything that belongs to a tab is inside it. #}
+<div id="workspace">
+  {% if detail.running %}
+    <p class="alert alert-info py-2 small" role="status">The agents are working on this request. The page shows the case so far; reload it to see their progress.</p>
+  {% endif %}
+  {% include "_tabs.html" %}
+  {% include "due_diligence/_" ~ tab ~ ".html" %}
+</div>
+{% endblock %}
