@@ -62,3 +62,6 @@
 
 {# The hidden CSRF input every form that posts carries; csrf_token() comes from Flask-WTF. #}
 {% macro csrf_field() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{# The attribute that makes every request HTMX sends carry the CSRF token, as the X-CSRFToken header. #}
+{% macro htmx_csrf() %}hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'{% endmacro %}

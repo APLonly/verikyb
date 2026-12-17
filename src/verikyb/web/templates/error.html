@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} · VeriKYB{% endblock %}
+
+{% block content %}
+<section class="alert alert-warning" role="alert" aria-labelledby="error-title">
+  <h1 id="error-title" class="h4">{{ title }}</h1>
+  <p class="mb-0">{{ message }}</p>
+</section>
+{% endblock %}

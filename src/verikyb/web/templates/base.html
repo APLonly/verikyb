@@ -8,17 +8,49 @@
         integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
         crossorigin="anonymous">
   <link rel="stylesheet" href="{{ url_for('static', filename='verikyb.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
+          integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
+          crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/dist/sse.min.js"
+          integrity="sha384-A986SAtodyH8eg8x8irJnYUk7i9inVQqYigD6qZ9evobksGNIXfeFvDwLSHcp31N"
+          crossorigin="anonymous" defer></script>
 </head>
-<body class="d-flex flex-column min-vh-100">
+{% from "_macros.html" import csrf_field, htmx_csrf %}
+{# Every request HTMX makes carries the CSRF token as a header; every form that posts carries it as a field. #}
+<body class="d-flex flex-column min-vh-100" {{ htmx_csrf() }}>
   <a class="visually-hidden-focusable" href="#main">Skip to main content</a>
-  <header class="navbar navbar-dark bg-dark">
-    <div class="container">
+  <header class="navbar navbar-expand navbar-dark bg-dark">
+    <div class="container gap-3">
       <a class="navbar-brand fw-semibold" href="{{ url_for('home.index') }}">VeriKYB</a>
       {# Request pages fill this with the request ID and status, so both are always visible. #}
       {% block request_header %}{% endblock %}
+      <div class="ms-auto d-flex align-items-center gap-2">
+        {% if current_user.is_authenticated %}
+          <form class="d-flex align-items-center gap-2" method="post" action="{{ url_for('auth.sign_in') }}" aria-label="Switch persona">
+            {{ csrf_field() }}
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+            <label class="navbar-text small text-nowrap" for="switch-user">Signed in as</label>
+            <select class="form-select form-select-sm w-auto" id="switch-user" name="user_id">
+              {% for user in demo_users %}
+                <option value="{{ user.id }}"{{ " selected" if user.id == current_user.id }}>{{ user.id }} ({{ user.persona }})</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Switch</button>
+          </form>
+          <form method="post" action="{{ url_for('auth.sign_out') }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-sm btn-link link-light">Sign out</button>
+          </form>
+        {% elif request.endpoint != "auth.login" %}
+          <a class="btn btn-sm btn-outline-light" href="{{ url_for('auth.login', next=request.full_path.rstrip('?')) }}">Sign in</a>
+        {% endif %}
+      </div>
     </div>
   </header>
   <main id="main" class="container flex-grow-1 py-4">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
   <footer class="border-top py-3 small text-body-secondary">
