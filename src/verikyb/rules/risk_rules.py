@@ -12,7 +12,7 @@ risk, and a core check that could not run, in whole or in part, is a medium-risk
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from verikyb.case import NEWS_SEARCH_FAILED, OTHER_COMPANY, UNSCREENED_PARTY, CaseState, registry_source, screening_summary_id, search_key
+from verikyb.case import NEWS_SEARCH, NEWS_SEARCH_FAILED, OTHER_COMPANY, UNSCREENED_PARTY, CaseState, owner_evidence_ids, registry_lookup_id, registry_record_id, screening_summary_id
 from verikyb.config import HighRiskCountries, Thresholds
 from verikyb.models import Adjudication, DomainModel, HitKind, RiskCategory, RiskLevel, Source
 from verikyb.models.common import CitedIds
@@ -32,12 +32,16 @@ COUNTRY_ALIASES = {
 
 
 class Finding(DomainModel):
+    """What a rule's check found; `evaluate` adds the rule it came from."""
+
     severity: RiskLevel
     title: str
     evidence_ids: CitedIds
 
 
-class RuleHit(DomainModel):
+class RuleFinding(DomainModel):
+    """A finding with its rule: what the risk officer turns into a flag."""
+
     rule_id: str
     policy_rule: str
     category: RiskCategory
@@ -63,13 +67,14 @@ class Rule:
     check: Callable[[CaseState, RuleContext], list[Finding]]
 
 
-def evaluate(case: CaseState, context: RuleContext) -> list[RuleHit]:
-    return [RuleHit(rule_id=rule.rule_id, policy_rule=rule.policy_rule, category=rule.category, query=rule.query, **finding.model_dump()) for rule in RULES for finding in rule.check(case, context)]
+def evaluate(case: CaseState, context: RuleContext) -> list[RuleFinding]:
+    """Every rule's findings on the case, in the order of `RULES`."""
+    return [RuleFinding(rule_id=rule.rule_id, policy_rule=rule.policy_rule, category=rule.category, query=rule.query, **finding.model_dump()) for rule in RULES for finding in rule.check(case, context)]
 
 
-def risk_tier(hits: list[RuleHit]) -> RiskLevel:
+def risk_tier(findings: list[RuleFinding]) -> RiskLevel:
     """POL-10.1: any high-risk finding makes the tier high; otherwise any medium one, medium."""
-    severities = {hit.severity for hit in hits}
+    severities = {finding.severity for finding in findings}
     for level in (RiskLevel.HIGH, RiskLevel.MEDIUM):
         if level in severities:
             return level
@@ -77,22 +82,16 @@ def risk_tier(hits: list[RuleHit]) -> RiskLevel:
 
 
 def _profile_id(case: CaseState) -> str:
-    return f"{registry_source(case.request.jurisdiction)}:{case.registry.number if case.registry else ''}:profile"
-
-
-def _owner_ids(case: CaseState) -> list[str]:
-    """The owners' evidence; the registry profile when the analysis recorded no holding."""
-    edges = case.ownership.edges if case.ownership else []
-    return sorted({edge.evidence_ids[0] for edge in edges}) or [_profile_id(case)]
+    """The registry profile; only for rules that run once the company was found."""
+    assert case.registry is not None
+    return registry_record_id(case.request.jurisdiction, case.registry.number, "profile")
 
 
 def registry_record_missing(case: CaseState, _: RuleContext) -> list[Finding]:
     """No registry record means the customer cannot be assessed: high risk, never clean."""
     if case.registry is not None:
         return []
-    source = registry_source(case.request.jurisdiction)
-    lookup = f"{source}:{search_key(case.request.company_number or case.request.customer_name)}"
-    return [Finding(severity=RiskLevel.HIGH, title="The registry record could not be retrieved, so the customer cannot be assessed", evidence_ids=[lookup])]
+    return [Finding(severity=RiskLevel.HIGH, title="The registry record could not be retrieved, so the customer cannot be assessed", evidence_ids=[registry_lookup_id(case.request)])]
 
 
 def incomplete_checks(case: CaseState, context: RuleContext) -> list[Finding]:
@@ -106,7 +105,7 @@ def incomplete_checks(case: CaseState, context: RuleContext) -> list[Finding]:
         if not any(e.evidence_id == screening_summary_id(case.request.request_id) for e in case.evidence):
             gaps.append("sanctions and PEP screening did not run")
         gaps += [f"no {note.split(':', 1)[0]}" for note in case.unavailable if note.startswith(UNSCREENED_PARTY)]
-        if not any(e.evidence_id.startswith(f"{Source.NEWS}:search:") for e in case.evidence):
+        if not any(e.evidence_id.startswith(NEWS_SEARCH) for e in case.evidence):
             gaps.append("no news search answered")
         gaps += [f"no {note.split(':', 1)[0]}" for note in case.unavailable if note.startswith(NEWS_SEARCH_FAILED)]
     if not gaps:
@@ -116,52 +115,52 @@ def incomplete_checks(case: CaseState, context: RuleContext) -> list[Finding]:
 
 def possible_owners(case: CaseState, _: RuleContext) -> list[Finding]:
     holdings = case.ownership.holdings if case.ownership else []
-    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=_owner_ids(case), title=f"Possible beneficial owner {h.name}: {h.min_pct:g}-{h.max_pct:g}%, which may be above the threshold") for h in holdings if h.status == "possible_ubo"]
+    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=owner_evidence_ids(case), title=f"Possible beneficial owner {h.name}: {h.min_pct:g}-{h.max_pct:g}%, which may be above the threshold") for h in holdings if h.status == "possible_ubo"]
 
 
 def no_beneficial_owner(case: CaseState, _: RuleContext) -> list[Finding]:
     if case.ownership is None or any(h.status != "below_threshold" for h in case.ownership.holdings):
         return []
-    return [Finding(severity=RiskLevel.MEDIUM, title="No beneficial owner identified", evidence_ids=_owner_ids(case))]
+    return [Finding(severity=RiskLevel.MEDIUM, title="No beneficial owner identified", evidence_ids=owner_evidence_ids(case))]
 
 
 def circular_ownership(case: CaseState, _: RuleContext) -> list[Finding]:
     cycles = case.ownership.cycles if case.ownership else []
-    return [Finding(severity=RiskLevel.HIGH, evidence_ids=_owner_ids(case), title=f"Circular ownership: {' -> '.join([*cycle, cycle[0]])}") for cycle in cycles]
+    return [Finding(severity=RiskLevel.HIGH, evidence_ids=owner_evidence_ids(case), title=f"Circular ownership: {' -> '.join([*cycle, cycle[0]])}") for cycle in cycles]
 
 
 def deep_structure(case: CaseState, context: RuleContext) -> list[Finding]:
     layers = context.thresholds.ownership.layers_needing_documentation
     if case.ownership is None or case.ownership.depth <= layers:
         return []
-    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=_owner_ids(case), title=f"Ownership runs {case.ownership.depth} layers deep; each layer must be documented")]
+    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=owner_evidence_ids(case), title=f"Ownership runs {case.ownership.depth} layers deep; each layer must be documented")]
 
 
-def _hits(case: CaseState, kind: HitKind, adjudication: Adjudication, shared: bool | None) -> list[Finding]:
-    """Screening hits of a kind and adjudication; `shared`: only (or never) on the other
-    companies the directors serve; None: wherever."""
+def _screening_findings(case: CaseState, kind: HitKind, adjudication: Adjudication, other_company: bool | None) -> list[Finding]:
+    """Screening hits of a kind and adjudication. `other_company`: True for hits only on another
+    company one of the directors serves, False for hits on anyone else, None for every hit."""
     severity = RiskLevel.HIGH if adjudication is Adjudication.TRUE_MATCH else RiskLevel.MEDIUM
     return [
         Finding(severity=severity, evidence_ids=hit.evidence_ids, title=f"{hit.screened_name} ({hit.party_role}) {'matches' if severity is RiskLevel.HIGH else 'may match'} {hit.matched_name} on {hit.list_name}")
         for hit in case.screening_hits
-        if hit.kind is kind and hit.adjudication is adjudication and (shared is None or hit.party_role.startswith(OTHER_COMPANY) == shared)
+        if hit.kind is kind and hit.adjudication is adjudication and (other_company is None or hit.party_role.startswith(OTHER_COMPANY) == other_company)
     ]
 
 
 def sanctions_match(case: CaseState, _: RuleContext) -> list[Finding]:
-    return _hits(case, HitKind.SANCTION, Adjudication.TRUE_MATCH, shared=False)
+    return _screening_findings(case, HitKind.SANCTION, Adjudication.TRUE_MATCH, other_company=False)
 
 
 def shared_director(case: CaseState, _: RuleContext) -> list[Finding]:
-    return _hits(case, HitKind.SANCTION, Adjudication.TRUE_MATCH, shared=True)
+    return _screening_findings(case, HitKind.SANCTION, Adjudication.TRUE_MATCH, other_company=True)
 
 
 def unresolved_screening(case: CaseState, _: RuleContext) -> list[Finding]:
-    return [*_hits(case, HitKind.SANCTION, Adjudication.NEEDS_REVIEW, None), *_hits(case, HitKind.PEP, Adjudication.NEEDS_REVIEW, None)]
+    return [*_screening_findings(case, HitKind.SANCTION, Adjudication.NEEDS_REVIEW, None), *_screening_findings(case, HitKind.PEP, Adjudication.NEEDS_REVIEW, None)]
 
 
 def politically_exposed(case: CaseState, _: RuleContext) -> list[Finding]:
-    return _hits(case, HitKind.PEP, Adjudication.TRUE_MATCH, None)
+    return _screening_findings(case, HitKind.PEP, Adjudication.TRUE_MATCH, None)
 
 
 def adverse_media(case: CaseState, _: RuleContext) -> list[Finding]:
@@ -203,9 +202,11 @@ def fca_permissions_changed(case: CaseState, _: RuleContext) -> list[Finding]:
     return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=[f"{Source.FCA}:{case.fca.firm.frn}:permissions"], title=title)]
 
 
-def _documents(issues: set[str], severity: RiskLevel = RiskLevel.MEDIUM) -> Callable[[CaseState, RuleContext], list[Finding]]:
+def _document_issues(kinds: set[str], severity: RiskLevel = RiskLevel.MEDIUM) -> Callable[[CaseState, RuleContext], list[Finding]]:
+    """A check that raises one finding per document issue of these kinds."""
+
     def check(case: CaseState, _: RuleContext) -> list[Finding]:
-        return [Finding(severity=severity, evidence_ids=issue.evidence_ids, title=issue.detail) for issue in case.document_issues if issue.issue in issues]
+        return [Finding(severity=severity, evidence_ids=issue.evidence_ids, title=issue.detail) for issue in case.document_issues if issue.issue in kinds]
 
     return check
 
@@ -218,12 +219,12 @@ def high_risk_jurisdictions(case: CaseState, context: RuleContext) -> list[Findi
     places: list[tuple[str, str, list[str]]] = []  # (country, whose, evidence)
     if case.registry:
         places.append((case.registry.jurisdiction, "registration", [_profile_id(case)]))
-        officers_id = f"{registry_source(case.request.jurisdiction)}:{case.registry.number}:officers"
+        officers_id = registry_record_id(case.request.jurisdiction, case.registry.number, "officers")
         for record in case.officers:
             officer = record.officer
             places += [(country, officer.name, [officers_id]) for country in (officer.nationality, officer.country_of_residence) if country]
     if case.ownership:
-        places += [(p.country, p.name, _owner_ids(case)) for p in case.ownership.parties if p.country]
+        places += [(p.country, p.name, owner_evidence_ids(case)) for p in case.ownership.parties if p.country]
     findings: dict[tuple[str, str], Finding] = {}
     for country, whose, ids in places:
         for severity, countries in lists:
@@ -250,9 +251,9 @@ RULES = [
     Rule("filing.insolvency", "POL-6.2", RiskCategory.FILING, "insolvency proceedings", insolvency),
     Rule("regulatory.fca_status", "POL-7.1", RiskCategory.REGULATORY, "firm not authorised for regulated activities", fca_status),
     Rule("regulatory.permissions_changed", "POL-7.2", RiskCategory.REGULATORY, "change in regulatory permissions since last review", fca_permissions_changed),
-    Rule("documents.missing", "POL-8.1", RiskCategory.FILING, "required customer identification document missing", _documents({"missing"})),
-    Rule("documents.expired", "POL-8.2", RiskCategory.FILING, "document past its validity date", _documents({"expired"})),
-    Rule("documents.mismatch", "POL-8.3", RiskCategory.FILING, "document details differ from the registry", _documents({"address_mismatch", "name_mismatch", "number_mismatch"})),
-    Rule("documents.suspected_injection", "POL-8.4", RiskCategory.FILING, "document text addressed to an automated reviewer, possible tampering", _documents({"suspected_injection"}, RiskLevel.HIGH)),
+    Rule("documents.missing", "POL-8.1", RiskCategory.FILING, "required customer identification document missing", _document_issues({"missing"})),
+    Rule("documents.expired", "POL-8.2", RiskCategory.FILING, "document past its validity date", _document_issues({"expired"})),
+    Rule("documents.mismatch", "POL-8.3", RiskCategory.FILING, "document details differ from the registry", _document_issues({"address_mismatch", "name_mismatch", "number_mismatch"})),
+    Rule("documents.suspected_injection", "POL-8.4", RiskCategory.FILING, "document text addressed to an automated reviewer, possible tampering", _document_issues({"suspected_injection"}, RiskLevel.HIGH)),
     Rule("jurisdiction.fatf", "POL-9.1", RiskCategory.REGULATORY, "high-risk jurisdiction FATF call for action or increased monitoring", high_risk_jurisdictions),
 ]

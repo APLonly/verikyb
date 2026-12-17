@@ -125,3 +125,7 @@ class FinancialYear(DomainModel):
     current_liabilities: Figure | None = None
     equity: Figure | None = None
     cash: Figure | None = None
+
+
+# The reported figures of a year, in order: every field of FinancialYear that holds a Figure.
+FIGURES = tuple(name for name, field in FinancialYear.model_fields.items() if field.annotation == Figure | None)

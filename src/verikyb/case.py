@@ -28,12 +28,28 @@ UNSCREENED_PARTY = "screening of "
 NEWS_SEARCH_FAILED = "news for "
 
 
-def screening_summary_id(request_id: str) -> str:
-    """The evidence ID of the screening summary, written whenever screening ran."""
-    return f"{Source.SANCTIONS}:screening:{request_id}"
-
-
 REGISTRY_SOURCES = {"GB": Source.COMPANIES_HOUSE, "IN": Source.INDIA_REGISTRY}
+
+# Evidence IDs are `<source>:<key>`. The ones more than one node writes or cites are built here, so
+# a citation can be followed back to the node that wrote the record.
+RegistryRecord = Literal["profile", "officers", "owners"]
+NEWS_SEARCH = f"{Source.NEWS}:search:"  # how the ID of every news search's record begins
+
+
+def registry_record_id(jurisdiction: str, number: str, record: RegistryRecord) -> str:
+    """A company's registry record: its profile, its officers or its owners (PSCs), e.g.
+    'companies_house:99000103:profile'."""
+    return f"{registry_source(jurisdiction)}:{number}:{record}"
+
+
+def registry_lookup_id(request: KYBRequest) -> str:
+    """The registry search for the customer: what a company that cannot be found cites."""
+    return f"{registry_source(request.jurisdiction)}:{search_key(request.company_number or request.customer_name)}"
+
+
+def screening_summary_id(request_id: str) -> str:
+    """The screening summary, written whenever screening ran."""
+    return f"{Source.SANCTIONS}:screening:{request_id}"
 
 
 def search_key(name: str) -> str:
@@ -48,6 +64,16 @@ def registry_source(jurisdiction: str) -> Source:
     if jurisdiction not in REGISTRY_SOURCES:
         raise ValueError(f"no registry for jurisdiction {jurisdiction}")
     return REGISTRY_SOURCES[jurisdiction]
+
+
+def owner_evidence_ids(case: CaseState) -> list[str]:
+    """The registry records behind the ownership analysis; the profile when it recorded no holding
+    (no owners registered is itself what the profile says)."""
+    edges = case.ownership.edges if case.ownership else []
+    ids = sorted({i for edge in edges for i in edge.evidence_ids})
+    if ids or case.registry is None:
+        return ids
+    return [registry_record_id(case.request.jurisdiction, case.registry.number, "profile")]
 
 
 def merge_evidence(current: list[Evidence], new: list[Evidence]) -> list[Evidence]:
@@ -182,7 +208,7 @@ class ConfirmEntityPause(DomainModel):
 Pause = Annotated[HumanReviewPause | SecondReviewPause | ConfirmEntityPause, Field(discriminator="kind")]
 
 
-def question(pause: HumanReviewPause | SecondReviewPause | ConfirmEntityPause) -> dict[str, Any]:
+def interrupt_payload(pause: HumanReviewPause | SecondReviewPause | ConfirmEntityPause) -> dict[str, Any]:
     """The pause as the interrupt carries it: plain data, so a checkpoint holds no objects."""
     return pause.model_dump(mode="json", exclude_none=True)
 

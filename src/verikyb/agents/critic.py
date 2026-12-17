@@ -35,8 +35,8 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
             notes.append(f"Removed insight '{insight.text}': {problem}")
         else:
             insights.append(insight)
-    rest = case.model_copy(update={"report": None, "insights": []})  # those are checked above
-    if unresolved := rest.unresolved_citations():
+    outside_report = case.model_copy(update={"report": None, "insights": []})  # those are checked above
+    if unresolved := outside_report.unresolved_citations():
         notes.append(f"Cited but not in the case file: {', '.join(unresolved)}")
 
     request = case.request

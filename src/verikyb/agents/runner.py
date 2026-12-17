@@ -67,7 +67,7 @@ class Pipeline:
 
     async def run(self, request: KYBRequest, document_paths: list[str], progress: Progress | None = None) -> CaseView:
         """Runs the agents until the request needs a person, or is decided."""
-        await self._drive(CaseState(request=request, document_paths=document_paths), request.request_id, progress)
+        await self._run_graph(CaseState(request=request, document_paths=document_paths), request.request_id, progress)
         return await self.load(request.request_id)
 
     async def start(self, customer_name: str, jurisdiction: str, company_number: str | None, document_paths: list[str], analyst: str) -> CaseView:
@@ -76,7 +76,7 @@ class Pipeline:
     async def resume(self, request_id: str, kind: str, answer: Any, progress: Progress | None = None) -> CaseView:
         """Answers the open interrupt, which must be of this kind (e.g. human_review)."""
         await self.expect(request_id, kind)
-        await self._drive(Command(resume=answer), request_id, progress)
+        await self._run_graph(Command(resume=answer), request_id, progress)
         return await self.load(request_id)
 
     async def retry(self, request_id: str, progress: Progress | None = None) -> CaseView:
@@ -84,7 +84,7 @@ class Pipeline:
         view = await self.load(request_id)
         if view.failed is None:
             raise WrongStepError(f"{request_id} has not stopped on an error")
-        await self._drive(None, request_id, progress)
+        await self._run_graph(None, request_id, progress)
         return await self.load(request_id)
 
     async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str) -> CaseView:
@@ -103,7 +103,7 @@ class Pipeline:
         cleared = RiskFlag.model_validate({**flag.model_dump(), "status": FlagStatus.CLEARED, "cleared_reason": reason.strip()})
         await self.graph.aupdate_state(_thread(request_id), {"flags": [cleared if f is flag else f for f in flags]})
         self.deps.audit.record(request_id, reviewer, Persona.REVIEWER, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
-        await self._drive(None, request_id, None)
+        await self._run_graph(None, request_id, None)
         return await self.load(request_id)
 
     async def load(self, request_id: str) -> CaseView:
@@ -124,7 +124,7 @@ class Pipeline:
             raise WrongStepError(f"{request_id} is not waiting for {kind}; it is waiting for {waiting.kind if waiting else 'nothing'}")
         return view
 
-    async def _drive(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None) -> None:
+    async def _run_graph(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None) -> None:
         """Runs the graph until it pauses or ends, telling `progress` each step as it finishes. A
         step that raises stops the run: the checkpoint keeps the step and its error (see `load`),
         the audit log records it, and `retry` runs that step again."""

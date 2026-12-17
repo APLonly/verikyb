@@ -23,18 +23,18 @@ GUIDANCE_PER_FLAG = 2
 
 
 async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
-    hits = evaluate(case, RuleContext(thresholds=deps.thresholds, high_risk=deps.high_risk, screen_real_firms=deps.screen_real_firms))
+    findings = evaluate(case, RuleContext(thresholds=deps.thresholds, high_risk=deps.high_risk, screen_real_firms=deps.screen_real_firms))
     flags, unavailable = [], []
     guidance_ok = True
-    for number, hit in enumerate(hits, 1):
-        citations = [f"{INTERNAL_POLICY}#{hit.policy_rule}"]
+    for number, finding in enumerate(findings, 1):
+        citations = [f"{INTERNAL_POLICY}#{finding.policy_rule}"]
         if guidance_ok:
             try:
-                guidance = await deps.tools.call(Tool.SEARCH_POLICY, {"query": hit.query, "jurisdiction": case.request.jurisdiction, "limit": GUIDANCE_PER_FLAG}, POLICY_HITS)
+                guidance = await deps.tools.call(Tool.SEARCH_POLICY, {"query": finding.query, "jurisdiction": case.request.jurisdiction, "limit": GUIDANCE_PER_FLAG}, POLICY_HITS)
                 citations += [g.chunk.chunk_id for g in guidance if g.chunk.chunk_id not in citations]
             except ToolUnavailableError as error:
                 guidance_ok = False  # it will not answer the next flag either
                 unavailable.append(f"policy search: {error}; flags cite the internal policy only")
-        flags.append(RiskFlag(flag_id=f"FLAG-{number}", rule_id=hit.rule_id, category=hit.category, severity=hit.severity, title=hit.title, evidence_ids=hit.evidence_ids, policy_citations=citations))
-    request = case.request.model_copy(update={"risk_tier": risk_tier(hits)})
+        flags.append(RiskFlag(flag_id=f"FLAG-{number}", rule_id=finding.rule_id, category=finding.category, severity=finding.severity, title=finding.title, evidence_ids=finding.evidence_ids, policy_citations=citations))
+    request = case.request.model_copy(update={"risk_tier": risk_tier(findings)})
     return {"flags": flags, "request": request, "unavailable": unavailable}

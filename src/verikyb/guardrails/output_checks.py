@@ -8,9 +8,8 @@
 from decimal import Decimal
 
 from verikyb.case import CaseState
-from verikyb.models import Claim, Insight
+from verikyb.models import FIGURES, Claim, Insight
 
-FIGURES = ("revenue", "operating_profit", "net_income", "total_assets", "total_liabilities", "current_assets", "current_liabilities", "equity", "cash")
 RATIOS = ("current_ratio", "debt_to_equity", "operating_margin", "net_margin", "revenue_growth")
 TOLERANCE = Decimal("0.005")
 SMALLEST = Decimal("0.0001")  # the precision ratios are kept to: a ratio of zero needs some margin

@@ -12,7 +12,7 @@ from verikyb.config import load_high_risk_countries, load_thresholds
 from verikyb.graph.ownership import Holding, OwnershipAnalysis
 from verikyb.mcp_server.schemas import FcaFirmDetails, OfficerRecord
 from verikyb.models import Customer, Evidence, KYBRequest, RiskLevel, ScreeningHit, Source
-from verikyb.rules.risk_rules import RULES, RuleContext, RuleHit, evaluate, risk_tier
+from verikyb.rules.risk_rules import RULES, RuleContext, RuleFinding, evaluate, risk_tier
 from verikyb.sources.fca import FcaFirm
 from verikyb.sources.registry import RegistryCompany, RegistryOfficer
 
@@ -248,7 +248,7 @@ def test_fatf_listed_connections(nationality: str | None, residence: str | None,
 
 
 def test_one_finding_per_person_and_country() -> None:
-    hits: list[RuleHit] = evaluate(clean_case(officers=[_officer("Iranian", "Iran")]), CONTEXT)
+    findings: list[RuleFinding] = evaluate(clean_case(officers=[_officer("Iranian", "Iran")]), CONTEXT)
 
-    assert len(hits) == 1
-    assert hits[0].title == "DOE, Jan: connected to Iran, a FATF-listed jurisdiction"
+    assert len(findings) == 1
+    assert findings[0].title == "DOE, Jan: connected to Iran, a FATF-listed jurisdiction"

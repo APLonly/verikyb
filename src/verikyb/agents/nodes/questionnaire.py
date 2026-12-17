@@ -13,7 +13,7 @@ from pydantic import Field
 
 from verikyb.agents.deps import Deps
 from verikyb.agents.tools import as_json
-from verikyb.case import CaseState, registry_source, screening_summary_id, search_key
+from verikyb.case import NEWS_SEARCH, CaseState, owner_evidence_ids, registry_record_id, registry_source, screening_summary_id, search_key
 from verikyb.guardrails.injection import as_data
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import prompt_messages
@@ -67,8 +67,7 @@ async def _nature_of_business(case: CaseState, deps: Deps) -> tuple[Found | None
 
 def _profile(case: CaseState) -> tuple[Source, str]:
     assert case.registry is not None
-    source = registry_source(case.request.jurisdiction)
-    return source, f"{source}:{case.registry.number}:profile"
+    return registry_source(case.request.jurisdiction), registry_record_id(case.request.jurisdiction, case.registry.number, "profile")
 
 
 def _registry_value(read: Callable[[CaseState], object]) -> Resolver:
@@ -134,14 +133,8 @@ def _fca_permissions(case: CaseState) -> Found | None:
 def _directors(case: CaseState) -> Found | None:
     if not case.officers or case.registry is None:
         return None
-    source = registry_source(case.request.jurisdiction)
     names = [display_name(r.officer.name) for r in case.officers if "director" in r.officer.role.lower()]
-    return "; ".join(names) or "None", source, [f"{source}:{case.registry.number}:officers"], 1.0
-
-
-def _owner_ids(case: CaseState) -> list[str]:
-    edges = case.ownership.edges if case.ownership else []
-    return sorted({edge.evidence_ids[0] for edge in edges}) or [_profile(case)[1]]
+    return "; ".join(names) or "None", registry_source(case.request.jurisdiction), [registry_record_id(case.request.jurisdiction, case.registry.number, "officers")], 1.0
 
 
 def _ubos(case: CaseState) -> Found | None:
@@ -149,7 +142,7 @@ def _ubos(case: CaseState) -> Found | None:
         return None
     holdings = [h for h in case.ownership.holdings if h.status in {"ubo", "possible_ubo"}]
     text = "; ".join(f"{h.name} ({h.min_pct:g}%)" if h.exact else f"{h.name} ({h.min_pct:g}-{h.max_pct:g}%{', needs review' if h.status == 'possible_ubo' else ''})" for h in holdings)
-    return text or "None identified", registry_source(case.request.jurisdiction), _owner_ids(case), 0.9
+    return text or "None identified", registry_source(case.request.jurisdiction), owner_evidence_ids(case), 0.9
 
 
 def _pscs(case: CaseState) -> Found | None:
@@ -158,7 +151,7 @@ def _pscs(case: CaseState) -> Found | None:
     names = {party.party_id: party.name for party in case.ownership.parties}
     direct = [e for e in case.ownership.edges if e.owned_id == case.ownership.customer_id]
     text = "; ".join(f"{names[e.owner_id]} ({e.min_pct:g}-{e.max_pct:g}%)" if e.min_pct is not None and e.max_pct is not None else f"{names[e.owner_id]} (control)" for e in direct)
-    ids = sorted({e.evidence_ids[0] for e in direct}) or [_profile(case)[1]]  # none registered: the profile says so
+    ids = sorted({i for e in direct for i in e.evidence_ids}) or [_profile(case)[1]]  # none registered: the profile says so
     return text or "None registered", registry_source(case.request.jurisdiction), ids, 1.0
 
 
@@ -191,7 +184,7 @@ def _screening(kind: HitKind) -> Resolver:
 
 
 def _adverse_media(case: CaseState) -> Found | None:
-    searches = [e.evidence_id for e in case.evidence if e.evidence_id.startswith(f"{Source.NEWS}:search:")]
+    searches = [e.evidence_id for e in case.evidence if e.evidence_id.startswith(NEWS_SEARCH)]
     if not searches:
         return None  # no news search answered, or withheld for a real firm
     adverse = [f for f in case.media if f.adverse]
