@@ -37,3 +37,7 @@
 
 /* The new-request form: a readable line length on wide screens. */
 .request-form { max-width: 48rem; }
+
+/* The live progress list: how the run ended stands out, a failure or a lost status in red. */
+.run-waiting, .run-submitted { font-weight: 600; }
+.run-failed, .run-stopped, .run-lost { color: var(--bs-danger); font-weight: 600; }

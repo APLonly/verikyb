@@ -1,8 +1,9 @@
-{# The request ID and status in the page header, so both stay visible on every tab. The live
-   progress refreshes exactly this element (id="request-status") when a run ends. #}
+{# The request ID and status in the page header, so both stay visible on every tab. When a run
+   ends, the live progress replaces exactly this element (id="request-status"), as a tab switch
+   does; aria-live has screen readers say the new status. #}
 {% from "_macros.html" import risk_badge, status_badge %}
 {% set kyb = detail.case.request %}
-<div id="request-status" class="navbar-text text-light d-flex align-items-center gap-2">
+<div id="request-status" class="navbar-text text-light d-flex align-items-center gap-2" aria-live="polite">
   <span class="fw-semibold">{{ kyb.request_id }}</span>
   {{ status_badge(kyb.status) }}
   {{ risk_badge(kyb.risk_tier) }}

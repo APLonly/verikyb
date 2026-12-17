@@ -6,19 +6,25 @@ every persona rule; the pages only hide what the user's persona cannot do, and p
 reason when it refuses.
 """
 
+import logging
+from collections.abc import Iterator
+from contextlib import closing
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, get_args
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, stream_with_context, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import MultiDict
 from werkzeug.routing import BaseConverter
 
-from verikyb.api.schemas import Jurisdiction
+from verikyb.api.schemas import Jurisdiction, ProgressEvent
 from verikyb.models import WORKSPACE_TABS, Persona, RequestStatus, RiskLevel, Tab, Workspace
-from verikyb.web.api_client import ApiRejectedError
+from verikyb.web.api_client import ApiRejectedError, ApiUnavailableError
+from verikyb.web.sse import sse
 from verikyb.web.users import DEMO_USERS, require_sign_in, user_api
 
+logger = logging.getLogger(__name__)
 bp = Blueprint("due_diligence", __name__, url_prefix="/due-diligence")
 bp.before_request(require_sign_in)
 
@@ -99,6 +105,50 @@ def workspace(request_id: str, tab: str) -> str:
     else:
         context = {"report": api.report(request_id)}
     return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+
+
+@bp.get("/<request_id:request_id>/events")
+def events(request_id: str) -> Response:
+    """The run's progress as server-sent events of HTML, which HTMX adds to the page as they come:
+    `step` for each step the agents finish, then one `done`, on which the page closes the stream
+    and refreshes once.
+
+    The answer is always a stream that ends with `done`, also when the API refuses or breaks off:
+    an error status, or a stream that ends without `done`, would make the browser reconnect, again
+    and again, and the person would watch a list that never moves. Instead the last line says the
+    live status was lost, and the refresh shows the request as it is."""
+    api = user_api()  # before the generator: the client needs the signed-in user
+
+    def stream() -> Iterator[str]:
+        try:
+            # closing(): when the browser goes away, the stream from the API is closed with it.
+            with closing(api.events(request_id)) as progress:
+                for event in progress:
+                    yield _run_step(event)
+        except ApiRejectedError as error:
+            yield _lost(f"Live status refused: {error.reason}.")
+        except ApiUnavailableError as error:
+            logger.warning("live status of %s broke off: %s", request_id, error)
+            yield _lost("Live status lost: the API could not be reached.")
+        except Exception:  # a streamed answer cannot become an error page; the browser must still get done
+            logger.exception("live status of %s failed", request_id)
+            yield _lost("Live status failed.")
+
+    return Response(stream_with_context(stream()), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _run_step(event: ProgressEvent) -> str:
+    return sse(event.kind, _line(event.outcome or "step", event.label, event.at))  # "step" or "done", as the API names them
+
+
+def _lost(message: str) -> str:
+    """The done event for a live status that broke off: the run itself may well carry on."""
+    return sse("done", _line("lost", f"{message} The agents may still be working; reload the page to check.", datetime.now(UTC)))
+
+
+def _line(kind: str, label: str, at: datetime) -> str:
+    """One `<li>` for the list, without the blank lines around it, which would be empty data lines."""
+    return render_template("due_diligence/_run_step.html", kind=kind, label=label, at=at).strip()
 
 
 def _new_form(form: MultiDict[str, str], error: str | None = None) -> str:
