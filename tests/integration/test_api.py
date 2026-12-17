@@ -11,47 +11,19 @@ from fastapi import FastAPI
 
 from verikyb import __version__
 from verikyb.agents.runner import WrongStepError
-from verikyb.api.app import create_app
 from verikyb.api.worker import Worker
 from verikyb.case import REGISTRY_SOURCES
 from verikyb.config import load_questionnaire
 from verikyb.models import RequestStatus
-from verikyb.services import Services
 from verikyb.settings import Settings
 
-from .conftest import ROOT, TODAY, NoModel
+from .conftest import ROOT
 
 ANALYST = {"X-User-Id": "analyst-1", "X-Persona": "analyst"}
 REVIEWER = {"X-User-Id": "reviewer-1", "X-Persona": "reviewer"}
 PDF = b"%PDF-1.4\n% not a real document, so the agents note it as unreadable\n"
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(16)
 CALDER = {"customer_name": "Calder & Finch Payments Ltd", "jurisdiction": "GB", "company_number": "99000105"}
-
-
-@pytest.fixture
-def open_api(settings: Settings, services: Services) -> Callable[..., Any]:
-    """Opens the app as uvicorn would (its lifespan, then requests) on this test's event loop, so
-    a test can wait for the runs the app starts in the background."""
-
-    def build(**changes: Any) -> _Client:
-        return _Client(create_app(settings.model_copy(update=changes), llm=NoModel(), services=services, today=TODAY))
-
-    return build
-
-
-class _Client:
-    def __init__(self, app: FastAPI) -> None:
-        self.app = app
-
-    async def __aenter__(self) -> httpx.AsyncClient:
-        self._lifespan = self.app.router.lifespan_context(self.app)
-        await self._lifespan.__aenter__()
-        self._http = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://api")
-        return self._http
-
-    async def __aexit__(self, *error: object) -> None:
-        await self._http.aclose()
-        await self._lifespan.__aexit__(None, None, None)
 
 
 async def _finished(app: FastAPI, request_id: str) -> None:
@@ -202,7 +174,7 @@ async def test_spaces_around_the_name_and_a_blank_company_number_are_dropped(ope
         ({}, 401),
         ({"X-Persona": "analyst"}, 401),
         ({"X-User-Id": "  ", "X-Persona": "analyst"}, 401),
-        ({"X-User-Id": "analyst-1", "X-Persona": "auditor"}, 422),
+        ({"X-User-Id": "analyst-1", "X-Persona": "auditor"}, 403),
     ],
 )
 async def test_only_a_signed_in_analyst_can_create_a_request(open_api: Callable[..., Any], headers: dict[str, str], code: int) -> None:

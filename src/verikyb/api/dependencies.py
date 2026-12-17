@@ -1,5 +1,6 @@
 """What the routes depend on: the objects the app opens at startup, the settings, and who is
-acting. A route's signature shows its access rule: `actor: Analyst` refuses anyone but analysts."""
+acting. A route's first parameter is its access rule: `actor: Analyst` refuses anyone but
+analysts, before anything else about the call is looked at."""
 
 from typing import Annotated
 
