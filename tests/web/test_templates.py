@@ -3,6 +3,7 @@ file still fits the models, and the summary, report and status templates render 
 its state must show. The app renders with StrictUndefined, so a field a template names that the
 data lacks fails here, not as a blank on screen."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -146,8 +147,29 @@ def test_a_running_request_says_so(app: Flask) -> None:
 
     assert "Running now." in _render(app, "due_diligence/_summary.html", running)
     assert "agents running" in _render(app, "_request_status.html", running)
-    assert "The agents are working on this request." in _workspace(app, running, "questionnaire")
-    assert "The agents are working" not in _workspace(app, exported, "questionnaire")
+    assert '<h2 id="run-title" class="h6">Agent run</h2>' in _workspace(app, running, "questionnaire")
+    assert "Agent run" not in _workspace(app, exported, "questionnaire")
+
+
+@pytest.mark.parametrize("tab", TABS)
+def test_a_running_request_follows_its_run_live_and_refreshes_its_tab_once_when_done(app: Flask, tab: str) -> None:
+    exported = _case("ardent_human_review")
+    running = exported.model_copy(update={"detail": exported.detail.model_copy(update={"running": True, "waiting_for": None})})
+
+    html = _workspace(app, running, tab)
+
+    stream = html.index('<div hx-ext="sse" sse-connect="/due-diligence/KYB-01/events" sse-close="done">')
+    assert stream < html.index('<div id="workspace">')  # around the tabs: switching tabs keeps the stream and its list
+    assert '<ol class="run-steps small mb-0" aria-live="polite" sse-swap="step,done" hx-swap="beforeend"></ol>' in html
+    refresh = re.findall(r'<div hidden hx-get="([^"]+)" hx-trigger="sse:done"\s+hx-select="#workspace" hx-target="#workspace" hx-swap="outerHTML" hx-select-oob="#request-status">', html)
+    assert refresh == [f"/due-diligence/KYB-01/{tab}"]  # this tab, inside #workspace, so a tab switched to mid-run brings its own
+
+
+def test_a_request_that_is_not_running_opens_no_stream_so_a_refresh_happens_once(app: Flask) -> None:
+    html = _workspace(app, _case("ardent_human_review"), "summary")
+
+    assert "sse-connect" not in html
+    assert "sse:done" not in html
 
 
 def test_a_news_link_that_is_not_to_the_web_is_never_followed(app: Flask) -> None:

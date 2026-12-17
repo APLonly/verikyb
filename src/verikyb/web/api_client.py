@@ -10,7 +10,7 @@ one side or the other and fails loudly, as a ValidationError.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from typing import Any, Self, cast
 from urllib.parse import quote
 
@@ -77,10 +77,10 @@ class ApiClient:
     def request(self, request_id: str) -> RequestDetail:
         return self._detail("GET", _path("requests", request_id))
 
-    def events(self, request_id: str) -> Iterator[ProgressEvent]:
+    def events(self, request_id: str) -> Generator[ProgressEvent]:
         """The run's progress as it happens: the steps so far, the live ones, then the done event
         that ends every stream. A stream cut off before it is ApiUnavailableError, never a
-        quiet end that looks like a finished run."""
+        quiet end that looks like a finished run. Closing it early closes the stream from the API."""
         path = _path("requests", request_id, "events")
         for _, data in self._stream(path):
             event = ProgressEvent.model_validate_json(data)
