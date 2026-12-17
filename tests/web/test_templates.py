@@ -7,12 +7,16 @@ from pathlib import Path
 
 import pytest
 from flask import Flask, render_template, render_template_string
+from flask_login import login_user
 from markupsafe import escape
 
+from verikyb.api.schemas import QuestionView
 from verikyb.config import load_questionnaire
 from verikyb.reports.render import report_view
 from verikyb.settings import Settings
 from verikyb.web.app import create_app
+from verikyb.web.blueprints.due_diligence import TABS
+from verikyb.web.users import DEMO_USERS
 
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
@@ -112,12 +116,38 @@ def test_each_state_shows_what_it_must(app: Flask, name: str, shown: list[str]) 
         assert text in html
 
 
+def _workspace(app: Flask, exported: ExportedCase, tab: str) -> str:
+    """The whole workspace page, as its view renders it for a signed-in reviewer."""
+    detail = exported.detail
+    with app.test_request_context(f"/due-diligence/{detail.case.request.request_id}/{tab}"):
+        login_user(DEMO_USERS["reviewer-1"])
+        context = {"audit": exported.audit, "questions": [QuestionView.of(q) for q in QUESTIONNAIRE.questions], "answers": {a.question_id: a for a in detail.case.answers}, "report": report_view(detail, QUESTIONNAIRE)}
+        return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+@pytest.mark.parametrize("tab", TABS)
+def test_the_workspace_renders_every_case_file_on_every_tab(app: Flask, name: str, tab: str) -> None:
+    exported = _case(name)
+    case = exported.detail.case
+
+    html = _workspace(app, exported, tab)
+
+    assert html.count('aria-current="page"') == 1
+    if tab == "questionnaire":
+        assert html.count('<tr id="answer-') == len(QUESTIONNAIRE.questions)
+        assert html.count("Not answered yet.") == len(QUESTIONNAIRE.questions) - len(case.answers)
+        assert all(str(escape(a.value)) in html for a in case.answers if a.value)
+
+
 def test_a_running_request_says_so(app: Flask) -> None:
     exported = _case("ardent_human_review")
     running = exported.model_copy(update={"detail": exported.detail.model_copy(update={"running": True, "waiting_for": None})})
 
     assert "Running now." in _render(app, "due_diligence/_summary.html", running)
     assert "agents running" in _render(app, "_request_status.html", running)
+    assert "The agents are working on this request." in _workspace(app, running, "questionnaire")
+    assert "The agents are working" not in _workspace(app, exported, "questionnaire")
 
 
 def test_a_news_link_that_is_not_to_the_web_is_never_followed(app: Flask) -> None:

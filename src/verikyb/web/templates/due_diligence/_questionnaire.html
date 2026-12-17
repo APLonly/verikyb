@@ -1,0 +1,26 @@
+{# The questionnaire tab: every question, in order, with the agents' answer, where it came from,
+   and how sure they were. `questions` are QuestionViews; `answers` maps a question ID to its
+   QuestionnaireAnswer. A question with no answer says so; nothing is left blank. #}
+{% from "_macros.html" import cite, label, score, status_badge %}
+<table class="table table-sm align-top">
+  <caption class="small">{{ answers | length }} of {{ questions | length }} questions answered{{ " so far" if detail.running }}.</caption>
+  <thead>
+    <tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">Source</th><th scope="col">Confidence</th><th scope="col">Status</th></tr>
+  </thead>
+  <tbody>
+    {% for question in questions %}
+      {% set answer = answers.get(question.id) %}
+      <tr id="answer-{{ question.id }}">
+        <th scope="row" class="fw-normal">{{ question.text }}<div class="small text-body-secondary">{{ label(question.section) }}</div></th>
+        {% if answer %}
+          <td>{{ answer.value if answer.value is not none else "no answer" }}{{ cite(answer.evidence_ids) }}</td>
+          <td class="small">{{ label(answer.source) if answer.source else "none" }}</td>
+          <td class="small">{{ score(answer.confidence) or "none" }}</td>
+          <td>{{ status_badge(answer.status) }}</td>
+        {% else %}
+          <td colspan="4" class="small text-body-secondary">Not answered yet.</td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
