@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with open_pipeline(settings or get_settings(), llm=llm, services=services, news=news, today=today) as pipeline:
-            app.state.pipeline, app.state.worker = pipeline, Worker()
+            app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
             try:
                 yield
             finally:

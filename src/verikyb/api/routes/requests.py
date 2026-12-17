@@ -1,11 +1,12 @@
-"""KYB requests: create one with its documents, list them, read one."""
+"""KYB requests: create one with its documents, list them, read one, follow its run live."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 
 from verikyb.api.dependencies import Analyst, Anyone, PipelineDep, SettingsDep, WorkerDep
 from verikyb.api.schemas import CompanyNumber, CustomerName, ErrorResponse, Jurisdiction, QuestionView, RequestDetail, RequestList
@@ -74,13 +75,32 @@ async def create_request(
     for name, (_, data) in zip(_unique([name for name, _ in uploads]), uploads, strict=True):
         (folder / name).write_bytes(data)
         paths.append(str(folder / name))
-    worker.submit(request.request_id, lambda: pipeline.run(request, paths))
+    worker.submit(request.request_id, lambda progress: pipeline.run(request, paths, progress))
     return _detail(CaseView(case=CaseState(request=request), waiting_for=None), running=True)
 
 
 @router.get("/requests/{request_id}", summary="One request: its case, what it waits for, and whether it is running", responses=NOT_FOUND)
 async def get_request(_: Anyone, request_id: str, pipeline: PipelineDep, worker: WorkerDep) -> RequestDetail:
     return _detail(await pipeline.load(request_id), running=worker.is_running(request_id))
+
+
+@router.get(
+    "/requests/{request_id}/events",
+    summary="Follow a request live: each finished step, then one done event",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events, each a ProgressEvent as JSON"}, **NOT_FOUND},
+)
+async def events(_: Anyone, request_id: str, pipeline: PipelineDep, worker: WorkerDep) -> StreamingResponse:
+    """`event: step` for each step as it finishes (those already done first, for a page opened
+    mid-run), then `event: done`, whose outcome says how the run ended, and the stream closes.
+    With no run going, the stream is just the done event for the request as it is now."""
+    await pipeline.load(request_id)  # 404 for an unknown request, before the stream opens
+
+    async def stream() -> AsyncIterator[str]:
+        async for event in worker.events(request_id):
+            yield f"event: {event.kind}\ndata: {event.model_dump_json()}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 def _detail(view: CaseView, *, running: bool) -> RequestDetail:
