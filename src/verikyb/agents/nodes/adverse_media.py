@@ -41,7 +41,8 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         return {"withheld": ["adverse media: not shown for real firms in the public demo"]}
     rid = case.request.request_id
     subjects = list(dict.fromkeys([customer.legal_name, *(display_name(r.officer.name) for r in case.officers)]))
-    articles: dict[str, tuple[list[str], NewsArticle]] = {}  # URL -> the subjects it was found for, the article
+    articles: dict[str, NewsArticle] = {}  # URL -> the article, found once however many searches return it
+    subjects_of: dict[str, list[str]] = {}  # URL -> every subject whose search returned it
     found, unavailable = [], []
     for subject in subjects:
         try:
@@ -51,12 +52,13 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
             continue
         found.append(evidence(rid, Source.NEWS, search_key(subject), f"News search for '{subject}': {len(results)} articles"))
         for article in results:
-            articles.setdefault(article.url, ([], article))[0].append(subject)
+            articles.setdefault(article.url, article)
+            subjects_of.setdefault(article.url, []).append(subject)
     if not articles:
         return {"evidence": found, "unavailable": unavailable}
 
     assessed: dict[str, Assessment] = {}
-    listing = [{"subject": "; ".join(names), "url": a.url, "title": a.title, "outlet": a.domain} for names, a in articles.values()]
+    listing = [{"subject": "; ".join(subjects_of[url]), "url": url, "title": a.title, "outlet": a.domain} for url, a in articles.items()]
     try:
         messages = prompt_messages("adverse_media", as_data("news headlines", as_json(listing)))
         result = await complete_structured(deps.llm, ModelTask.EXTRACTION, messages, Assessments)
@@ -65,13 +67,13 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         unavailable.append(f"adverse media assessment: {error}; articles left unassessed")
 
     findings = []
-    for url, (names, article) in articles.items():
+    for url, article in articles.items():
         key = f"article:{hashlib.sha256(url.encode()).hexdigest()[:12]}"
         found.append(evidence(rid, Source.NEWS, key, f"{article.domain}, {article.seen_at:%Y-%m-%d}: {article.title} ({url})"))
         assessment = assessed.get(url)
         findings.append(
             MediaFinding(
-                subject="; ".join(names),
+                subject="; ".join(subjects_of[url]),
                 title=article.title,
                 url=url,
                 outlet=article.domain,

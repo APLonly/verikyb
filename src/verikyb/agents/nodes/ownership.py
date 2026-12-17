@@ -11,12 +11,11 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from verikyb.agents.deps import Deps, evidence
+from verikyb.agents.deps import Deps, evidence_for
 from verikyb.agents.tools import ToolUnavailableError
 from verikyb.case import CaseState
 from verikyb.graph.ownership import OwnershipAnalysis
 from verikyb.mcp_server.schemas import Tool
-from verikyb.models import Source
 
 ANALYSIS = TypeAdapter(OwnershipAnalysis)
 
@@ -30,12 +29,10 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     except ToolUnavailableError as error:
         return {"unavailable": [f"ownership: {error}"]}
     names = {party.party_id: party.name for party in analysis.parties}
-    holdings: dict[str, list[str]] = defaultdict(list)  # evidence ID -> what that record discloses
+    disclosed: dict[str, list[str]] = defaultdict(list)  # a registry record's evidence ID -> the holdings it discloses
     for edge in analysis.edges:
         band = f"{edge.min_pct:g}-{edge.max_pct:g}%" if edge.min_pct is not None and edge.max_pct is not None else "control without a disclosed share"
-        holdings[edge.evidence_ids[0]].append(f"{names[edge.owner_id]} holds {band} of {names[edge.owned_id]}")
-    found = []
-    for evidence_id, lines in holdings.items():
-        source, key = evidence_id.split(":", 1)
-        found.append(evidence(case.request.request_id, Source(source), key, "; ".join(lines)))
+        for evidence_id in edge.evidence_ids:
+            disclosed[evidence_id].append(f"{names[edge.owner_id]} holds {band} of {names[edge.owned_id]}")
+    found = [evidence_for(case.request.request_id, evidence_id, "; ".join(lines)) for evidence_id, lines in disclosed.items()]
     return {"ownership": analysis, "evidence": found, "unavailable": [f"ownership: owners of {line}" for line in analysis.untraced]}

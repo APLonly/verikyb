@@ -230,6 +230,30 @@ async def test_the_analysts_answer_resumes_the_run(make_deps: Callable[..., Deps
     assert (case.registry.number if case.registry else None) == resolved
 
 
+@pytest.mark.anyio
+async def test_only_a_company_that_was_offered_can_be_chosen(make_deps: Callable[..., Deps], toolbox: Toolbox) -> None:
+    """Six close names, five offered: the sixth, though the search found it, is not the analyst's to pick."""
+    candidates = [_summary(f"ARDENT FREIGHT SERVICES {n} LTD", f"9900090{n}") for n in range(1, 7)]
+
+    class Registry:  # the search returns all six; a lookup by number, that company's full record
+        async def call(self, tool: Tool, arguments: dict[str, Any], returns: TypeAdapter[Any]) -> Any:
+            if tool is Tool.LOOKUP_COMPANY:
+                query = arguments["query"]
+                return [c for c in candidates if c.number == query] if query.isdigit() else candidates
+            return await toolbox.call(tool, arguments, returns)
+
+    graph, config = _graph(entity_resolver.run, make_deps(tools=Registry())), {"configurable": {"thread_id": "t"}}
+    paused = await graph.ainvoke(CaseState(request=request("Ardent Freight Services Ltd")), config)
+    [question] = paused["__interrupt__"]
+    offered = {candidate["number"] for candidate in question.value["candidates"]}
+    [hidden] = {c.number for c in candidates} - offered
+
+    await graph.ainvoke(Command(resume=hidden), config)
+
+    assert len(offered) == entity_resolver.CANDIDATES_SHOWN
+    assert CaseState.model_validate((await graph.aget_state(config)).values).registry is None
+
+
 # The document agent
 
 

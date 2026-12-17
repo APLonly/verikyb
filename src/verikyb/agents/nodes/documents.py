@@ -50,17 +50,17 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     request = case.request
     documents: list[Document] = []
     found, unavailable = [], []
-    seen: dict[str, str] = {}  # digest -> the file it was first read from
+    first_read_as: dict[str, str] = {}  # file digest -> the name it was first read under
     for path in map(Path, case.document_paths):
         if not path.is_file():
             unavailable.append(f"document {path.name}: file not found")
             continue
         data = path.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        if digest in seen:
-            unavailable.append(f"document {path.name}: the same file as {seen[digest]}, read once")
+        if digest in first_read_as:
+            unavailable.append(f"document {path.name}: the same file as {first_read_as[digest]}, read once")
             continue
-        seen[digest] = path.name
+        first_read_as[digest] = path.name
         try:
             reading, method, pages, notes = await _read(path.name, data, deps)
         except UnreadableDocumentError as error:
@@ -90,19 +90,19 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
 
 async def _read(name: str, data: bytes, deps: Deps) -> tuple[DocumentReading, ExtractionMethod, int, list[str]]:
     """The reading, how it was read, the page count, and notes on pages nothing could read."""
-    layers = await asyncio.to_thread(extract_text, data, _no_ocr)
-    pages = len(layers.pages)
-    if not layers.unread_pages:
-        return await _from_text(_fenced(name, layers), deps), ExtractionMethod.TEXT, pages, []
+    text_layers = await asyncio.to_thread(extract_text, data, _no_ocr)
+    pages = len(text_layers.pages)
+    if not text_layers.unread_pages:
+        return await _from_text(_fenced(name, text_layers), deps), ExtractionMethod.TEXT, pages, []
     try:
         images = await asyncio.to_thread(page_images, data)
         return await _from_images(images, deps), ExtractionMethod.VISION, pages, []
     except LLMUnavailableError as vision_error:
-        read = await asyncio.to_thread(extract_text, data, ocr.tesseract_text)  # the text layer, and OCR for the rest
-        if not read.text:
+        with_ocr = await asyncio.to_thread(extract_text, data, ocr.tesseract_text)  # the text layers, and OCR for the rest
+        if not with_ocr.text:
             raise NotReadError(f"no vision model answered ({vision_error}) and OCR found no text") from vision_error
-        notes = [f"document {name}: page {n} could not be read" for n in read.unread_pages]
-        return await _from_text(_fenced(name, read), deps), ExtractionMethod.OCR, pages, notes
+        notes = [f"document {name}: page {n} could not be read" for n in with_ocr.unread_pages]
+        return await _from_text(_fenced(name, with_ocr), deps), ExtractionMethod.OCR, pages, notes
 
 
 def _no_ocr(image: bytes) -> None:

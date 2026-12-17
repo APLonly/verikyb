@@ -10,15 +10,14 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from verikyb.agents.deps import Deps, evidence
+from verikyb.agents.deps import Deps, evidence_for
 from verikyb.agents.tools import ToolUnavailableError
 from verikyb.case import CaseState
 from verikyb.finance.ratios import compute_ratios
 from verikyb.mcp_server.schemas import Tool
-from verikyb.models import Evidence, FinancialYear, Source
+from verikyb.models import FIGURES, Evidence, FinancialYear
 
 YEARS = TypeAdapter(list[FinancialYear])
-FIGURES = ("revenue", "operating_profit", "net_income", "total_assets", "total_liabilities", "current_assets", "current_liabilities", "equity", "cash")
 
 
 async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
@@ -54,8 +53,4 @@ def _filings(rid: str, years: list[FinancialYear]) -> list[Evidence]:
         for name in FIGURES:
             if figure := getattr(year, name):
                 periods.setdefault(figure.evidence_id, []).append(str(year.period_end))
-    found = []
-    for evidence_id, ends in periods.items():
-        source, key = evidence_id.split(":", 1)
-        found.append(evidence(rid, Source(source), key, f"Filed accounts covering periods ending {', '.join(sorted(set(ends)))}"))
-    return found
+    return [evidence_for(rid, evidence_id, f"Filed accounts covering periods ending {', '.join(sorted(set(ends)))}") for evidence_id, ends in periods.items()]

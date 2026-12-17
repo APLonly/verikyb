@@ -66,7 +66,8 @@ class Screening:
     def __init__(self, deps: Deps) -> None:
         self.deps = deps
         self.screened: set[tuple[str, PartyKind]] = set()
-        self.found: dict[tuple[ScreeningList, str], tuple[ScreeningCandidate, list[Party]]] = {}
+        # (list, entry ID) -> the candidate, and every party it was found for
+        self.candidates: dict[tuple[ScreeningList, str], tuple[ScreeningCandidate, list[Party]]] = {}
         self.lists_searched: list[str] = []
         self.lists_missing: list[str] = []
         self.failed: dict[str, str] = {}  # party name -> why it could not be screened
@@ -81,7 +82,7 @@ class Screening:
             raise
         self.lists_searched, self.lists_missing = result.lists_searched, result.lists_missing
         for candidate in result.candidates:
-            _, parties = self.found.setdefault((candidate.entry.list_name, candidate.entry.entry_id), (candidate, []))
+            _, parties = self.candidates.setdefault((candidate.entry.list_name, candidate.entry.entry_id), (candidate, []))
             if party.key not in {p.key for p in parties}:
                 parties.append(party)
         return result.candidates
@@ -108,14 +109,14 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     verdicts: list[Verdict] = []
     unavailable = []
     try:
-        verdicts = await _agent(parties, screening, deps)
+        verdicts = await _agent_verdicts(parties, screening, deps)
     except LLMUnavailableError as error:
         unavailable.append(f"screening adjudication: {error}; candidates left for review")
     await screening.screen_rest(parties)  # without a model: everyone; otherwise nobody is left
     unavailable += [f"{UNSCREENED_PARTY}{name}: {why}" for name, why in screening.failed.items()]
     if screening.lists_missing:
         unavailable.append(f"sanctions lists not searched (not downloaded): {', '.join(screening.lists_missing)}")
-    return _results(case, parties, screening, verdicts, unavailable)
+    return _hits_and_evidence(case, parties, screening, verdicts, unavailable)
 
 
 def parties_to_screen(case: CaseState) -> list[Party]:
@@ -136,7 +137,7 @@ def parties_to_screen(case: CaseState) -> list[Party]:
     return list(unique.values())
 
 
-async def _agent(parties: list[Party], screening: Screening, deps: Deps) -> list[Verdict]:
+async def _agent_verdicts(parties: list[Party], screening: Screening, deps: Deps) -> list[Verdict]:
     """The tool-use loop, then the verdicts. Raises `LLMUnavailableError` when no model answers."""
     tools = await deps.tools.llm_tools([Tool.SCREEN_NAME])
     messages: list[AllMessageValues] = [
@@ -161,7 +162,7 @@ async def _agent(parties: list[Party], screening: Screening, deps: Deps) -> list
     # Screen whoever the model skipped before asking for verdicts, so those candidates are
     # adjudicated too instead of all being left for review.
     skipped = [{"party": party.model_dump(), "candidates": _listing(candidates)} for party, candidates in await screening.screen_rest(parties)]
-    if not screening.found:
+    if not screening.candidates:
         return []  # nothing to adjudicate: no need to ask
     if skipped:
         messages.append({"role": "user", "content": as_data("screen_name results for the parties you did not screen", as_json(skipped))})
@@ -205,12 +206,14 @@ def _listing(candidates: list[ScreeningCandidate]) -> list[dict[str, Any]]:
     ]
 
 
-def _results(case: CaseState, parties: list[Party], screening: Screening, verdicts: list[Verdict], unavailable: list[str]) -> dict[str, Any]:
+def _hits_and_evidence(case: CaseState, parties: list[Party], screening: Screening, verdicts: list[Verdict], unavailable: list[str]) -> dict[str, Any]:
+    """A hit per party a candidate matched, with the verdict where it counts; the list entries and
+    the screening summary as evidence."""
     rid = case.request.request_id
     by_entry = {(v.list_name, v.list_entry_id): v for v in verdicts}
     hits: list[ScreeningHit] = []
     found = []
-    for (list_name, entry_id), (candidate, matched) in screening.found.items():
+    for (list_name, entry_id), (candidate, matched_parties) in screening.candidates.items():
         entry = candidate.entry
         found.append(
             evidence(
@@ -220,12 +223,12 @@ def _results(case: CaseState, parties: list[Party], screening: Screening, verdic
                 f"{entry.name} on {list_name} ({', '.join(entry.programs)}); born {', '.join(entry.birth_dates) or 'unknown'}; countries {', '.join(entry.countries) or 'unknown'}",
             )
         )
-        verdict = by_entry.get((list_name, entry_id)) if len(matched) == 1 else None
-        for party in matched:
+        verdict = by_entry.get((list_name, entry_id)) if len(matched_parties) == 1 else None
+        for party in matched_parties:
             if verdict:
                 adjudication, rationale = verdict.adjudication, verdict.rationale
-            elif len(matched) > 1:
-                adjudication, rationale = Adjudication.NEEDS_REVIEW, f"Matched {len(matched)} parties ({', '.join(p.name for p in matched)}): left for the reviewer"
+            elif len(matched_parties) > 1:
+                adjudication, rationale = Adjudication.NEEDS_REVIEW, f"Matched {len(matched_parties)} parties ({', '.join(p.name for p in matched_parties)}): left for the reviewer"
             else:
                 adjudication, rationale = Adjudication.NEEDS_REVIEW, NOT_ADJUDICATED
             hits.append(

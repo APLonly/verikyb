@@ -11,14 +11,13 @@ from typing import Any
 
 from verikyb.agents.deps import Deps
 from verikyb.agents.tools import as_json
-from verikyb.case import CaseState, registry_source, screening_summary_id
+from verikyb.case import NEWS_SEARCH, CaseState, registry_record_id, screening_summary_id
 from verikyb.graph.ownership import Holding, OwnershipAnalysis
 from verikyb.guardrails.injection import as_data
-from verikyb.guardrails.output_checks import FIGURES
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import prompt_messages
 from verikyb.llm.structured import complete_structured
-from verikyb.models import CitedFigure, Claim, DomainModel, Evidence, Insight, InsightKind, Report, ReportSection, Source
+from verikyb.models import FIGURES, CitedFigure, Claim, DomainModel, Evidence, Insight, InsightKind, Report, ReportSection, Source
 from verikyb.resolution.matcher import display_name
 
 SECTIONS = ("Identity and registration", "Ownership and control", "Screening and adverse media", "Financials", "Risk assessment")
@@ -99,7 +98,7 @@ def _identity(case: CaseState) -> list[Claim]:
     registry, customer = case.registry, case.customer
     if registry is None:
         return []
-    profile = f"{registry_source(case.request.jurisdiction)}:{registry.number}:profile"
+    profile = registry_record_id(case.request.jurisdiction, registry.number, "profile")
     sources = customer.field_sources if customer else {}
     incorporated = f", incorporated {registry.incorporated_on}" if registry.incorporated_on else ""
     claims = [Claim(text=f"{registry.name} is registered under number {registry.number}{incorporated}, status {registry.status}.", evidence_ids=sources.get("legal_name") or [profile])]
@@ -156,4 +155,4 @@ def _holding_ids(analysis: OwnershipAnalysis, holding: Holding) -> list[str]:
 def _searches(case: CaseState) -> list[Evidence]:
     """The records of searches that ran, so a search that found nothing can be cited."""
     summary_id = screening_summary_id(case.request.request_id)
-    return [e for e in case.evidence if e.evidence_id == summary_id or e.evidence_id.startswith(f"{Source.NEWS}:search:")]
+    return [e for e in case.evidence if e.evidence_id == summary_id or e.evidence_id.startswith(NEWS_SEARCH)]

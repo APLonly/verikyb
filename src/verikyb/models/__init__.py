@@ -32,6 +32,7 @@ from verikyb.models.common import (
     Workspace,
 )
 from verikyb.models.customer import (
+    FIGURES,
     Address,
     Customer,
     Figure,
@@ -57,6 +58,7 @@ from verikyb.models.request import (
 )
 
 __all__ = [
+    "FIGURES",
     "WORKSPACE_TABS",
     "Address",
     "Adjudication",

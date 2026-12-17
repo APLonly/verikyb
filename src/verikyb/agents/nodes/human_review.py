@@ -18,7 +18,7 @@ from langgraph.types import interrupt
 from pydantic import ValidationError, model_validator
 
 from verikyb.agents.deps import Deps
-from verikyb.case import CaseState, HumanReviewPause, ReturnedReview, SecondReviewPause, question
+from verikyb.case import CaseState, HumanReviewPause, ReturnedReview, SecondReviewPause, interrupt_payload
 from verikyb.models import Decision, DomainModel, FlagStatus, Persona, RiskLevel
 from verikyb.models.request import Reviewer
 
@@ -43,7 +43,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     request = case.request
     suggested = request.risk_tier or RiskLevel.HIGH  # without a tier from the rules, never low
     returned = case.returned_reviews[-1] if case.returned_reviews else None
-    first = HumanReviewPause(
+    first_question = HumanReviewPause(
         request_id=request.request_id,
         suggested_risk_level=suggested,
         flags=sum(flag.status is FlagStatus.OPEN for flag in case.flags),
@@ -52,7 +52,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     )
     decision = None
     while decision is None:
-        answer = interrupt(question(first))
+        answer = interrupt(interrupt_payload(first_question))
         error: str | None
         if not isinstance(answer, dict):
             error = "the answer must give outcome, risk_level and decided_by"
@@ -60,11 +60,11 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
             error = f"set by the system, not the reviewer: {', '.join(taken)}"
         else:
             decision, error = _validated(Decision, {**answer, "request_id": request.request_id, "suggested_risk_level": suggested, "decided_at": datetime.now(UTC)})
-        first = first.model_copy(update={"error": error})
+        first_question = first_question.model_copy(update={"error": error})
 
-    second = SecondReviewPause(request_id=request.request_id, first_reviewer=decision.decided_by, outcome=decision.outcome, risk_level=decision.risk_level)
+    second_question = SecondReviewPause(request_id=request.request_id, first_reviewer=decision.decided_by, outcome=decision.outcome, risk_level=decision.risk_level)
     while decision.awaiting_second_review:
-        answer = interrupt(question(second))
+        answer = interrupt(interrupt_payload(second_question))
         review, error = _validated(SecondReview, answer) if isinstance(answer, dict) else (None, "the answer must name the reviewer")
         if review and review.reviewer == decision.decided_by:
             review, error = None, "the second reviewer must be a different person"
@@ -73,7 +73,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         if review:
             signed, error = _validated(Decision, {**decision.model_dump(), "second_reviewer": review.reviewer})
             decision = signed or decision
-        second = second.model_copy(update={"error": error})
+        second_question = second_question.model_copy(update={"error": error})
     return {"decision": decision}
 
 

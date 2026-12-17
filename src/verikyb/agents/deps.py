@@ -44,3 +44,9 @@ def evidence(request_id: str, source: Source, key: str, excerpt: str) -> Evidenc
         excerpt=excerpt[:EXCERPT_LIMIT],
         retrieved_at=datetime.now(UTC),
     )
+
+
+def evidence_for(request_id: str, evidence_id: str, excerpt: str) -> Evidence:
+    """The record behind an evidence ID another step already cites, e.g. the filing a figure names."""
+    source, key = evidence_id.split(":", 1)
+    return evidence(request_id, Source(source), key, excerpt)

@@ -19,9 +19,9 @@ from typing import Any
 from langgraph.types import interrupt
 from pydantic import TypeAdapter
 
-from verikyb.agents.deps import Deps, evidence
+from verikyb.agents.deps import Deps, evidence, evidence_for
 from verikyb.agents.tools import ToolUnavailableError
-from verikyb.case import Candidate, CaseState, ConfirmEntityPause, question, registry_source, search_key
+from verikyb.case import Candidate, CaseState, ConfirmEntityPause, interrupt_payload, registry_lookup_id, registry_record_id, registry_source, search_key
 from verikyb.mcp_server.schemas import FcaFirmDetails, GleifParents, OfficerRecord, Tool
 from verikyb.models import Customer, Evidence, KYBRequest, Source
 from verikyb.resolution.adjudicator import MatchDecision, confirmed_by_adjudicator, match_decision
@@ -54,15 +54,15 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     if company is None:
         return _not_found(request, f"No company in the registry matches '{query}'")
 
-    rid, source = request.request_id, registry_source(request.jurisdiction)
-    profile = evidence(rid, source, f"{company.number}:profile", _describe(company))
+    rid = request.request_id
+    profile = evidence_for(rid, registry_record_id(request.jurisdiction, company.number, "profile"), _describe(company))
     found, unavailable = [profile], []
     officers: list[OfficerRecord] = []
     try:
         officers = await deps.tools.call(Tool.GET_OFFICERS, {"company_number": company.number, "jurisdiction": request.jurisdiction}, OFFICERS)
         names = "; ".join(f"{r.officer.name} ({r.officer.role})" for r in officers)
-        found.append(evidence(rid, source, f"{company.number}:officers", names or "No current officers"))
-        found += [evidence(rid, source, f"officer:{r.officer.officer_id}:appointments", f"{r.officer.name} also serves: " + "; ".join(f"{a.company_name} ({a.company_number})" for a in r.other_appointments)) for r in officers if r.other_appointments and r.officer.officer_id]
+        found.append(evidence_for(rid, registry_record_id(request.jurisdiction, company.number, "officers"), names or "No current officers"))
+        found += [_other_appointments(rid, request.jurisdiction, record) for record in officers if record.other_appointments and record.officer.officer_id]
     except ToolUnavailableError as error:
         unavailable.append(f"officers: {error}")
 
@@ -89,18 +89,19 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     }
 
 
-def lookup_key(request: KYBRequest) -> str:
-    """Evidence key of the registry lookup, which the rules cite when it found nothing."""
-    return search_key(request.company_number or request.customer_name)
-
-
 async def _lookup(query: str, jurisdiction: str, deps: Deps) -> list[RegistryCompany]:
     return await deps.tools.call(Tool.LOOKUP_COMPANY, {"query": query, "jurisdiction": jurisdiction}, COMPANIES)
 
 
 def _not_found(request: KYBRequest, detail: str) -> dict[str, Any]:
-    source = registry_source(request.jurisdiction)
-    return {"evidence": [evidence(request.request_id, source, lookup_key(request), detail)], "unavailable": [f"registry: {detail}"]}
+    """No registry record: the search that found nothing is the evidence, and the rules cite it."""
+    return {"evidence": [evidence_for(request.request_id, registry_lookup_id(request), detail)], "unavailable": [f"registry: {detail}"]}
+
+
+def _other_appointments(rid: str, jurisdiction: str, record: OfficerRecord) -> Evidence:
+    """The other companies an officer serves: how a director shared with a listed company shows."""
+    companies = "; ".join(f"{a.company_name} ({a.company_number})" for a in record.other_appointments)
+    return evidence(rid, registry_source(jurisdiction), f"officer:{record.officer.officer_id}:appointments", f"{record.officer.name} also serves: {companies}")
 
 
 async def _choose(request: KYBRequest, candidates: list[RegistryCompany], deps: Deps) -> RegistryCompany | None:
@@ -132,9 +133,10 @@ async def _choose(request: KYBRequest, candidates: list[RegistryCompany], deps: 
 def _ask_analyst(request: KYBRequest, ranked: list[RegistryCompany], reason: str) -> RegistryCompany | None:
     """Pauses the run for the analyst to pick a company; returns their choice, or None when they
     answer `NONE_OF_THESE` (or a number that was not offered)."""
-    candidates = [Candidate(number=c.number, name=c.name, status=c.status, score=round(_score(request, c), 3)) for c in ranked[:CANDIDATES_SHOWN]]
-    chosen = interrupt(question(ConfirmEntityPause(request_id=request.request_id, reason=reason, candidates=candidates)))
-    return next((candidate for candidate in ranked if candidate.number == chosen), None)
+    offered = ranked[:CANDIDATES_SHOWN]
+    candidates = [Candidate(number=c.number, name=c.name, status=c.status, score=round(_score(request, c), 3)) for c in offered]
+    chosen = interrupt(interrupt_payload(ConfirmEntityPause(request_id=request.request_id, reason=reason, candidates=candidates)))
+    return next((company for company in offered if company.number == chosen), None)
 
 
 def _score(request: KYBRequest, candidate: RegistryCompany) -> float:
@@ -147,9 +149,9 @@ async def _fca(company: RegistryCompany, rid: str, deps: Deps) -> tuple[FcaFirmD
     try:
         hits = await deps.tools.call(Tool.SEARCH_FCA_FIRM, {"name": company.name}, FCA_HITS)
         limit = deps.thresholds.entity_matching.auto_accept
-        scored = [(company_similarity(hit.name, company.name), hit) for hit in hits]
-        match = max((pair for pair in scored if pair[0] >= limit), key=lambda pair: pair[0], default=None)
-        details = await deps.tools.call(Tool.GET_FCA_FIRM, {"frn": match[1].frn}, FCA_FIRM) if match else None
+        close = [hit for hit in hits if company_similarity(hit.name, company.name) >= limit]
+        best = max(close, key=lambda hit: company_similarity(hit.name, company.name), default=None)
+        details = await deps.tools.call(Tool.GET_FCA_FIRM, {"frn": best.frn}, FCA_FIRM) if best else None
     except ToolUnavailableError as error:
         return None, [], [f"FCA register: {error}"]
     linked_number = details.firm.companies_house_number if details else None
