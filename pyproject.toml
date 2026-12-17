@@ -44,6 +44,7 @@ dev = [
     "ruff>=0.17.3",
     "types-networkx>=3.6.1.20261006",
     "types-pyyaml>=6.0.12.20261030",
+    "types-reportlab>=5.1.0.20261217",
 ]
 
 [tool.ruff]

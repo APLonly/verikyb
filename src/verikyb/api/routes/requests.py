@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import ValidationError
 
 from verikyb.agents.graph import HUMAN_REVIEW
@@ -18,6 +18,8 @@ from verikyb.api.dependencies import Analyst, Anyone, PipelineDep, Reviewer, Set
 from verikyb.api.schemas import AnswerEdit, CompanyNumber, CustomerName, DecisionForm, EntityChoice, ErrorResponse, FlagClearing, Jurisdiction, QuestionView, RequestDetail, RequestList, SecondReviewForm
 from verikyb.case import CaseState, CaseView, HumanReviewPause, SecondReviewPause
 from verikyb.models import AuditEvent, Decision, RequestStatus, RiskLevel
+from verikyb.reports.pdf import report_pdf
+from verikyb.reports.render import ReportView, report_view
 
 # The first bytes each accepted document type starts with: the extension alone is not trusted.
 SIGNATURES = {".pdf": b"%PDF", ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
@@ -190,6 +192,27 @@ async def retry(actor: Analyst, request_id: str, pipeline: PipelineDep, worker: 
 async def audit(_: Anyone, request_id: str, pipeline: PipelineDep) -> list[AuditEvent]:
     await pipeline.load(request_id)  # 404 for an unknown request
     return pipeline.deps.audit.events(request_id)
+
+
+@router.get("/requests/{request_id}/report", summary="The due diligence report, as the page shows it", responses=NOT_FOUND)
+async def report(_: Anyone, request_id: str, pipeline: PipelineDep) -> ReportView:
+    """Before the agents write it, `written` is false and `not_written` says why."""
+    return report_view(await pipeline.load(request_id), pipeline.deps.questionnaire)
+
+
+@router.get(
+    "/requests/{request_id}/report.pdf",
+    summary="The due diligence report as a PDF",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "Watermarked DRAFT until the decision is submitted"}, **NOT_FOUND, **WRONG_STEP},
+)
+async def report_as_pdf(_: Anyone, request_id: str, pipeline: PipelineDep) -> Response:
+    """The same content as /report, as a download named like KYB-01-due-diligence-v2-draft.pdf.
+    409 before the report is written."""
+    view = report_view(await pipeline.load(request_id), pipeline.deps.questionnaire)
+    if not view.written:
+        raise HTTPException(status.HTTP_409_CONFLICT, view.not_written)
+    return Response(report_pdf(view), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{view.filename}"'})
 
 
 def _refused(view: CaseView) -> None:

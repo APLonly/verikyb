@@ -9,12 +9,17 @@ import pytest
 from flask import Flask, render_template, render_template_string
 from markupsafe import escape
 
+from verikyb.config import load_questionnaire
+from verikyb.reports.render import report_view
 from verikyb.settings import Settings
 from verikyb.web.app import create_app
 
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "src" / "verikyb" / "web" / "templates"
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATES = ROOT / "src" / "verikyb" / "web" / "templates"
+REPORT_TEMPLATES = ROOT / "src" / "verikyb" / "reports" / "templates"  # the report document, shared with the PDF
+QUESTIONNAIRE = load_questionnaire(ROOT / "config")
 PARTIALS = ("_request_status.html", "due_diligence/_summary.html", "due_diligence/_report.html")
 # Markup only _macros.html writes: a template that has it skipped the shared macro.
 MACRO_ONLY = ('class="evidence-id"', 'class="badge risk-', 'class="source-element"', "csrf_token")
@@ -30,8 +35,9 @@ def _case(name: str) -> ExportedCase:
 
 
 def _render(app: Flask, template: str, exported: ExportedCase) -> str:
+    """As the workspace renders it: the report tab gets the report as the API serves it."""
     with app.test_request_context():
-        return render_template(template, detail=exported.detail, audit=exported.audit)
+        return render_template(template, detail=exported.detail, audit=exported.audit, report=report_view(exported.detail, QUESTIONNAIRE))
 
 
 def test_every_scenario_has_its_case_file_and_no_file_is_stale() -> None:
@@ -147,7 +153,7 @@ def test_the_macros_never_guess_a_missing_value(app: Flask, call: str, expected:
 
 
 def test_no_template_writes_a_chip_or_a_badge_by_hand() -> None:
-    for path in sorted(TEMPLATES.rglob("*.html")):
+    for path in sorted([*TEMPLATES.rglob("*.html"), *REPORT_TEMPLATES.rglob("*.html")]):
         if path.name != "_macros.html":
             text = path.read_text(encoding="utf-8")
             assert not [markup for markup in MACRO_ONLY if markup in text], f"{path.name}: use _macros.html"

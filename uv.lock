@@ -2919,6 +2919,15 @@ wheels = [
 ]
 
 [[package]]
+name = "types-reportlab"
+version = "5.1.0.20261217"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/cc/b287ddfb822c75f5c1fdc0075b06a98fd3401924e60d5a5e64bebee4632a/types_reportlab-5.1.0.20261217.tar.gz", hash = "sha256:46ae7bf9e107e4bbb47cc27192f2f84ac2577b1dcc81290a4a72c69fc5f2a82d", size = 74057, upload-time = "2026-12-17T07:52:31.234Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/55/70/c3f31bb537f212b89a83a4ebf83b86e4bd8b84d5617a7baf1a0faaa1351a/types_reportlab-5.1.0.20261217-py3-none-any.whl", hash = "sha256:4b72aef196037047d0f5f396ba61bf4e4edfeb440adebc09655c14d6323d6ba1", size = 114079, upload-time = "2026-12-17T07:52:30.352Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3047,6 +3056,7 @@ dev = [
     { name = "ruff" },
     { name = "types-networkx" },
     { name = "types-pyyaml" },
+    { name = "types-reportlab" },
 ]
 
 [package.metadata]
@@ -3080,6 +3090,7 @@ dev = [
     { name = "ruff", specifier = ">=0.17.3" },
     { name = "types-networkx", specifier = ">=3.6.1.20261006" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261030" },
+    { name = "types-reportlab", specifier = ">=5.1.0.20261217" },
 ]
 
 [[package]]
