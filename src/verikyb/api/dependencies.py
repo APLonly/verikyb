@@ -1,0 +1,30 @@
+"""What the routes depend on: the objects the app opens at startup, the settings, and who is
+acting. A route's signature shows its access rule: `actor: Analyst` refuses anyone but analysts."""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from verikyb.agents.runner import Pipeline
+from verikyb.api.auth import Actor, acting_as
+from verikyb.api.worker import Worker
+from verikyb.models import Persona
+from verikyb.settings import Settings, get_settings
+
+
+def _pipeline(request: Request) -> Pipeline:
+    pipeline: Pipeline = request.app.state.pipeline
+    return pipeline
+
+
+def _worker(request: Request) -> Worker:
+    worker: Worker = request.app.state.worker
+    return worker
+
+
+PipelineDep = Annotated[Pipeline, Depends(_pipeline)]
+WorkerDep = Annotated[Worker, Depends(_worker)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+Anyone = Annotated[Actor, Depends(acting_as(*Persona))]  # any signed-in persona
+Analyst = Annotated[Actor, Depends(acting_as(Persona.ANALYST))]
+Reviewer = Annotated[Actor, Depends(acting_as(Persona.REVIEWER))]

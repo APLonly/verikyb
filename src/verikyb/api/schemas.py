@@ -1,9 +1,25 @@
-"""What the API returns, beyond the domain models themselves."""
+"""The API's request and response contract, beyond the domain models themselves. Shared with the
+web client, so no FastAPI imports."""
 
-from typing import Literal
+from typing import Annotated, Literal, Self
+
+from pydantic import StringConstraints
 
 from verikyb.case import CaseView
-from verikyb.models import DomainModel
+from verikyb.config import Question
+from verikyb.models import DomainModel, KYBRequest
+
+# What a new request's form accepts. Surrounding spaces are dropped before the limits apply, so a
+# name of only spaces is refused, not saved blank.
+CustomerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+CompanyNumber = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30, pattern=r"^[A-Za-z0-9]*$")]
+Jurisdiction = Literal["GB", "IN"]  # the registries the agents can search
+
+
+class ErrorResponse(DomainModel):
+    """Why the API refused a call (a 4xx other than 422, whose detail lists the invalid fields)."""
+
+    detail: str
 
 
 class HealthResponse(DomainModel):
@@ -16,3 +32,21 @@ class RequestDetail(CaseView):
     stopped on, and whether the agents are working on it right now."""
 
     running: bool
+
+
+class RequestList(DomainModel):
+    requests: list[KYBRequest]  # newest first
+
+
+class QuestionView(DomainModel):
+    """A questionnaire question as the workspace shows it, without the sources the agents use."""
+
+    id: str
+    section: str
+    text: str
+    answer_type: str
+    customer_input: bool
+
+    @classmethod
+    def of(cls, question: Question) -> Self:
+        return cls.model_validate(question.model_dump(include=set(cls.model_fields)))

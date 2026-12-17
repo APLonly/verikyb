@@ -1,13 +1,14 @@
 import sqlite3
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
 from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
-from verikyb.models import Persona
+from verikyb.models import KYBRequest, Persona
 
 ANALYST = ("analyst-1", Persona.ANALYST)
 
@@ -141,3 +142,14 @@ def test_events_survive_a_restart(path: Path) -> None:
         assert [event.action for event in second.events("KYB-01")] == [REQUEST_CREATED, "status_changed"]
         assert second.verify() is None
         assert second.next_request_id() == "KYB-02"
+
+
+def test_created_requests_are_read_back_oldest_first(log: AuditLog) -> None:
+    requests = [KYBRequest(request_id=f"KYB-0{n}", customer_name=f"Company {n}", jurisdiction="GB", created_by="analyst-1", created_at=datetime(2026, 12, n, tzinfo=UTC)) for n in (1, 2)]
+    for request in requests:
+        log.record(request.request_id, *ANALYST, REQUEST_CREATED, new_value=request.model_dump_json())
+    log.record("KYB-01", *ANALYST, "status_changed")  # not a creation
+
+    assert log.created_requests() == requests
+    assert log.created_request("KYB-02") == requests[1]
+    assert log.created_request("KYB-03") is None
