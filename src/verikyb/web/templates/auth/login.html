@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+
+{% block title %}Sign in · VeriKYB{% endblock %}
+
+{% block content %}
+<section class="card mx-auto login" aria-labelledby="login-title">
+  <div class="card-body">
+    <h1 id="login-title" class="h4">Sign in</h1>
+    <p class="text-body-secondary">Demo mode: pick a user to act as. Analysts create requests and correct the
+      questionnaire; reviewers clear flags and decide. The API checks every action, whatever this page shows.</p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('auth.sign_in') }}" class="d-grid gap-2">
+      {{ csrf_field() }}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% for user in demo_users %}
+        <button type="submit" class="btn btn-outline-primary text-start" name="user_id" value="{{ user.id }}">
+          {{ user.id }} <span class="text-body-secondary">({{ user.persona }})</span>
+        </button>
+      {% endfor %}
+    </form>
+  </div>
+</section>
+{% endblock %}
