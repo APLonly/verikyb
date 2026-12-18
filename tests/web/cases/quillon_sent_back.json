@@ -10,7 +10,7 @@
         "risk_tier": "high",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:39.136105Z"
+        "created_at": "2026-12-18T12:22:47.945689Z"
       },
       "document_paths": [],
       "registry": {
@@ -84,7 +84,7 @@
             "companies_house:99000102:profile"
           ]
         },
-        "last_refreshed": "2026-12-16T15:10:40.012481Z"
+        "last_refreshed": "2026-12-18T12:22:48.036546Z"
       },
       "officers": [
         {
@@ -597,7 +597,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:40.233306Z",
+        "generated_at": "2026-12-18T12:22:48.119641Z",
         "summary": "Quillon Trade Finance Ltd: the rules engine suggests a high risk tier with 2 risk flags. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -699,8 +699,8 @@
           "request_id": "KYB-01",
           "source": "companies_house",
           "locator": "companies_house/99000102/profile",
-          "excerpt": "Quillon Trade Finance Ltd (99000102), active, incorporated 2020-09-01; registered office 88 Fenchurch Street, EC3M 4BY; activity codes 64921; accounts overdue: False",
-          "retrieved_at": "2026-12-16T15:10:39.899343Z"
+          "excerpt": "Quillon Trade Finance Ltd (99000102), active, incorporated 2020-09-01; registered office 88 Fenchurch Street, EC3M 4BY; activity codes 64921; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
+          "retrieved_at": "2026-12-18T12:22:48.005012Z"
         },
         {
           "evidence_id": "companies_house:99000102:officers",
@@ -708,7 +708,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000102/officers",
           "excerpt": "RAMAN, Priya (director); ASHWORTH, Gideon (director)",
-          "retrieved_at": "2026-12-16T15:10:39.924072Z"
+          "retrieved_at": "2026-12-18T12:22:48.023128Z"
         },
         {
           "evidence_id": "companies_house:officer:_puvzWs5aAl3yP8zjgqhi2TkvZ8:appointments",
@@ -716,7 +716,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/_puvzWs5aAl3yP8zjgqhi2TkvZ8/appointments",
           "excerpt": "RAMAN, Priya also serves: Quillon Group Ltd (99000204)",
-          "retrieved_at": "2026-12-16T15:10:39.924095Z"
+          "retrieved_at": "2026-12-18T12:22:48.023151Z"
         },
         {
           "evidence_id": "companies_house:officer:rDjMJNWCfOgzfmuxjhrQCFuKnfd:appointments",
@@ -724,7 +724,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/rDjMJNWCfOgzfmuxjhrQCFuKnfd/appointments",
           "excerpt": "ASHWORTH, Gideon also serves: Pellmont Ltd (99000205)",
-          "retrieved_at": "2026-12-16T15:10:39.924104Z"
+          "retrieved_at": "2026-12-18T12:22:48.023159Z"
         },
         {
           "evidence_id": "fca:search:quillon-trade-finance",
@@ -732,7 +732,7 @@
           "source": "fca",
           "locator": "fca/search/quillon-trade-finance",
           "excerpt": "No firm on the FCA register matches Quillon Trade Finance Ltd (99000102)",
-          "retrieved_at": "2026-12-16T15:10:39.997345Z"
+          "retrieved_at": "2026-12-18T12:22:48.027169Z"
         },
         {
           "evidence_id": "gleif:99000102",
@@ -740,7 +740,7 @@
           "source": "gleif",
           "locator": "gleif/99000102",
           "excerpt": "No LEI is registered with GLEIF for company number 99000102",
-          "retrieved_at": "2026-12-16T15:10:40.012455Z"
+          "retrieved_at": "2026-12-18T12:22:48.036528Z"
         },
         {
           "evidence_id": "companies_house:99000205:owners",
@@ -748,7 +748,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000205/owners",
           "excerpt": "Quillon Trade Finance Ltd holds 25-50% of Pellmont Ltd; Gideon Ashworth holds 50-75% of Pellmont Ltd",
-          "retrieved_at": "2026-12-16T15:10:40.159236Z"
+          "retrieved_at": "2026-12-18T12:22:48.066362Z"
         },
         {
           "evidence_id": "companies_house:99000102:owners",
@@ -756,7 +756,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000102/owners",
           "excerpt": "Quillon Group Ltd holds 50-75% of Quillon Trade Finance Ltd; Priya Raman holds 25-50% of Quillon Trade Finance Ltd",
-          "retrieved_at": "2026-12-16T15:10:40.159279Z"
+          "retrieved_at": "2026-12-18T12:22:48.066381Z"
         },
         {
           "evidence_id": "companies_house:99000204:owners",
@@ -764,7 +764,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000204/owners",
           "excerpt": "Pellmont Ltd holds 50-75% of Quillon Group Ltd",
-          "retrieved_at": "2026-12-16T15:10:40.159299Z"
+          "retrieved_at": "2026-12-18T12:22:48.066387Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
@@ -772,7 +772,7 @@
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
           "excerpt": "Screened 5 of 5 parties: Quillon Trade Finance Ltd, Priya Raman, Quillon Group Ltd, Gideon Ashworth, Pellmont Ltd; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-16T15:10:40.187238Z"
+          "retrieved_at": "2026-12-18T12:22:48.086127Z"
         },
         {
           "evidence_id": "news:search:quillon-trade-finance",
@@ -780,7 +780,7 @@
           "source": "news",
           "locator": "news/search/quillon-trade-finance",
           "excerpt": "News search for 'Quillon Trade Finance Ltd': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:40.190091Z"
+          "retrieved_at": "2026-12-18T12:22:48.087950Z"
         },
         {
           "evidence_id": "news:search:priya-raman",
@@ -788,7 +788,7 @@
           "source": "news",
           "locator": "news/search/priya-raman",
           "excerpt": "News search for 'Priya Raman': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:40.191759Z"
+          "retrieved_at": "2026-12-18T12:22:48.088802Z"
         },
         {
           "evidence_id": "news:search:gideon-ashworth",
@@ -796,7 +796,7 @@
           "source": "news",
           "locator": "news/search/gideon-ashworth",
           "excerpt": "News search for 'Gideon Ashworth': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:40.193379Z"
+          "retrieved_at": "2026-12-18T12:22:48.089637Z"
         }
       ],
       "unavailable": [
@@ -822,23 +822,23 @@
   },
   "audit": [
     {
-      "event_id": "9a2b30ed21434acf81809ca3d2bc2888",
+      "event_id": "aa3696fad61743568b003b2f3354bb66",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:39.136165Z",
+      "at": "2026-12-18T12:22:47.945763Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Quillon Trade Finance Ltd\",\"company_number\":\"99000102\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:39.136105Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Quillon Trade Finance Ltd\",\"company_number\":\"99000102\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:47.945689Z\"}",
       "reason": null
     },
     {
-      "event_id": "f0d31affa7184bf7a323d265d45d60b4",
+      "event_id": "9ede0a4559fc4dc194c67011c573e887",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:39.164176Z",
+      "at": "2026-12-18T12:22:47.975727Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -846,11 +846,11 @@
       "reason": null
     },
     {
-      "event_id": "9a2ff23068f443068a2103d74f4e32b6",
+      "event_id": "e3c6655601b74122b31efd9c890cf35c",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:40.234625Z",
+      "at": "2026-12-18T12:22:48.121098Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
@@ -858,11 +858,11 @@
       "reason": null
     },
     {
-      "event_id": "840d34f7182540dda4e76cfea819faac",
+      "event_id": "c0d4eb6f50434d4f9a0ba0b3789adaf3",
       "request_id": "KYB-01",
       "user_id": "reviewer-1",
       "persona": "reviewer",
-      "at": "2026-12-16T15:10:40.330112Z",
+      "at": "2026-12-18T12:22:48.205748Z",
       "action": "flag_cleared",
       "target": "FLAG-1",
       "old_value": "open",
@@ -870,11 +870,11 @@
       "reason": "Holding structure explained by the customer"
     },
     {
-      "event_id": "7ddc07dd117643e7b348052e89b9a91b",
+      "event_id": "828e7f8c079647ba884dcd3afa654881",
       "request_id": "KYB-01",
       "user_id": "reviewer-2",
       "persona": "reviewer",
-      "at": "2026-12-16T15:10:40.378710Z",
+      "at": "2026-12-18T12:22:48.237565Z",
       "action": "second_review_returned",
       "target": "decision",
       "old_value": "approve at high risk by reviewer-1",

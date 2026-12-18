@@ -10,7 +10,7 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:37.513804Z"
+        "created_at": "2026-12-18T12:22:46.764645Z"
       },
       "document_paths": [],
       "registry": {
@@ -84,7 +84,7 @@
             "companies_house:99000105:profile"
           ]
         },
-        "last_refreshed": "2026-12-16T15:10:37.682947Z"
+        "last_refreshed": "2026-12-18T12:22:47.079818Z"
       },
       "officers": [
         {
@@ -578,7 +578,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:38.013538Z",
+        "generated_at": "2026-12-18T12:22:47.160337Z",
         "summary": "Calder & Finch Payments Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -668,7 +668,7 @@
         "risk_level": "low",
         "override_reason": "Accounts filed since; confirmed with the registry",
         "decided_by": "reviewer-1",
-        "decided_at": "2026-12-16T15:10:38.120627Z",
+        "decided_at": "2026-12-18T12:22:47.261771Z",
         "second_reviewer": null
       },
       "returned_reviews": [],
@@ -678,8 +678,8 @@
           "request_id": "KYB-01",
           "source": "companies_house",
           "locator": "companies_house/99000105/profile",
-          "excerpt": "Calder & Finch Payments Ltd (99000105), active, incorporated 2017-10-03; registered office 21 Rose Street, EH2 2PR; activity codes 66190; accounts overdue: True",
-          "retrieved_at": "2026-12-16T15:10:37.596701Z"
+          "excerpt": "Calder & Finch Payments Ltd (99000105), active, incorporated 2017-10-03; registered office 21 Rose Street, EH2 2PR; activity codes 66190; accounts overdue: True, next due 2026-06-30; confirmation statement overdue: False",
+          "retrieved_at": "2026-12-18T12:22:47.044176Z"
         },
         {
           "evidence_id": "companies_house:99000105:officers",
@@ -687,7 +687,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/officers",
           "excerpt": "CALDER, Morag (director); FINCH, Samuel (director)",
-          "retrieved_at": "2026-12-16T15:10:37.654337Z"
+          "retrieved_at": "2026-12-18T12:22:47.064391Z"
         },
         {
           "evidence_id": "fca:search:calder-and-finch-payments",
@@ -695,7 +695,7 @@
           "source": "fca",
           "locator": "fca/search/calder-and-finch-payments",
           "excerpt": "No firm on the FCA register matches Calder & Finch Payments Ltd (99000105)",
-          "retrieved_at": "2026-12-16T15:10:37.662897Z"
+          "retrieved_at": "2026-12-18T12:22:47.070108Z"
         },
         {
           "evidence_id": "gleif:99000105",
@@ -703,7 +703,7 @@
           "source": "gleif",
           "locator": "gleif/99000105",
           "excerpt": "No LEI is registered with GLEIF for company number 99000105",
-          "retrieved_at": "2026-12-16T15:10:37.682904Z"
+          "retrieved_at": "2026-12-18T12:22:47.079798Z"
         },
         {
           "evidence_id": "companies_house:99000105:owners",
@@ -711,7 +711,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/owners",
           "excerpt": "Morag Calder holds 50-75% of Calder & Finch Payments Ltd; Samuel Finch holds 25-50% of Calder & Finch Payments Ltd",
-          "retrieved_at": "2026-12-16T15:10:37.754224Z"
+          "retrieved_at": "2026-12-18T12:22:47.108250Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
@@ -719,7 +719,7 @@
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
           "excerpt": "Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-16T15:10:37.802515Z"
+          "retrieved_at": "2026-12-18T12:22:47.126331Z"
         },
         {
           "evidence_id": "news:search:calder-and-finch-payments",
@@ -727,7 +727,7 @@
           "source": "news",
           "locator": "news/search/calder-and-finch-payments",
           "excerpt": "News search for 'Calder & Finch Payments Ltd': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:37.805011Z"
+          "retrieved_at": "2026-12-18T12:22:47.128149Z"
         },
         {
           "evidence_id": "news:search:morag-calder",
@@ -735,7 +735,7 @@
           "source": "news",
           "locator": "news/search/morag-calder",
           "excerpt": "News search for 'Morag Calder': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:37.828747Z"
+          "retrieved_at": "2026-12-18T12:22:47.129017Z"
         },
         {
           "evidence_id": "news:search:samuel-finch",
@@ -743,7 +743,7 @@
           "source": "news",
           "locator": "news/search/samuel-finch",
           "excerpt": "News search for 'Samuel Finch': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:37.877216Z"
+          "retrieved_at": "2026-12-18T12:22:47.129844Z"
         },
         {
           "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
@@ -751,7 +751,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
           "excerpt": "Filed accounts covering periods ending 2023-09-30, 2024-09-30",
-          "retrieved_at": "2026-12-16T15:10:37.985739Z"
+          "retrieved_at": "2026-12-18T12:22:47.148060Z"
         }
       ],
       "unavailable": [
@@ -768,23 +768,23 @@
   },
   "audit": [
     {
-      "event_id": "b9af29844c1f403e81b9e4c3225d5d6e",
+      "event_id": "703b15e1ca1846a786d1456fffc340a4",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:37.513910Z",
+      "at": "2026-12-18T12:22:46.764722Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Calder & Finch Payments Ltd\",\"company_number\":\"99000105\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:37.513804Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Calder & Finch Payments Ltd\",\"company_number\":\"99000105\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:46.764645Z\"}",
       "reason": null
     },
     {
-      "event_id": "c6967e889e554b4a97d381dda7ff4993",
+      "event_id": "debd496494e244bc9b53d7fff7332e5e",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:37.547781Z",
+      "at": "2026-12-18T12:22:46.806953Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -792,11 +792,11 @@
       "reason": null
     },
     {
-      "event_id": "62eb22e10443473ea9107ab984731fa4",
+      "event_id": "59208bf7e7e34328b51a370814e2d293",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:38.015970Z",
+      "at": "2026-12-18T12:22:47.161949Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
@@ -804,11 +804,11 @@
       "reason": null
     },
     {
-      "event_id": "b51bb96be24345529b8fe21d9cd5be9b",
+      "event_id": "b21caaa2a4ff432dadc93a28974adec5",
       "request_id": "KYB-01",
       "user_id": "reviewer-1",
       "persona": "reviewer",
-      "at": "2026-12-16T15:10:38.123222Z",
+      "at": "2026-12-18T12:22:47.263344Z",
       "action": "risk_level_overridden",
       "target": "risk_level",
       "old_value": "medium",
@@ -816,11 +816,11 @@
       "reason": "Accounts filed since; confirmed with the registry"
     },
     {
-      "event_id": "32cbf2ba29a04260a8958764574890c8",
+      "event_id": "9cd61c2d70ca4720878e7b52df377f8b",
       "request_id": "KYB-01",
       "user_id": "reviewer-1",
       "persona": "reviewer",
-      "at": "2026-12-16T15:10:38.133293Z",
+      "at": "2026-12-18T12:22:47.271188Z",
       "action": "decision_submitted",
       "target": "status",
       "old_value": "ready_for_review",

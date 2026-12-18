@@ -73,7 +73,9 @@ def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: Ap
     cited: set[tuple[str, str]] = set()
     for request_id, (name, _, _) in zip(ids, companies, strict=True):
         assert f'href="/customers/{request_id}/summary"' in listed
-        held = {e.evidence_id for e in analyst.request(request_id).case.evidence}
+        case = analyst.request(request_id).case
+        held = {e.evidence_id for e in case.evidence}
+        assert not [note for note in case.critic_notes if note.startswith("Removed")], (name, case.critic_notes)  # every number in a code-assembled report is backed by what it cites
         for workspace, tabs in WORKSPACE_TABS.items():
             for tab in tabs:
                 page = web.get(PAGES[workspace].format(request_id=request_id, tab=tab))

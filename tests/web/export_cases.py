@@ -119,7 +119,7 @@ async def starling_real_firm(p: Pipeline) -> CaseView:
 
 
 async def deccan_documents(p: Pipeline) -> CaseView:
-    documents = sorted(str(path) for path in DOCUMENTS.glob("U22209MH2017PTC990110_*.pdf"))
+    documents = sorted(str(path) for path in DOCUMENTS.glob("U22209MH2017PTC990110_*.pdf") if "_injected" not in path.name)  # the genuine ones
     return await p.start("Deccan Polymer Works Private Limited", "IN", "U22209MH2017PTC990110", documents, "analyst-1")
 
 

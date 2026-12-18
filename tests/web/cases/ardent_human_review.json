@@ -10,7 +10,7 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:35.505312Z"
+        "created_at": "2026-12-18T12:22:45.949300Z"
       },
       "document_paths": [],
       "registry": {
@@ -86,7 +86,7 @@
             "companies_house:99000103:profile"
           ]
         },
-        "last_refreshed": "2026-12-16T15:10:35.817349Z"
+        "last_refreshed": "2026-12-18T12:22:46.117836Z"
       },
       "officers": [
         {
@@ -581,7 +581,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:35.943108Z",
+        "generated_at": "2026-12-18T12:22:46.202361Z",
         "summary": "Ardent Freight Services Ltd: the rules engine suggests a medium risk tier with 3 risk flags. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; adverse media assessment: no extraction model answered; articles left unassessed; UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -677,8 +677,8 @@
           "request_id": "KYB-01",
           "source": "companies_house",
           "locator": "companies_house/99000103/profile",
-          "excerpt": "Ardent Freight Services Ltd (99000103), active, incorporated 2016-02-29; registered office Unit 7, Dockside Trading Estate, IP11 3SY; activity codes 52290; accounts overdue: False",
-          "retrieved_at": "2026-12-16T15:10:35.743708Z"
+          "excerpt": "Ardent Freight Services Ltd (99000103), active, incorporated 2016-02-29; registered office Unit 7, Dockside Trading Estate, IP11 3SY; activity codes 52290; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
+          "retrieved_at": "2026-12-18T12:22:46.084264Z"
         },
         {
           "evidence_id": "companies_house:99000103:officers",
@@ -686,7 +686,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000103/officers",
           "excerpt": "VONDREL, Kasimir (director); OKAFOR, Helen (director)",
-          "retrieved_at": "2026-12-16T15:10:35.785229Z"
+          "retrieved_at": "2026-12-18T12:22:46.103785Z"
         },
         {
           "evidence_id": "companies_house:officer:uPH3QEkpph209GsVixFDhi2Pegh:appointments",
@@ -694,7 +694,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/uPH3QEkpph209GsVixFDhi2Pegh/appointments",
           "excerpt": "VONDREL, Kasimir also serves: Tarnov Shipping Ltd (99000203)",
-          "retrieved_at": "2026-12-16T15:10:35.785263Z"
+          "retrieved_at": "2026-12-18T12:22:46.103807Z"
         },
         {
           "evidence_id": "fca:search:ardent-freight-services",
@@ -702,7 +702,7 @@
           "source": "fca",
           "locator": "fca/search/ardent-freight-services",
           "excerpt": "No firm on the FCA register matches Ardent Freight Services Ltd (99000103)",
-          "retrieved_at": "2026-12-16T15:10:35.794527Z"
+          "retrieved_at": "2026-12-18T12:22:46.108087Z"
         },
         {
           "evidence_id": "gleif:99000103",
@@ -710,7 +710,7 @@
           "source": "gleif",
           "locator": "gleif/99000103",
           "excerpt": "No LEI is registered with GLEIF for company number 99000103",
-          "retrieved_at": "2026-12-16T15:10:35.817321Z"
+          "retrieved_at": "2026-12-18T12:22:46.117810Z"
         },
         {
           "evidence_id": "companies_house:99000103:owners",
@@ -718,7 +718,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000103/owners",
           "excerpt": "Kasimir Vondrel holds 50-75% of Ardent Freight Services Ltd; Helen Okafor holds 25-50% of Ardent Freight Services Ltd",
-          "retrieved_at": "2026-12-16T15:10:35.859046Z"
+          "retrieved_at": "2026-12-18T12:22:46.148349Z"
         },
         {
           "evidence_id": "sanctions:synthetic:SYN-0001",
@@ -726,7 +726,7 @@
           "source": "sanctions",
           "locator": "sanctions/synthetic/SYN-0001",
           "excerpt": "Tarnov Shipping Ltd on synthetic (SYNTHETIC-DEMO); born unknown; countries GB",
-          "retrieved_at": "2026-12-16T15:10:35.878283Z"
+          "retrieved_at": "2026-12-18T12:22:46.166744Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
@@ -734,7 +734,7 @@
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
           "excerpt": "Screened 4 of 4 parties: Ardent Freight Services Ltd, Kasimir Vondrel, Tarnov Shipping Ltd, Helen Okafor; lists searched: synthetic; 1 candidate matches",
-          "retrieved_at": "2026-12-16T15:10:35.878325Z"
+          "retrieved_at": "2026-12-18T12:22:46.166786Z"
         },
         {
           "evidence_id": "news:search:ardent-freight-services",
@@ -742,7 +742,7 @@
           "source": "news",
           "locator": "news/search/ardent-freight-services",
           "excerpt": "News search for 'Ardent Freight Services Ltd': 2 articles",
-          "retrieved_at": "2026-12-16T15:10:35.885214Z"
+          "retrieved_at": "2026-12-18T12:22:46.170899Z"
         },
         {
           "evidence_id": "news:search:kasimir-vondrel",
@@ -750,7 +750,7 @@
           "source": "news",
           "locator": "news/search/kasimir-vondrel",
           "excerpt": "News search for 'Kasimir Vondrel': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:35.886730Z"
+          "retrieved_at": "2026-12-18T12:22:46.171786Z"
         },
         {
           "evidence_id": "news:search:helen-okafor",
@@ -758,7 +758,7 @@
           "source": "news",
           "locator": "news/search/helen-okafor",
           "excerpt": "News search for 'Helen Okafor': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:35.888424Z"
+          "retrieved_at": "2026-12-18T12:22:46.172638Z"
         },
         {
           "evidence_id": "news:article:ed7c7c902617",
@@ -766,7 +766,7 @@
           "source": "news",
           "locator": "news/article/ed7c7c902617",
           "excerpt": "example.com, 2026-08-14: Freight forwarder questioned over shipments for sanctioned Tarnov Shipping (https://www.example.com/news/2026/08/ardent-freight-tarnov-shipments)",
-          "retrieved_at": "2026-12-16T15:10:35.897456Z"
+          "retrieved_at": "2026-12-18T12:22:46.173581Z"
         },
         {
           "evidence_id": "news:article:487dff858460",
@@ -774,7 +774,7 @@
           "source": "news",
           "locator": "news/article/487dff858460",
           "excerpt": "example.org, 2026-09-02: Customs officers search Felixstowe warehouse used by Ardent Freight (https://news.example.org/2026/09/felixstowe-warehouse-search)",
-          "retrieved_at": "2026-12-16T15:10:35.897519Z"
+          "retrieved_at": "2026-12-18T12:22:46.173618Z"
         }
       ],
       "unavailable": [
@@ -801,23 +801,23 @@
   },
   "audit": [
     {
-      "event_id": "fdd119cf230b4944ac6b28e607c5e93f",
+      "event_id": "2d3096062c8d4ebbb41ea25a9fa084c5",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:35.505457Z",
+      "at": "2026-12-18T12:22:45.949446Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Ardent Freight Services Ltd\",\"company_number\":\"99000103\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:35.505312Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Ardent Freight Services Ltd\",\"company_number\":\"99000103\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:45.949300Z\"}",
       "reason": null
     },
     {
-      "event_id": "90142b255a0f4dc180cbe29ceea85469",
+      "event_id": "b5c1acc6118a4f3885b3205c1f47ce54",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:35.542869Z",
+      "at": "2026-12-18T12:22:45.988241Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -825,11 +825,11 @@
       "reason": null
     },
     {
-      "event_id": "5e1b67760b1340219d547ed2273bc49b",
+      "event_id": "e6456e75e3db47b7a2236bbda67ab943",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:35.944939Z",
+      "at": "2026-12-18T12:22:46.204050Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
