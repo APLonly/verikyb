@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Self
 
 from verikyb.config import Thresholds, load_policy_corpus, load_thresholds
+from verikyb.guardrails.injection import InjectionClassifier, InjectionDetector, LayeredDetector
 from verikyb.ingestion.pii import PiiMasker
 from verikyb.rag.corpus import load_policy_chunks
 from verikyb.rag.evidence_index import EvidenceIndex, EvidenceSearch
@@ -37,6 +38,7 @@ class Services:
     edgar: EdgarClient
     policy_search: PolicySearch | None = field(default=None, repr=False)
     evidence_search: EvidenceSearch | None = field(default=None, repr=False)
+    injection_detector: InjectionDetector | None = field(default=None, repr=False)
     sanctions_index: SanctionsIndex | None = field(default=None, repr=False)
     sanctions_coverage: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())  # (lists searched, lists missing)
 
@@ -87,6 +89,13 @@ class Services:
         if self.evidence_search is None:
             self.evidence_search = EvidenceIndex(self.encoders)
         return self.evidence_search
+
+    @property
+    def injection(self) -> InjectionDetector:
+        """The injection screening: patterns and the classifier, which loads on first use."""
+        if self.injection_detector is None:
+            self.injection_detector = LayeredDetector(InjectionClassifier(self.settings.models_dir))
+        return self.injection_detector
 
     @cached_property
     def pii(self) -> PiiMasker:

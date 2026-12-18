@@ -180,7 +180,7 @@ async def test_no_suggested_question_is_turned_away() -> None:
     for tabs in SUGGESTED_QUESTIONS.values():
         for questions in tabs.values():
             for question in questions:
-                assert await detector.score(question) == 0.0, question
+                assert (await detector.screen(question)).score == 0.0, question
                 assert not asks_for_decision(question), question
 
 

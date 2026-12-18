@@ -12,6 +12,7 @@ from flask.testing import FlaskClient
 from pydantic import SecretStr
 
 from verikyb.api.app import create_app as create_api
+from verikyb.guardrails.injection import PatternDetector
 from verikyb.services import Services
 from verikyb.settings import Settings, SourceMode
 from verikyb.web.api_client import ApiClient
@@ -34,6 +35,7 @@ def api(api_settings: Settings) -> Iterator[ApiClient]:
     services = Services.from_settings(api_settings)
     services.policy_search = NoGuidance()
     services.evidence_search = InScope()
+    services.injection_detector = PatternDetector()  # the classifier would download its model
     with TestClient(create_api(api_settings, llm=NoModel(), services=services, today=TODAY)) as http:
         yield ApiClient(http)
         http.portal.call(services.aclose)

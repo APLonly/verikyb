@@ -86,6 +86,8 @@ class Budgets(DomainModel):
 
 class Guardrails(DomainModel):
     pii_score: float = Field(gt=0, le=1)  # Presidio's score at or above which an identifier is masked
+    injection_score: float = Field(gt=0, le=1)  # a chat question scoring this or more is not answered
+    document_injection_score: float = Field(gt=0, le=1)  # a document sentence scoring this or more keeps the document from the models
 
 
 class Thresholds(DomainModel):

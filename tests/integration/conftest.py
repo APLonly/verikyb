@@ -22,6 +22,7 @@ from verikyb.api.app import create_app
 from verikyb.audit.log import AuditLog
 from verikyb.case import CaseState
 from verikyb.config import load_high_risk_countries, load_questionnaire, load_thresholds
+from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
 from verikyb.models import Evidence, KYBRequest
 from verikyb.services import Services
@@ -72,6 +73,7 @@ async def services(settings: Settings) -> AsyncIterator[Services]:
     built = Services.from_settings(settings)
     built.policy_search = NoGuidance()  # a test may put its own in place
     built.evidence_search = InScope()
+    built.injection_detector = PatternDetector()  # the classifier would download its model
     yield built
     await built.aclose()
 

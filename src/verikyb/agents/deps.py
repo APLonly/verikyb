@@ -4,12 +4,13 @@ Nodes never import clients, settings or globals: everything comes through `Deps`
 swap any part of it (a scripted model, a fake news search, a fixed date).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 from verikyb.agents.tools import Toolbox
 from verikyb.audit.log import AuditLog
 from verikyb.config import HighRiskCountries, Questionnaire, Thresholds
+from verikyb.guardrails.injection import InjectionDetector, PatternDetector
 from verikyb.llm.gateway import LLM
 from verikyb.models import Evidence, Source
 from verikyb.sources.news import NewsSearch
@@ -31,6 +32,7 @@ class Deps:
     synthetic_companies: frozenset[str]  # registration numbers of the fictional companies
     screen_real_firms: bool
     today: date
+    injection: InjectionDetector = field(default_factory=PatternDetector)  # screens document text before any model reads it
 
 
 def evidence(request_id: str, source: Source, key: str, excerpt: str) -> Evidence:

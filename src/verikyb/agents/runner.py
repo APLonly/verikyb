@@ -241,6 +241,7 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             synthetic_companies=synthetic,
             screen_real_firms=settings.screen_real_firms,
             today=today or date.today(),
+            injection=services.injection,
         )
         saver = AsyncSqliteSaver(db, serde=checkpoint_serializer())
         yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps)
