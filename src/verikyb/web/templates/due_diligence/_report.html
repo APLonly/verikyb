@@ -1,3 +1,10 @@
 {# The report tab. `report` is a ReportView (GET /requests/{id}/report): the document itself is
-   reports/templates/report.html, the same view model the PDF is built from. #}
+   reports/templates/report.html, the same view model the PDF is built from, so the download
+   holds what the page shows. Before the report is written there is nothing to download, and the
+   document says why. #}
+{% if report.written %}
+  <p class="d-flex justify-content-end mb-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('due_diligence.report_pdf', request_id=report.request_id) }}" download="{{ report.filename }}">Download {{ report.filename }}</a>
+  </p>
+{% endif %}
 {% include "reports/report.html" %}
