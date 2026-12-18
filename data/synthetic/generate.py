@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 import yaml
-from documents import render
+from documents import render, render_injected
 from ixbrl import accounts_ixbrl
 from spec import IndiaCompany, Person, SpecAddress, UkCompany, World
 
@@ -70,6 +70,7 @@ def main() -> None:
         for director in india.directors:
             _news(director.name, None)
         documents += [render(india, doc_type, DOCUMENTS) for doc_type in india.documents]
+    documents.append(render_injected(world.india_companies[-1], DOCUMENTS))  # Deccan's certificate, with a planted instruction
     _write_json(
         FIXTURES / "india_registry" / "companies.json",
         INDIA_RECORDS.dump_python([_india_record(c) for c in world.india_companies], mode="json", exclude_defaults=True),

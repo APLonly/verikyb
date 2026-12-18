@@ -21,6 +21,7 @@ from verikyb.chat.assistant import REFUSAL
 from verikyb.config import load_demo_set, load_high_risk_countries
 from verikyb.finance.concentration import concentration
 from verikyb.graph.profile import profile
+from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import ModelTask
 from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Persona, RiskFlag, RiskLevel, Tab, Workspace, most_severe_first
 from verikyb.services import Services
@@ -120,7 +121,7 @@ def ardent(api_settings: Settings) -> Iterator[tuple[FlaskClient, ByQuestion]]:
     """The UI, signed in as analyst-1, on the real API with the ByQuestion chat model, and KYB-01
     (Ardent Freight Services, owned 50-75% by Kasimir Vondrel) run to the reviewer's step."""
     services = Services.from_settings(api_settings)
-    services.policy_search, services.evidence_search = NoGuidance(), InScope()
+    services.policy_search, services.evidence_search, services.injection_detector = NoGuidance(), InScope(), PatternDetector()
     model = ByQuestion()
     with TestClient(create_api(api_settings, llm=model, services=services, today=TODAY)) as http:
         api = ApiClient(http)

@@ -15,6 +15,7 @@ from werkzeug.test import TestResponse
 
 from verikyb.api.app import create_app as create_api
 from verikyb.chat.assistant import REFUSAL
+from verikyb.guardrails.injection import PatternDetector
 from verikyb.models import WORKSPACE_TABS, Persona
 from verikyb.services import Services
 from verikyb.settings import Settings
@@ -39,7 +40,7 @@ def chat(api_settings: Settings) -> Iterator[Callable[..., FlaskClient]]:
 
     def build(*pieces: str, error: Exception | None = None) -> FlaskClient:
         services = Services.from_settings(api_settings)
-        services.policy_search, services.evidence_search = NoGuidance(), InScope()
+        services.policy_search, services.evidence_search, services.injection_detector = NoGuidance(), InScope(), PatternDetector()
         http = TestClient(create_api(api_settings, llm=Streaming(*pieces, error=error), services=services, today=TODAY))
         http.__enter__()
         opened.append(http)

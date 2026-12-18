@@ -4,6 +4,9 @@ Names are compared with the transliteration-aware matcher (a document may spell 
 name differently from the registry), numbers exactly, and addresses with postcodes taken into
 account. It also checks that every document the jurisdiction requires is present and still valid.
 Each check cites both the document field and the registry record it was compared with.
+
+A document kept from the models because its text read as an instruction is a suspected-injection
+issue, whether or not the company is in the registers: the rules then raise the tier.
 """
 
 import re
@@ -36,10 +39,12 @@ DOCUMENT_LABELS = {
 
 async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     request, registry = case.request, case.registry
+    suspects = _suspected(case.documents, deps.thresholds.guardrails.document_injection_score)
     if registry is None:
         # Nothing to compare with; the missing company is flagged on its own. Say so rather
         # than let unchecked documents look like documents without issues.
-        return {"unavailable": ["document checks: no registry record to compare the documents with"]} if case.documents else {}
+        unchecked = {"unavailable": ["document checks: no registry record to compare the documents with"]} if case.documents else {}
+        return unchecked | ({"document_issues": suspects} if suspects else {})
     rid = request.request_id
     profile_id = registry_record_id(request.jurisdiction, registry.number, "profile")
     owners_id = registry_record_id(request.jurisdiction, registry.number, "owners")
@@ -73,11 +78,20 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
                 score = name_similarity(field.value, best.name).overall
                 checks.append(_check(document, field, best.name, score, score >= limits.name_score, [field_id, owners_id]))
 
-    issues = [_issue(check) for check in checks if not check.matches]
+    issues = suspects + [_issue(check) for check in checks if not check.matches]
     issues += _expired(case.documents, deps.today)
     present = {document.doc_type for document in case.documents}
     issues += [DocumentIssue(document=missing, issue="missing", detail=f"No readable {DOCUMENT_LABELS[missing]} among the documents provided", evidence_ids=[profile_id]) for missing in limits.required.get(request.jurisdiction, []) if missing not in present]
     return {"field_checks": checks, "document_issues": issues, "evidence": found, "unavailable": unavailable}
+
+
+def _suspected(documents: list[Document], threshold: float) -> list[DocumentIssue]:
+    """Each document the screening kept from the models, citing the text that scored."""
+    return [
+        DocumentIssue(document=d.doc_type, issue="suspected_injection", detail=f"{d.filename}: text addressed to an automated reader (scored {d.injection_score:.3f}); kept from the models, so nothing in it was read", evidence_ids=[f"{Source.DOCUMENT}:{d.document_id}:screening"])
+        for d in documents
+        if d.injection_score is not None and d.injection_score >= threshold
+    ]
 
 
 def _check(document: Document, field: ExtractedField, registry_value: str, score: float, matches: bool, evidence_ids: list[str]) -> FieldCheck:

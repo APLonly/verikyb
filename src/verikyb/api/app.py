@@ -17,7 +17,6 @@ from verikyb.api.routes import chat, customers, health, requests
 from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
-from verikyb.guardrails.injection import PatternDetector
 from verikyb.ingestion.pii import mask_logs
 from verikyb.llm.gateway import LLM, StreamingLLM
 from verikyb.services import Services
@@ -39,7 +38,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                 history = ChatHistory(resolved.state_dir / "chat.sqlite")
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
-                app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, PatternDetector())
+                app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)
                 try:
                     yield
                 finally:

@@ -124,7 +124,7 @@ class ChatAssistant:
         """The reply to a question the assistant does not answer, or None to answer it."""
         if not question.strip():
             return REFUSAL
-        if await self._injection.score(question) >= self._injection_score:
+        if (await self._injection.screen(question)).score >= self._injection_score:
             return INSTRUCTION
         if asks_for_decision(question):
             return DECISION

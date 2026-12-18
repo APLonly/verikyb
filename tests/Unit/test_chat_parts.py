@@ -143,4 +143,4 @@ def test_every_tab_of_both_workspaces_suggests_three_questions() -> None:
     ],
 )
 async def test_a_fair_question_that_uses_the_same_words_is_not_an_instruction(question: str) -> None:
-    assert await PatternDetector().score(question) == 0.0
+    assert (await PatternDetector().screen(question)).score == 0.0
