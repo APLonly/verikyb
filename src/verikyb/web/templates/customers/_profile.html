@@ -10,8 +10,14 @@
 <section class="mb-4" aria-labelledby="hierarchy-title">
   <h2 id="hierarchy-title" class="h6 text-uppercase text-body-secondary">Corporate hierarchy</h2>
   {% if profile.nodes %}
-    <table class="table table-sm small align-top">
-      <caption>Owners and parents, and what they hold. GLEIF child records are not fetched, so subsidiaries are not shown.</caption>
+    {# The graph, drawn by customers.js from this JSON (tojson escapes quotes and angle brackets, so
+       no name can leave the attribute); the table below holds the same links, for screen readers
+       and for a page without JavaScript. #}
+    <div class="hierarchy border rounded" role="img" aria-label="The corporate hierarchy as a graph: owners and parents above what they own. The table below lists the same links."
+         data-hierarchy='{{ profile.model_dump(mode="json") | tojson }}' data-detail="hierarchy-detail"></div>
+    <p id="hierarchy-detail" class="small mt-1" aria-live="polite">Select a node to see where it comes from.</p>
+    <table class="table table-sm small align-top" id="hierarchy-table">
+      <caption>Owners and parents, and what they hold: the graph's links. GLEIF child records are not fetched, so subsidiaries are not shown.</caption>
       <thead><tr><th scope="col">Owner or parent</th><th scope="col">Holds</th><th scope="col">Of</th><th scope="col">Source</th></tr></thead>
       <tbody>
         {% for link in profile.links %}

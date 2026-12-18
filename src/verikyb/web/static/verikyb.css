@@ -41,3 +41,6 @@
 /* The live progress list: how the run ended stands out, a failure or a lost status in red. */
 .run-waiting, .run-submitted { font-weight: 600; }
 .run-failed, .run-stopped, .run-lost { color: var(--bs-danger); font-weight: 600; }
+
+/* The ownership graph: Cytoscape draws into a container, which needs a height. */
+.hierarchy { height: 22rem; }

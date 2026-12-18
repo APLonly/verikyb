@@ -18,6 +18,7 @@ from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Persona, RiskFla
 from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
+from verikyb.web.charts import figures_chart, ratios_chart
 from verikyb.web.users import DEMO_USERS
 
 from .conftest import WEB_SETTINGS, finished, sign_in
@@ -104,6 +105,8 @@ def _render(app: Flask, exported: ExportedCase, tab: str, flags: list[RiskFlag] 
     detail = exported.detail
     case = detail.case
     hierarchy = profile(case)
+    years = sorted(case.financials, key=lambda y: y.period_end, reverse=True)
+    ratios = sorted(case.ratios, key=lambda r: r.period_end, reverse=True)
     open_flags = [f for f in most_severe_first(case.flags) if f.status is FlagStatus.OPEN]
     context = {
         "top_risks": open_flags[:3],
@@ -112,9 +115,11 @@ def _render(app: Flask, exported: ExportedCase, tab: str, flags: list[RiskFlag] 
         "profile": hierarchy,
         "names": {n.id: n.label for n in hierarchy.nodes},
         "direct": [k for k in hierarchy.links if k.owned == next((n.id for n in hierarchy.nodes if n.kind == "customer"), None)],
-        "years": sorted(case.financials, key=lambda y: y.period_end, reverse=True),
+        "years": years,
         "parent_years": sorted(case.parent_financials, key=lambda y: y.period_end, reverse=True),
-        "ratios": sorted(case.ratios, key=lambda r: r.period_end, reverse=True),
+        "ratios": ratios,
+        "figures_chart": figures_chart(years),
+        "ratios_chart": ratios_chart(ratios),
         "figures": FIGURES,
         "flags": flags if flags is not None else most_severe_first(case.flags),
         "concentration": concentration(case, [case], FATF),

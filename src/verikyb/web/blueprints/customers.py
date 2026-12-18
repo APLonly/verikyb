@@ -11,6 +11,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Tab, Workspace, most_severe_first
+from verikyb.web.charts import figures_chart, ratios_chart
 from verikyb.web.users import require_sign_in, user_api
 
 bp = Blueprint("customers", __name__, url_prefix="/customers")
@@ -48,11 +49,15 @@ def workspace(request_id: str, tab: str) -> str:
         customer_id = next((node.id for node in profile.nodes if node.kind == "customer"), None)
         context = {"profile": profile, "names": {node.id: node.label for node in profile.nodes}, "direct": [link for link in profile.links if link.owned == customer_id]}
     elif tab == Tab.FINANCES:
+        years = sorted(case.financials, key=lambda year: year.period_end, reverse=True)[:PERIODS]
+        ratios = sorted(case.ratios, key=lambda ratio: ratio.period_end, reverse=True)[:PERIODS]
         context = {
-            "years": sorted(case.financials, key=lambda year: year.period_end, reverse=True)[:PERIODS],
+            "years": years,
             "parent_years": sorted(case.parent_financials, key=lambda year: year.period_end, reverse=True)[:PERIODS],
-            "ratios": sorted(case.ratios, key=lambda ratio: ratio.period_end, reverse=True)[:PERIODS],
+            "ratios": ratios,
             "figures": FIGURES,
+            "figures_chart": figures_chart(years),
+            "ratios_chart": ratios_chart(ratios),
         }
     elif tab == Tab.RISKS:
         context = {"flags": most_severe_first(case.flags)}
