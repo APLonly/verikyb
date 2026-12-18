@@ -32,8 +32,16 @@
     <div hidden hx-get="{{ url_for('.workspace', request_id=kyb.request_id, tab=tab) }}" hx-trigger="sse:done"
          hx-select="#workspace" hx-target="#workspace" hx-swap="outerHTML" hx-select-oob="#request-status"></div>
   {% endif %}
-  {% include "_tabs.html" %}
-  {% include "due_diligence/_" ~ tab ~ ".html" %}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      {% include "_tabs.html" %}
+      {% include "due_diligence/_" ~ tab ~ ".html" %}
+    </div>
+    {# Inside #workspace, so the panel moves on with a tab switch or the refresh when a run ends. #}
+    <aside class="col-lg-4" aria-label="Decision and report">
+      {% include "due_diligence/_decision_panel.html" %}
+    </aside>
+  </div>
 </div>
 {% if detail.running %}</div>{% endif %}
 {% endblock %}

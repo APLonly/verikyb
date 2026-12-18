@@ -6,21 +6,22 @@ every persona rule; the pages only hide what the user's persona cannot do, and p
 reason when it refuses.
 """
 
+import io
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, get_args
 
-from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, stream_with_context, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, send_file, stream_with_context, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import MultiDict
 from werkzeug.routing import BaseConverter
 
-from verikyb.api.schemas import Jurisdiction, ProgressEvent
-from verikyb.models import WORKSPACE_TABS, Persona, RequestStatus, RiskLevel, Tab, Workspace
-from verikyb.web.api_client import ApiRejectedError, ApiUnavailableError
+from verikyb.api.schemas import Jurisdiction, ProgressEvent, RequestDetail
+from verikyb.models import WORKSPACE_TABS, DecisionOutcome, Persona, RequestStatus, RiskLevel, Tab, Workspace
+from verikyb.web.api_client import ApiClient, ApiRejectedError, ApiUnavailableError
 from verikyb.web.sse import sse
 from verikyb.web.users import DEMO_USERS, require_sign_in, user_api
 
@@ -32,6 +33,7 @@ TABS = WORKSPACE_TABS[Workspace.DUE_DILIGENCE]
 MAX_DOCUMENTS = 5  # per request; the API checks each one's type and size
 JURISDICTIONS = {"GB": "United Kingdom", "IN": "India"}  # the registries the agents search, as the API's Jurisdiction lists them
 FORM_FIELDS = ("customer_name", "company_number", "jurisdiction")
+NONE_OF_THEM = "none"  # the entity form's choice for "not one of these companies"
 assert tuple(JURISDICTIONS) == get_args(Jurisdiction), "the form offers exactly the jurisdictions the API accepts"
 
 
@@ -45,7 +47,7 @@ class RequestIdConverter(BaseConverter):
 @bp.context_processor
 def _choices() -> dict[str, Any]:
     """The drop-downs' options come from the models, never typed into the HTML."""
-    return {"RequestStatus": RequestStatus, "RiskLevel": RiskLevel, "jurisdictions": JURISDICTIONS}
+    return {"RequestStatus": RequestStatus, "RiskLevel": RiskLevel, "DecisionOutcome": DecisionOutcome, "jurisdictions": JURISDICTIONS, "NONE_OF_THEM": NONE_OF_THEM}
 
 
 @bp.get("/")
@@ -135,6 +137,63 @@ def edit_answer(request_id: str, question_id: str) -> ResponseReturnValue:
     return render_template("due_diligence/_answer_row.html", detail=detail, question=question, answer=answer, error=error, typed=typed, saved=error is None)
 
 
+# The decision panel's actions: each posts a plain form, then Post/Redirect/Get back to the tab it
+# came from, with what happened, or the API's reason, as a message. The API checks every rule.
+
+
+@bp.post("/<request_id:request_id>/decision")
+def decide(request_id: str) -> ResponseReturnValue:
+    """A reviewer's decision. A high-risk approval is not submitted: it waits for a second,
+    different reviewer, and the message says so."""
+    outcome, risk_level = _choice(DecisionOutcome, request.form.get("outcome", "")), _choice(RiskLevel, request.form.get("risk_level", ""))
+    if outcome is None or risk_level is None:
+        return _back(request_id, error="Choose an outcome and a risk level.")
+    reason = request.form.get("override_reason", "").strip() or None
+    return _act(request_id, lambda api: api.decide(request_id, outcome, risk_level, reason), _decided)
+
+
+@bp.post("/<request_id:request_id>/second-review")
+def second_review(request_id: str) -> ResponseReturnValue:
+    """The second reviewer signs off the high-risk approval, or sends it back with a reason."""
+    approve = request.form.get("approve") == "yes"
+    reason = request.form.get("reason", "").strip() or None
+    done = "Signed off: the decision is submitted." if approve else "Sent back: the request waits for a new review."
+    return _act(request_id, lambda api: api.second_review(request_id, approve=approve, reason=reason), lambda _: done)
+
+
+@bp.post("/<request_id:request_id>/flags/<flag_id>/clear")
+def clear_flag(request_id: str, flag_id: str) -> ResponseReturnValue:
+    reason = request.form.get("reason", "")
+    return _act(request_id, lambda api: api.clear_flag(request_id, flag_id, reason), lambda _: "Flag cleared, with its reason. The suggested risk tier stays as the rules set it.")
+
+
+@bp.post("/<request_id:request_id>/entity")
+def confirm_entity(request_id: str) -> ResponseReturnValue:
+    """The company the request is about, or none of those offered. "None" is its own choice,
+    never what a missing field means: it tells the agents the company is not in the registers."""
+    choice = request.form.get("company_number", "")
+    if not choice:
+        return _back(request_id, error="Choose one of the companies, or none of them.")
+    number = None if choice == NONE_OF_THEM else choice
+    done = "Company confirmed; the agents carry on." if number else "None of the companies confirmed; the agents carry on without a registry record."
+    return _act(request_id, lambda api: api.confirm_entity(request_id, number), lambda _: done)
+
+
+@bp.post("/<request_id:request_id>/retry")
+def retry(request_id: str) -> ResponseReturnValue:
+    return _act(request_id, lambda api: api.retry(request_id), lambda _: "Running again from where the run stopped.")
+
+
+@bp.get("/<request_id:request_id>/report.pdf")
+def report_pdf(request_id: str) -> Response:
+    """The PDF, through the UI: the browser never talks to the API. Saved under the API's name
+    for it (with -draft until the decision is submitted), and never cached: a draft changes."""
+    content, filename = user_api().report_pdf(request_id)
+    response = send_file(io.BytesIO(content), mimetype="application/pdf", as_attachment=True, download_name=filename)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.get("/<request_id:request_id>/events")
 def events(request_id: str) -> Response:
     """The run's progress as server-sent events of HTML, which HTMX adds to the page as they come:
@@ -177,6 +236,31 @@ def _lost(message: str) -> str:
 def _line(kind: str, label: str, at: datetime) -> str:
     """One `<li>` for the list, without the blank lines around it, which would be empty data lines."""
     return render_template("due_diligence/_run_step.html", kind=kind, label=label, at=at).strip()
+
+
+def _act(request_id: str, action: Callable[[ApiClient], RequestDetail], done: Callable[[RequestDetail], str]) -> ResponseReturnValue:
+    """Runs a panel action as the signed-in user, says how it went, and goes back to the tab."""
+    try:
+        detail = action(user_api())
+    except ApiRejectedError as error:
+        return _back(request_id, error=error.reason)
+    flash(done(detail), "success")
+    return _back(request_id)
+
+
+def _back(request_id: str, error: str | None = None) -> ResponseReturnValue:
+    """To the tab the form came from: only a real tab, so the hidden field cannot send anyone elsewhere."""
+    if error:
+        flash(f"Not done: {error}", "danger")
+    tab = request.form.get("tab", "")
+    return redirect(url_for(".workspace", request_id=request_id, tab=tab if tab in TABS else Tab.SUMMARY))
+
+
+def _decided(detail: RequestDetail) -> str:
+    waiting = detail.waiting_for
+    if waiting is not None and waiting.kind == "second_review":
+        return f"Approval at {waiting.risk_level} risk recorded. It is not submitted yet: a second, different reviewer must sign it off."
+    return "Decision submitted."
 
 
 def _new_form(form: MultiDict[str, str], error: str | None = None) -> str:
