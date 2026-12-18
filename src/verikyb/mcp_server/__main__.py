@@ -1,7 +1,10 @@
 """Runs the MCP server over stdio, for MCP clients such as Claude Desktop: see docs/mcp.md."""
 
+from verikyb.ingestion.pii import mask_logs
 from verikyb.mcp_server.server import create_server
 from verikyb.services import Services
 from verikyb.settings import get_settings
 
-create_server(Services.from_settings(get_settings())).run("stdio")
+services = Services.from_settings(get_settings())
+mask_logs(services.pii)  # its log lines go to stderr, where the client may keep them
+create_server(services).run("stdio")

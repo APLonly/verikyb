@@ -44,3 +44,8 @@ ownership:
 
 budgets:
   screening_tool_calls: 30  # the screening agent's tool loop stops here; unscreened parties are then screened in code
+
+guardrails:
+  # Presidio's score at or above which an identifier or contact detail is masked before a model or a
+  # log line sees it. PAN and phone numbers score 0.4-0.5 without a nearby keyword, so the bar sits below.
+  pii_score: 0.3

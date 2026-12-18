@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Self
 
 from verikyb.config import Thresholds, load_policy_corpus, load_thresholds
+from verikyb.ingestion.pii import PiiMasker
 from verikyb.rag.corpus import load_policy_chunks
 from verikyb.rag.evidence_index import EvidenceIndex, EvidenceSearch
 from verikyb.rag.hybrid import Encoders, FastEmbedEncoders
@@ -86,6 +87,11 @@ class Services:
         if self.evidence_search is None:
             self.evidence_search = EvidenceIndex(self.encoders)
         return self.evidence_search
+
+    @cached_property
+    def pii(self) -> PiiMasker:
+        """Masks personal data before model calls and in log lines, at the configured score."""
+        return PiiMasker(self.thresholds.guardrails.pii_score)
 
     @cached_property
     def encoders(self) -> Encoders:
