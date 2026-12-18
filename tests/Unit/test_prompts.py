@@ -8,9 +8,10 @@ from verikyb.llm.prompts import load_prompt, prompt_messages
 PROMPTS = sorted(entry.name.removesuffix(".md") for entry in files("verikyb.llm.prompts").iterdir() if entry.name.endswith(".md"))
 
 
-def test_the_phase_2_prompts_are_all_there() -> None:
+def test_every_prompt_is_accounted_for() -> None:
     assert PROMPTS == [
         "adverse_media",
+        "chat",
         "document_extraction",
         "entity_adjudication",
         "questionnaire",

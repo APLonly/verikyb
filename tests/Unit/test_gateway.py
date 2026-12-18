@@ -203,3 +203,25 @@ def test_no_model_id_is_written_in_the_code(config_dir: Path) -> None:
 
 def test_importing_litellm_does_not_load_a_developers_env_file() -> None:
     assert os.environ["LITELLM_MODE"] != "DEV"
+
+
+CHAT_CHAIN = ["chat", "chat-2", "chat-3", "chat-4", "chat-local"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("failed", range(len(CHAT_CHAIN)))
+async def test_a_chat_answer_streams_in_pieces_and_falls_back_before_the_first(fake_gateway: Callable[..., LLMGateway], failed: int) -> None:
+    gateway = fake_gateway(failing=frozenset(CHAT_CHAIN[:failed]))
+
+    pieces = [piece async for piece in gateway.stream(ModelTask.CHAT, PROMPT)]
+
+    assert "".join(pieces) == CHAT_CHAIN[failed]
+    assert all(pieces)  # no empty pieces
+
+
+@pytest.mark.anyio
+async def test_a_chat_with_every_route_down_is_unavailable(fake_gateway: Callable[..., LLMGateway]) -> None:
+    gateway = fake_gateway(failing=frozenset(CHAT_CHAIN))
+
+    with pytest.raises(LLMUnavailableError, match="no chat model answered"):
+        [piece async for piece in gateway.stream(ModelTask.CHAT, PROMPT)]
