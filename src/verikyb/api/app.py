@@ -13,9 +13,12 @@ from fastapi.responses import JSONResponse
 
 from verikyb import __version__
 from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
-from verikyb.api.routes import customers, health, requests
+from verikyb.api.routes import chat, customers, health, requests
 from verikyb.api.worker import Worker
-from verikyb.llm.gateway import LLM
+from verikyb.chat.assistant import ChatAssistant
+from verikyb.chat.history import ChatHistory
+from verikyb.guardrails.injection import PatternDetector
+from verikyb.llm.gateway import LLM, StreamingLLM
 from verikyb.services import Services
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.news import NewsSearch
@@ -27,12 +30,22 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with open_pipeline(settings or get_settings(), llm=llm, services=services, news=news, today=today) as pipeline:
-            app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
-            try:
-                yield
-            finally:
-                await app.state.worker.stop()
+        resolved = settings or get_settings()
+        shared = services or Services.from_settings(resolved)  # the chat's evidence search shares the pipeline's models
+        try:
+            async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
+                history = ChatHistory(resolved.state_dir / "chat.sqlite")
+                chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
+                app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
+                app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, PatternDetector())
+                try:
+                    yield
+                finally:
+                    await app.state.worker.stop()
+                    history.close()
+        finally:
+            if services is None:  # what this opened, it closes; the caller closes its own
+                await shared.aclose()
 
     app = FastAPI(title="VeriKYB API", version=__version__, lifespan=lifespan)
     if settings is not None:  # the routes read these settings too, not the environment's
@@ -40,6 +53,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     app.include_router(health.router)
     app.include_router(requests.router)
     app.include_router(customers.router)
+    app.include_router(chat.router)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, error: NotFoundError) -> JSONResponse:

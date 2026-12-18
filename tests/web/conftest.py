@@ -17,7 +17,7 @@ from verikyb.settings import Settings, SourceMode
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 
-from ..integration.conftest import ROOT, TODAY, NoGuidance, NoModel
+from ..integration.conftest import ROOT, TODAY, InScope, NoGuidance, NoModel
 
 WEB_SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)  # the test client speaks plain HTTP
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
@@ -33,6 +33,7 @@ def api(api_settings: Settings) -> Iterator[ApiClient]:
     """The client, with no one acting, on the real API opened as uvicorn would open it."""
     services = Services.from_settings(api_settings)
     services.policy_search = NoGuidance()
+    services.evidence_search = InScope()
     with TestClient(create_api(api_settings, llm=NoModel(), services=services, today=TODAY)) as http:
         yield ApiClient(http)
         http.portal.call(services.aclose)

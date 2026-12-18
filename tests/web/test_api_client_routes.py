@@ -3,7 +3,7 @@ checks the contract between the two sides, route by route."""
 
 import pytest
 
-from verikyb.models import DecisionOutcome, Persona, RequestStatus, RiskLevel
+from verikyb.models import ChatMessage, DecisionOutcome, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.web.api_client import ApiClient, ApiRejectedError
 
 from .conftest import finished as _finished
@@ -28,6 +28,9 @@ ROUTES = {
     ("GET", "/requests/{request_id}/report.pdf"): "report_pdf",
     ("GET", "/requests/{request_id}/profile"): "profile",
     ("GET", "/requests/{request_id}/concentration"): "concentration",
+    ("GET", "/requests/{request_id}/chat/{workspace}/{tab}"): "chat_thread",
+    ("POST", "/requests/{request_id}/chat/{workspace}/{tab}"): "ask",
+    ("GET", "/requests/{request_id}/chat/{workspace}/{tab}/{message_id}/answer"): "answer",
 }
 
 
@@ -130,3 +133,22 @@ def test_a_missing_request_is_rejected_with_the_apis_reason(api: ApiClient) -> N
         list(api.acting_as("analyst-1", Persona.ANALYST).events("KYB-99"))
 
     assert (raised.value.status_code, raised.value.reason) == (404, "no request KYB-99")
+
+
+def test_the_chat_asks_and_streams_its_stored_answer(api: ApiClient) -> None:
+    analyst = api.acting_as("analyst-1", Persona.ANALYST)
+    analyst.create_request("Calder & Finch Payments Ltd", "GB", "99000105")
+    _finished(analyst, "KYB-01")
+
+    thread = analyst.chat_thread("KYB-01", Workspace.CUSTOMER, Tab.PROFILE)
+    question = analyst.ask("KYB-01", Workspace.CUSTOMER, Tab.PROFILE, "Who are the directors?")
+    parts = list(analyst.answer("KYB-01", Workspace.CUSTOMER, Tab.PROFILE, question.message_id))
+    replayed = list(analyst.answer("KYB-01", Workspace.CUSTOMER, Tab.PROFILE, question.message_id))
+
+    assert (thread.messages, len(thread.suggestions)) == ([], 3)
+    stored = parts[-1]
+    assert isinstance(stored, ChatMessage)
+    assert stored.reply_to == question.message_id
+    assert stored.evidence_ids  # no streaming model here: the closest evidence, cited
+    assert replayed == [stored]
+    assert [m.message_id for m in analyst.chat_thread("KYB-01", Workspace.CUSTOMER, Tab.PROFILE).messages] == [question.message_id, stored.message_id]

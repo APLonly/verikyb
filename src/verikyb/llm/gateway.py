@@ -10,7 +10,7 @@ import os
 from collections.abc import AsyncIterator
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol, Self
+from typing import Any, Protocol, Self, runtime_checkable
 
 import openai
 from litellm import RouterRateLimitError, model_cost
@@ -93,6 +93,7 @@ class LLM(Protocol):
     ) -> LLMResult: ...
 
 
+@runtime_checkable
 class StreamingLLM(Protocol):
     """A model whose answer arrives in pieces as it is written: what the chat depends on."""
 

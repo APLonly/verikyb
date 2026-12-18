@@ -9,6 +9,7 @@ reason in words a person can act on. An answer that does not fit the shared mode
 one side or the other and fails loudly, as a ValidationError.
 """
 
+import json
 import re
 from collections.abc import Generator, Iterator
 from typing import Any, Self, cast
@@ -18,10 +19,10 @@ import httpx
 from flask import current_app
 from pydantic import TypeAdapter
 
-from verikyb.api.schemas import HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
+from verikyb.api.schemas import ChatThread, HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
-from verikyb.models import AuditEvent, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel
+from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.reports.render import ReportView
 from verikyb.settings import Settings
 
@@ -109,6 +110,24 @@ class ApiClient:
         named = re.search(r'filename="([^"]+)"', response.headers.get("content-disposition", ""))
         return response.content, named.group(1) if named else f"{request_id}-due-diligence.pdf"
 
+    def chat_thread(self, request_id: str, workspace: Workspace, tab: Tab) -> ChatThread:
+        return ChatThread.model_validate_json(self._call("GET", _path("requests", request_id, "chat", workspace, tab)).content)
+
+    def answer(self, request_id: str, workspace: Workspace, tab: Tab, message_id: str) -> Iterator[str | ChatMessage]:
+        """The answer's pieces as they are written, then the answer as stored, which ends the
+        stream and can differ from the pieces. A stream that fails, or ends before the stored
+        answer, is ApiUnavailableError."""
+        path = _path("requests", request_id, "chat", workspace, tab, message_id, "answer")
+        for event, data in self._stream(path):
+            if event == "token":
+                yield str(json.loads(data))
+            elif event == "answer":
+                yield ChatMessage.model_validate_json(data)
+                return
+            elif event == "error":
+                raise ApiUnavailableError(f"GET {path}: {json.loads(data)}")
+        raise ApiUnavailableError(f"GET {path} ended before the stored answer")
+
     # Acting
 
     def create_request(self, customer_name: str, jurisdiction: str, company_number: str | None = None, documents: list[Document] | None = None) -> RequestDetail:
@@ -136,6 +155,10 @@ class ApiClient:
     def confirm_entity(self, request_id: str, company_number: str | None) -> RequestDetail:
         """One of the companies offered, or None for none of them; the agents then carry on."""
         return self._detail("POST", _path("requests", request_id, "entity"), json={"company_number": company_number})
+
+    def ask(self, request_id: str, workspace: Workspace, tab: Tab, question: str) -> ChatMessage:
+        """Saves the question; its answer streams from `answer`."""
+        return ChatMessage.model_validate_json(self._call("POST", _path("requests", request_id, "chat", workspace, tab), json={"question": question}).content)
 
     def retry(self, request_id: str) -> RequestDetail:
         return self._detail("POST", _path("requests", request_id, "retry"))

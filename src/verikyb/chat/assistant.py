@@ -15,9 +15,11 @@ evidence the open tab cites, citing it, and refusing otherwise.
    lists the closest evidence and says so.
 
 The stored answer is the last thing yielded, and can differ from what was streamed. A question
-already answered gets its stored answer again, with no second model call.
+already answered gets its stored answer again, with no second model call; one being answered
+makes a second asker wait for that answer rather than start another.
 """
 
+import asyncio
 import logging
 import re
 import uuid
@@ -65,8 +67,9 @@ def asks_for_decision(question: str) -> bool:
 
 
 class ChatAssistant:
-    def __init__(self, llm: StreamingLLM, search: EvidenceSearch, history: ChatHistory, injection: InjectionDetector, injection_score: float = INJECTION_SCORE) -> None:
-        self._llm = llm
+    def __init__(self, llm: StreamingLLM | None, search: EvidenceSearch, history: ChatHistory, injection: InjectionDetector, injection_score: float = INJECTION_SCORE) -> None:
+        self._llm = llm  # None: no model that streams, so answers list the closest evidence
+        self._answering: dict[str, asyncio.Lock] = {}  # question ID -> held while it is answered
         self._search = search
         self._injection = injection
         self._injection_score = injection_score
@@ -76,6 +79,16 @@ class ChatAssistant:
         """Yields the reply in pieces as it is written, then the answer as stored."""
         if question.role is not ChatRole.USER or question.request_id != case.request.request_id:
             raise ValueError(f"{question.message_id} is not a question about {case.request.request_id}")
+        lock = self._answering.setdefault(question.message_id, asyncio.Lock())
+        try:
+            async with lock:
+                async for item in self._answer(case, question, content):
+                    yield item
+        finally:
+            if not lock.locked():
+                self._answering.pop(question.message_id, None)
+
+    async def _answer(self, case: CaseState, question: ChatMessage, content: dict[str, Any]) -> AsyncIterator[str | ChatMessage]:
         if stored := self.history.answer_to(question.message_id):
             yield stored
             return
@@ -86,6 +99,8 @@ class ChatAssistant:
             text = ""
             if found:
                 try:
+                    if self._llm is None:
+                        raise LLMUnavailableError("no chat model that streams is configured")
                     async for piece in self._llm.stream(ModelTask.CHAT, self._messages(question, content, found)):
                         text += piece
                         yield piece
