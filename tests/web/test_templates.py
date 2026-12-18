@@ -137,7 +137,9 @@ def test_the_workspace_renders_every_case_file_on_every_tab(app: Flask, name: st
     assert html.count('aria-current="page"') == 1
     if tab == "questionnaire":
         assert html.count('<tr id="answer-') == len(QUESTIONNAIRE.questions)
-        assert html.count("Not answered yet.") == len(QUESTIONNAIRE.questions) - len(case.answers)
+        valued = {a.question_id for a in case.answers if a.value is not None}  # an answer the customer must give has none
+        assert html.count("Not answered yet.") == len(QUESTIONNAIRE.questions) - len(valued)
+        assert f"{len(valued)} of {len(QUESTIONNAIRE.questions)} questions answered" in html
         assert all(str(escape(a.value)) in html for a in case.answers if a.value)
 
 

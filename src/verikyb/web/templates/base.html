@@ -54,10 +54,28 @@
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
     {% endfor %}
+    <div id="htmx-error" class="alert alert-danger" role="alert" hidden></div>
     {% block content %}{% endblock %}
   </main>
   <footer class="border-top py-3 small text-body-secondary">
     <div class="container">This is a portfolio (poc) project, not legal or compliance advice.</div>
   </footer>
+  <script>
+    // An HTMX request that fails swaps nothing (an expired form, the API down), so the person would
+    // see nothing happen: say so here, in the error page's own words when the server sent one.
+    // textContent, never innerHTML: the answer is shown as text.
+    (() => {
+      const notice = document.getElementById("htmx-error");
+      const show = (text) => { notice.textContent = text; notice.hidden = false; notice.scrollIntoView({ block: "nearest" }); };
+      document.addEventListener("htmx:beforeRequest", () => { notice.hidden = true; });
+      document.addEventListener("htmx:responseError", (event) => {
+        const page = new DOMParser().parseFromString(event.detail.xhr.responseText, "text/html");
+        const title = page.getElementById("error-title");
+        const message = title && title.nextElementSibling;
+        show(title ? `${title.textContent}: ${message ? message.textContent : ""}` : `The page could not be updated (HTTP ${event.detail.xhr.status}). Reload it and try again.`);
+      });
+      document.addEventListener("htmx:sendError", () => show("The page could not be updated: the server could not be reached. Reload it and try again."));
+    })();
+  </script>
 </body>
 </html>
