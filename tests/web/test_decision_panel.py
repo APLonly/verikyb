@@ -3,13 +3,11 @@ actions reach the API and come back to the tab with what happened, a high-risk a
 a second reviewer, and the PDF downloads through the UI."""
 
 import re
-from collections.abc import Iterator
 
 import pytest
 from flask import Flask, render_template
 from flask.testing import FlaskClient
 from flask_login import login_user
-from pydantic import SecretStr
 from werkzeug.test import TestResponse
 
 from verikyb.agents.runner import NONE_OF_THESE
@@ -17,17 +15,14 @@ from verikyb.api.schemas import QuestionView
 from verikyb.config import load_questionnaire
 from verikyb.models import Persona, RiskLevel
 from verikyb.reports.render import report_view
-from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.due_diligence import TABS
 from verikyb.web.users import DEMO_USERS
 
-from .conftest import finished
+from .conftest import WEB_SETTINGS, csrf_token, finished, sign_in
 from .export_cases import CASES, ExportedCase
 
-SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)
-TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
 QUESTIONNAIRE = load_questionnaire(CASES.parents[2] / "config")
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")  # runs to the reviewer's decision
 ARDENT = ("Ardent Freight Services Ltd", "GB", "99000101")  # pauses for the analyst to pick the company
@@ -57,7 +52,7 @@ def _actions(panel: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 def app() -> Flask:
-    return create_app(SETTINGS)
+    return create_app(WEB_SETTINGS)
 
 
 def _render(app: Flask, exported: ExportedCase, user_id: str, tab: str = "summary") -> str:
@@ -159,12 +154,6 @@ def test_a_running_request_offers_no_form_and_the_pdf_only_once_written(app: Fla
 
 
 @pytest.fixture
-def web(api: ApiClient) -> Iterator[FlaskClient]:
-    with create_app(SETTINGS, api_client=api).test_client() as client:
-        yield client
-
-
-@pytest.fixture
 def waiting(api: ApiClient) -> ApiClient:
     """KYB-01, Calder & Finch, run by analyst-1 to the reviewer's decision."""
     analyst = api.acting_as("analyst-1", Persona.ANALYST)
@@ -173,20 +162,9 @@ def waiting(api: ApiClient) -> ApiClient:
     return api
 
 
-def _token(web: FlaskClient) -> str:
-    found = TOKEN.search(web.get("/login").text)
-    assert found
-    return found.group(1)
-
-
-def _as(web: FlaskClient, user_id: str) -> FlaskClient:
-    assert web.post("/login", data={"user_id": user_id, "csrf_token": _token(web)}).status_code == 302
-    return web
-
-
 def _post(web: FlaskClient, action: str, tab: str = "summary", **form: str) -> TestResponse:
     """Posts a panel form and follows it back: the response is the page with its message."""
-    posted = web.post(f"/due-diligence/KYB-01/{action}", data={**form, "tab": tab, "csrf_token": _token(web)})
+    posted = web.post(f"/due-diligence/KYB-01/{action}", data={**form, "tab": tab, "csrf_token": csrf_token(web)})
     assert posted.status_code == 302, posted.text
     assert posted.headers["Location"] == f"/due-diligence/KYB-01/{tab if tab in TABS else 'summary'}"
     return web.get(posted.headers["Location"])
@@ -199,7 +177,7 @@ def _suggested(api: ApiClient) -> RiskLevel:
 
 
 def test_a_decision_is_submitted_and_the_page_comes_back_to_its_tab(web: FlaskClient, waiting: ApiClient) -> None:
-    page = _post(_as(web, "reviewer-1"), "decision", tab="report", outcome="reject", risk_level=_suggested(waiting))
+    page = _post(sign_in(web, "reviewer-1"), "decision", tab="report", outcome="reject", risk_level=_suggested(waiting))
 
     assert "Decision submitted." in page.text
     assert "<strong>Reject</strong>" in _panel(page.text)
@@ -209,17 +187,17 @@ def test_a_decision_is_submitted_and_the_page_comes_back_to_its_tab(web: FlaskCl
 
 def test_a_high_risk_approval_asks_for_a_second_reviewer(web: FlaskClient, waiting: ApiClient) -> None:
     reason = {} if _suggested(waiting) is RiskLevel.HIGH else {"override_reason": "Owners abroad"}
-    _as(web, "reviewer-1")
+    sign_in(web, "reviewer-1")
 
     approved = _post(web, "decision", outcome="approve", risk_level="high", **reason)
 
     assert "Approval at high risk recorded. It is not submitted yet: a second, different reviewer must sign it off." in approved.text
     assert "You made this decision" in _panel(approved.text)
-    sent_back = _post(_as(web, "reviewer-2"), "second-review", approve="no", reason="The owners are not verified")
+    sent_back = _post(sign_in(web, "reviewer-2"), "second-review", approve="no", reason="The owners are not verified")
     assert "Sent back: the request waits for a new review." in sent_back.text
     assert "Sent back by reviewer-2: The owners are not verified" in _panel(sent_back.text)
-    _post(_as(web, "reviewer-1"), "decision", outcome="approve", risk_level="high", **reason)
-    signed = _post(_as(web, "reviewer-2"), "second-review", approve="yes")
+    _post(sign_in(web, "reviewer-1"), "decision", outcome="approve", risk_level="high", **reason)
+    signed = _post(sign_in(web, "reviewer-2"), "second-review", approve="yes")
     assert "Signed off: the decision is submitted." in signed.text
     assert "signed off by reviewer-2" in _panel(signed.text)
 
@@ -232,7 +210,7 @@ def test_a_high_risk_approval_asks_for_a_second_reviewer(web: FlaskClient, waiti
     ],
 )
 def test_an_incomplete_decision_is_refused_before_the_api_is_asked(web: FlaskClient, waiting: ApiClient, form: dict[str, str], message: str) -> None:
-    page = _post(_as(web, "reviewer-1"), "decision", **form)
+    page = _post(sign_in(web, "reviewer-1"), "decision", **form)
 
     assert message in page.text
     assert "decision_submitted" not in {e.action for e in waiting.acting_as("reviewer-1", Persona.REVIEWER).audit("KYB-01")}
@@ -240,10 +218,10 @@ def test_an_incomplete_decision_is_refused_before_the_api_is_asked(web: FlaskCli
 
 def test_the_apis_refusal_comes_back_as_the_message(web: FlaskClient, waiting: ApiClient) -> None:
     other = next(level for level in RiskLevel if level is not _suggested(waiting))
-    _as(web, "reviewer-1")
+    sign_in(web, "reviewer-1")
 
     override = _post(web, "decision", outcome="reject", risk_level=other)
-    retried = _post(_as(web, "analyst-1"), "retry")
+    retried = _post(sign_in(web, "analyst-1"), "retry")
 
     assert "Not done: overriding the suggested risk level needs a reason" in override.text
     assert "Not done: KYB-01 has not stopped: it is waiting for human_review" in retried.text
@@ -251,9 +229,9 @@ def test_the_apis_refusal_comes_back_as_the_message(web: FlaskClient, waiting: A
 
 
 def test_the_tab_to_come_back_to_can_only_be_a_tab(web: FlaskClient, waiting: ApiClient) -> None:
-    _as(web, "reviewer-1")
+    sign_in(web, "reviewer-1")
 
-    posted = web.post("/due-diligence/KYB-01/retry", data={"tab": "https://evil.example/", "csrf_token": _token(web)})
+    posted = web.post("/due-diligence/KYB-01/retry", data={"tab": "https://evil.example/", "csrf_token": csrf_token(web)})
 
     assert posted.headers["Location"] == "/due-diligence/KYB-01/summary"
 
@@ -262,7 +240,7 @@ def test_a_flag_is_cleared_with_its_reason(web: FlaskClient, waiting: ApiClient)
     reviewer = waiting.acting_as("reviewer-1", Persona.REVIEWER)
     flag = reviewer.request("KYB-01").case.flags[0]
 
-    page = _post(_as(web, "reviewer-1"), f"flags/{flag.flag_id}/clear", reason="Explained by the customer")
+    page = _post(sign_in(web, "reviewer-1"), f"flags/{flag.flag_id}/clear", reason="Explained by the customer")
 
     assert "Flag cleared, with its reason." in page.text
     assert next(f for f in reviewer.request("KYB-01").case.flags if f.flag_id == flag.flag_id).cleared_reason == "Explained by the customer"
@@ -272,7 +250,7 @@ def test_the_company_is_confirmed_or_none_of_them_but_never_by_a_missing_choice(
     analyst = api.acting_as("analyst-1", Persona.ANALYST)
     analyst.create_request(*ARDENT)
     finished(analyst, "KYB-01")
-    _as(web, "analyst-1")
+    sign_in(web, "analyst-1")
 
     missing = _post(web, "entity")
     assert "Not done: Choose one of the companies, or none of them." in missing.text
@@ -290,7 +268,7 @@ def test_the_company_is_confirmed_or_none_of_them_but_never_by_a_missing_choice(
 
 
 def test_the_pdf_downloads_through_the_ui_under_the_apis_name(web: FlaskClient, waiting: ApiClient) -> None:
-    pdf = _as(web, "admin-1").get("/due-diligence/KYB-01/report.pdf")
+    pdf = sign_in(web, "admin-1").get("/due-diligence/KYB-01/report.pdf")
 
     assert pdf.status_code == 200
     assert pdf.mimetype == "application/pdf"
@@ -305,7 +283,7 @@ def test_before_the_report_is_written_there_is_no_pdf_and_the_page_says_why(web:
     analyst.create_request(*ARDENT)
     finished(analyst, "KYB-01")
 
-    pdf = _as(web, "analyst-1").get("/due-diligence/KYB-01/report.pdf")
+    pdf = sign_in(web, "analyst-1").get("/due-diligence/KYB-01/report.pdf")
     tab = web.get("/due-diligence/KYB-01/report").text
 
     assert pdf.status_code == 409

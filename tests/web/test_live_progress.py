@@ -10,19 +10,15 @@ import httpx
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from pydantic import SecretStr
 
 from verikyb.api.worker import STEP_LABELS
 from verikyb.models import Persona
-from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.sse import sse
 
-from .conftest import finished
+from .conftest import WEB_SETTINGS, finished, sign_in
 
-SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)
-TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")  # runs to the reviewer's decision
 STEP = 'event: step\ndata: {"kind":"step","label":"Request accepted","at":"2026-12-16T09:00:00Z","step":"intake"}\n\n'
 
@@ -39,20 +35,13 @@ def _events(body: str) -> list[tuple[str, str]]:
     return parsed
 
 
-def _sign_in(web: FlaskClient, user_id: str = "reviewer-1") -> FlaskClient:
-    found = TOKEN.search(web.get("/login").text)
-    assert found
-    assert web.post("/login", data={"user_id": user_id, "csrf_token": found.group(1)}).status_code == 302
-    return web
-
-
 def _on(transport: httpx.MockTransport) -> Flask:
-    return create_app(SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=transport)))
+    return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=transport)))
 
 
 def _follow(app: Flask, request_id: str = "KYB-01") -> list[tuple[str, str]]:
     with app.test_client() as web:
-        answer = _sign_in(web).get(f"/due-diligence/{request_id}/events")
+        answer = sign_in(web, "reviewer-1").get(f"/due-diligence/{request_id}/events")
     assert answer.status_code == 200
     assert answer.mimetype == "text/event-stream"
     assert answer.headers["Cache-Control"] == "no-cache"
@@ -85,9 +74,9 @@ def test_an_event_name_is_one_line(name: str) -> None:
 
 
 @pytest.fixture
-def web(api: ApiClient) -> Iterator[FlaskClient]:
-    with create_app(SETTINGS, api_client=api).test_client() as client:
-        yield _sign_in(client)
+def web(web: FlaskClient) -> FlaskClient:
+    """Signed in as a reviewer, who may follow any request."""
+    return sign_in(web, "reviewer-1")
 
 
 def test_each_step_reaches_the_page_as_it_finishes_and_the_stream_ends_with_done(web: FlaskClient, api: ApiClient) -> None:
@@ -173,7 +162,7 @@ def test_when_the_browser_goes_away_the_stream_from_the_api_is_closed() -> None:
 
     app = _on(httpx.MockTransport(lambda _: httpx.Response(200, stream=Endless(), headers={"content-type": "text/event-stream"})))
     with app.test_client() as web:
-        answer = _sign_in(web).get("/due-diligence/KYB-01/events", buffered=False)
+        answer = sign_in(web, "reviewer-1").get("/due-diligence/KYB-01/events", buffered=False)
         assert next(answer.response).startswith(b"event: step\n")  # type: ignore[call-overload]
         assert closed == []
 
