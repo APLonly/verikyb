@@ -12,6 +12,7 @@ from typing import Self
 
 from verikyb.config import Thresholds, load_policy_corpus, load_thresholds
 from verikyb.rag.corpus import load_policy_chunks
+from verikyb.rag.evidence_index import EvidenceIndex, EvidenceSearch
 from verikyb.rag.hybrid import Encoders, FastEmbedEncoders
 from verikyb.rag.retriever import PolicyIndex, PolicySearch
 from verikyb.settings import Settings
@@ -34,6 +35,7 @@ class Services:
     gleif: GleifClient
     edgar: EdgarClient
     policy_search: PolicySearch | None = field(default=None, repr=False)
+    evidence_search: EvidenceSearch | None = field(default=None, repr=False)
     sanctions_index: SanctionsIndex | None = field(default=None, repr=False)
     sanctions_coverage: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())  # (lists searched, lists missing)
 
@@ -76,6 +78,14 @@ class Services:
             chunks = load_policy_chunks(load_policy_corpus(self.settings.config_dir), root=Path())
             self.policy_search = PolicyIndex(chunks, self.encoders)
         return self.policy_search
+
+    @property
+    def evidence(self) -> EvidenceSearch:
+        """The chat's search over each request's evidence, within the open tab's scope; records are
+        embedded as searches first need them."""
+        if self.evidence_search is None:
+            self.evidence_search = EvidenceIndex(self.encoders)
+        return self.evidence_search
 
     @cached_property
     def encoders(self) -> Encoders:
