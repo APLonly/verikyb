@@ -3,6 +3,17 @@
 
 {% block title %}{{ detail.case.request.customer_name }} · VeriKYB{% endblock %}
 
+{# The graph and chart libraries, pinned and integrity-checked, on customer pages only. #}
+{% block head %}
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.34.3/dist/cytoscape.min.js"
+          integrity="sha384-qPKQxl9uMXOw7vSTUDAnpUilhLuulovw6P5Z4db4bqxW5VhumS7przEmHX0iM0Oc"
+          crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+          integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"
+          crossorigin="anonymous" defer></script>
+  <script src="{{ url_for('static', filename='customers.js') }}" defer></script>
+{% endblock %}
+
 {% block request_header %}{% include "_request_status.html" %}{% endblock %}
 
 {% block content %}

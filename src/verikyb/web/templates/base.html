@@ -14,6 +14,8 @@
   <script src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/dist/sse.min.js"
           integrity="sha384-A986SAtodyH8eg8x8irJnYUk7i9inVQqYigD6qZ9evobksGNIXfeFvDwLSHcp31N"
           crossorigin="anonymous" defer></script>
+  {# A page's own scripts, after htmx: deferred scripts run in order. #}
+  {% block head %}{% endblock %}
 </head>
 {% from "_macros.html" import csrf_field, htmx_csrf %}
 {# Every request HTMX makes carries the CSRF token as a header; every form that posts carries it as a field. #}

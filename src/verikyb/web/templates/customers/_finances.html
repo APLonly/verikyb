@@ -3,8 +3,20 @@
    filing does not give is missing, never 0; a ratio whose inputs are missing is missing too. #}
 {% from "_macros.html" import figure, label %}
 
-{% macro figures_table(periods, caption) %}
-  <table class="table table-sm small align-top">
+{# A chart, drawn by customers.js from the data the view worked out (web/charts.py): a gap where a
+   value is missing. The table beside it holds the same numbers, and what the chart leaves out. #}
+{% macro chart(kind, data, description, table_id) %}
+  {% if data %}
+    <canvas class="mb-2" role="img" aria-label="{{ description }} The table below has the same numbers." aria-describedby="{{ table_id }}"
+            data-kind="{{ kind }}" data-chart='{{ data | tojson }}'></canvas>
+    {% if data.get("not_filed") %}<p class="form-text mb-1">Not drawn, as no period gives it: {{ data.not_filed | join(", ") }}.</p>{% endif %}
+    {% if data.get("not_computed") %}<p class="form-text mb-1">Not drawn, as no period's figures allow it: {{ data.not_computed | join(", ") }}.</p>{% endif %}
+    {% if data.get("left_out") %}<p class="form-text mb-1">Not drawn, as filed in another currency than {{ data.currency }}: {{ data.left_out | join(", ") }}.</p>{% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% macro figures_table(periods, caption, table_id) %}
+  <table class="table table-sm small align-top" id="{{ table_id }}">
     <caption>{{ caption }} Newest period first; under each figure, the element it was filed as.</caption>
     <thead>
       <tr><th scope="col">Figure</th>{% for year in periods %}<th scope="col">{{ year.period_end }} <span class="text-body-secondary">({{ year.currency }})</span></th>{% endfor %}</tr>
@@ -26,13 +38,15 @@
 {% if years %}
   <section class="mb-4" aria-labelledby="figures-title">
     <h2 id="figures-title" class="h6 text-uppercase text-body-secondary">Figures</h2>
-    {{ figures_table(years, "Reported figures.") }}
+    {{ chart("figures", figures_chart, "Revenue, operating profit, net income and equity by period, oldest first.", "figures-table") }}
+    {{ figures_table(years, "Reported figures.", "figures-table") }}
   </section>
 
   <section class="mb-4" aria-labelledby="ratios-title">
     <h2 id="ratios-title" class="h6 text-uppercase text-body-secondary">Ratios</h2>
     {% if ratios %}
-      <table class="table table-sm small">
+      {{ chart("ratios", ratios_chart, "The ratios by period, oldest first: multiples on the left axis, percentages on the right.", "ratios-table") }}
+      <table class="table table-sm small" id="ratios-table">
         <caption>Computed from the figures above, newest period first.</caption>
         <thead>
           <tr><th scope="col">Period end</th><th scope="col">Current ratio</th><th scope="col">Debt to equity</th><th scope="col">Operating margin</th><th scope="col">Net margin</th><th scope="col">Revenue growth</th></tr>
@@ -64,6 +78,6 @@
 {% if parent_years %}
   <section aria-labelledby="parent-title">
     <h2 id="parent-title" class="h6 text-uppercase text-body-secondary">US-listed parent (SEC EDGAR)</h2>
-    {{ figures_table(parent_years, "The parent's consolidated figures.") }}
+    {{ figures_table(parent_years, "The parent's consolidated figures.", "parent-table") }}
   </section>
 {% endif %}
