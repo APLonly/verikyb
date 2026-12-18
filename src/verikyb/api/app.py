@@ -19,6 +19,7 @@ from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
 from verikyb.ingestion.pii import mask_logs
 from verikyb.llm.gateway import LLM, StreamingLLM
+from verikyb.observability.tracing import configure_tracing, reset_tracing
 from verikyb.services import Services
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.news import NewsSearch
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
         resolved = settings or get_settings()
         shared = services or Services.from_settings(resolved)  # the chat's evidence search shares the pipeline's models
         mask_logs(shared.pii)  # every log line, uvicorn's included, at any level
+        configure_tracing(resolved)  # to Langfuse with both keys; nowhere without them
         try:
             async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
                 history = ChatHistory(resolved.state_dir / "chat.sqlite")
@@ -45,6 +47,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                     await app.state.worker.stop()
                     history.close()
         finally:
+            reset_tracing()  # sends what is pending
             if services is None:  # what this opened, it closes; the caller closes its own
                 await shared.aclose()
 

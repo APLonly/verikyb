@@ -82,6 +82,10 @@ class OwnershipThresholds(DomainModel):
 
 class Budgets(DomainModel):
     screening_tool_calls: int = Field(gt=0)
+    run_tokens: int = Field(gt=0)  # input and output tokens, over every model call of one run
+    run_llm_calls: int = Field(gt=0)
+    run_tool_calls: int = Field(gt=0)
+    run_seconds: float = Field(gt=0)
 
 
 class Guardrails(DomainModel):

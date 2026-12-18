@@ -1,0 +1,70 @@
+"""What one run of the agents uses, and the budget it must stay within.
+
+A run puts a `RunUsage` in a context variable; the LLM gateway and the toolbox charge each call to
+it. Past the budget a call is refused as if the model or the source were unavailable, so every step
+degrades the way it already does (it falls back to code, or records the source as unavailable)
+instead of failing the run, and the reason ("the run's budget of 150 tool calls is spent") reaches
+the case's list of what could not be done. A run that outlasts its time is stopped, and can be run
+again from where it stopped.
+
+The budget counts LLM calls as well as tokens: a provider that reports no usage would otherwise
+never reach the token budget. Calls outside a run, such as the chat's, are not charged here.
+"""
+
+import time
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import Any
+
+from verikyb.config import Budgets
+
+
+@dataclass
+class RunUsage:
+    budget: Budgets
+    llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    unreported_calls: int = 0  # calls whose provider reported no token usage
+    cost_usd: float = 0.0
+    unpriced_calls: int = 0  # calls whose cost is unknown: the total is a floor, not the cost
+    tools: list[str] = field(default_factory=list)  # MCP tools called, in order
+    started: float = field(default_factory=time.monotonic)
+
+    def llm_refusal(self) -> str | None:
+        """Why the run may make no more model calls, or None."""
+        if self.input_tokens + self.output_tokens >= self.budget.run_tokens:
+            return f"the run's budget of {self.budget.run_tokens:,} tokens is spent"
+        if self.llm_calls >= self.budget.run_llm_calls:
+            return f"the run's budget of {self.budget.run_llm_calls} model calls is spent"
+        return None
+
+    def tool_refusal(self) -> str | None:
+        if len(self.tools) >= self.budget.run_tool_calls:
+            return f"the run's budget of {self.budget.run_tool_calls} tool calls is spent"
+        return None
+
+    def add_llm(self, input_tokens: int | None, output_tokens: int | None, cost: float | None) -> None:
+        self.llm_calls += 1
+        self.input_tokens += input_tokens or 0
+        self.output_tokens += output_tokens or 0
+        self.unreported_calls += input_tokens is None and output_tokens is None
+        self.cost_usd += cost or 0.0
+        self.unpriced_calls += cost is None
+
+    def summary(self) -> dict[str, Any]:
+        """What the audit log keeps: unknown costs and token counts are counted, never shown as 0."""
+        return {
+            "seconds": round(time.monotonic() - self.started, 2),
+            "llm_calls": self.llm_calls,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "calls_without_token_counts": self.unreported_calls,
+            "cost_usd": round(self.cost_usd, 6),
+            "calls_without_cost": self.unpriced_calls,
+            "tool_calls": len(self.tools),
+            "tools": self.tools,
+        }
+
+
+RUN_USAGE: ContextVar[RunUsage | None] = ContextVar("run_usage", default=None)

@@ -44,6 +44,16 @@ ownership:
 
 budgets:
   screening_tool_calls: 30  # the screening agent's tool loop stops here; unscreened parties are then screened in code
+  # One run of the agents (a new request, a resumed or retried one). Past a budget, model calls and
+  # tool calls are refused as if unavailable, and every step degrades the way it already does; past
+  # the time, the run stops and can be run again. Measured on the 16 demo companies offline: at most 13
+  # tool calls a run, and the screening agent's loop adds at most 30 (its own budget above), so about 45
+  # by design: 100 leaves twice that, and stops a loop that runs away. Model calls: one per document
+  # (two if a vision model fails), the screening loop's, one per news article and a few more.
+  run_tokens: 400000
+  run_llm_calls: 80
+  run_tool_calls: 100
+  run_seconds: 900
 
 guardrails:
   # Presidio's score at or above which an identifier or contact detail is masked before a model or a

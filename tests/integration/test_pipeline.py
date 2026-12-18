@@ -52,7 +52,8 @@ def _pipeline(settings: Settings, services: Services, llm: Any = None) -> Any:
 
 
 def _actions(pipeline: Pipeline, request_id: str) -> list[str]:
-    return [event.action for event in pipeline.deps.audit.events(request_id)]
+    """The trail of what happened, without the usage each run records."""
+    return [event.action for event in pipeline.deps.audit.events(request_id) if event.action != "run_usage"]
 
 
 @pytest.mark.anyio
@@ -81,6 +82,7 @@ async def test_request_pauses_for_review_and_resumes_to_a_decision(settings: Set
         actions = _actions(pipeline, case.request.request_id)
         assert (actions[0], actions[-1]) == ("request_created", "decision_submitted")
         assert actions.count("status_changed") == 2  # agents running, then ready for review
+        assert [e.action for e in pipeline.deps.audit.events(case.request.request_id)].count("run_usage") == 2  # the run to review, and the one resumed to the decision
 
 
 @pytest.mark.anyio

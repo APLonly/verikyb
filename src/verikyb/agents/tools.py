@@ -15,6 +15,8 @@ from pydantic import TypeAdapter
 
 from verikyb.mcp_server.schemas import Tool
 from verikyb.mcp_server.server import create_server
+from verikyb.observability.costs import RUN_USAGE
+from verikyb.observability.tracing import span
 from verikyb.services import Services
 
 
@@ -31,8 +33,14 @@ class Toolbox:
         return returns.validate_python(await self.call_raw(tool, arguments))
 
     async def call_raw(self, tool: Tool, arguments: dict[str, Any]) -> Any:
-        """The tool's structured result as JSON-like data."""
-        result = await self._client.call_tool(tool, arguments)
+        """The tool's structured result as JSON-like data. Inside a run, the call is charged to the
+        run's budget, and refused once it is spent, as if the source were unavailable."""
+        if run := RUN_USAGE.get():
+            if refusal := run.tool_refusal():
+                raise ToolUnavailableError(f"{tool} not called: {refusal}")
+            run.tools.append(str(tool))
+        with span(f"tool {tool}", "tool"):
+            result = await self._client.call_tool(tool, arguments)
         if result.is_error:
             text = " ".join(part.text for part in result.content if isinstance(part, TextContent))
             raise ToolUnavailableError(text or f"{tool} failed")  # the SDK's text names the tool

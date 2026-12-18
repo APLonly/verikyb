@@ -5,6 +5,7 @@ the SQLite checkpointer and the audit log. Every request is a LangGraph thread w
 request ID, so a request paused in one process is resumed from its checkpoint in another.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -29,6 +30,8 @@ from verikyb.case import CaseState, CaseView, ConfirmEntityPause, RunFailure
 from verikyb.config import Question, load_demo_set, load_high_risk_countries, load_questionnaire
 from verikyb.llm.gateway import LLM, LLMGateway
 from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
+from verikyb.observability.costs import RUN_USAGE, RunUsage
+from verikyb.observability.tracing import span
 from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.sources.news import GdeltNews, NewsSearch
@@ -136,7 +139,7 @@ class Pipeline:
         edited = [new if a is old else a for a in answers] if old else [*answers, new]
         await self.graph.aupdate_state(_thread(request_id), {"answers": edited})
         self.deps.audit.record(request_id, analyst, Persona.ANALYST, "answer_edited", target=question_id, old_value=old.value if old else None, new_value=new_value, reason=reason.strip())
-        await self._run_graph(None, request_id, None)
+        await self._run_graph(None, request_id, None, recorded=False)  # back to the review step: nothing to account for
         return await self.load(request_id)
 
     async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str) -> CaseView:
@@ -155,7 +158,7 @@ class Pipeline:
         cleared = RiskFlag.model_validate({**flag.model_dump(), "status": FlagStatus.CLEARED, "cleared_reason": reason.strip()})
         await self.graph.aupdate_state(_thread(request_id), {"flags": [cleared if f is flag else f for f in flags]})
         self.deps.audit.record(request_id, reviewer, Persona.REVIEWER, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
-        await self._run_graph(None, request_id, None)
+        await self._run_graph(None, request_id, None, recorded=False)  # back to the review step: nothing to account for
         return await self.load(request_id)
 
     async def load(self, request_id: str) -> CaseView:
@@ -192,20 +195,37 @@ class Pipeline:
             raise WrongStepError(f"{request_id} is not waiting for {kind}; it is waiting for {waiting.kind if waiting else 'nothing'}")
         return view
 
-    async def _run_graph(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None) -> None:
+    async def _run_graph(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None, *, recorded: bool = True) -> None:
         """Runs the graph until it pauses or ends, telling `progress` each step as it finishes. A
         step that raises stops the run: the checkpoint keeps the step and its error (see `load`),
-        the audit log records it, and `retry` runs that step again."""
+        the audit log records it, and `retry` runs that step again.
+
+        The run is charged to its own budget (observability/costs.py) and traced, with the request
+        ID as the trace's session. Past its time it stops, as a failed step does. What it used goes
+        to the audit log, also when it fails; `recorded=False` for the re-pause after an edit,
+        which only reaches the review step again."""
+        budget = self.deps.thresholds.budgets
+        usage = RunUsage(budget)
+        token = RUN_USAGE.set(usage)
         try:
-            async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
-                for step in update:
-                    if progress and step != "__interrupt__":
-                        await progress(step)
+            with span("kyb-run", "agent", {"langfuse.session.id": request_id, "langfuse.trace.name": "kyb-run", "langfuse.trace.metadata.request_id": request_id}):
+                async with asyncio.timeout(budget.run_seconds):
+                    async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
+                        for step in update:
+                            if progress and step != "__interrupt__":
+                                await progress(step)
+        except TimeoutError:
+            logger.warning("the run of %s ran out of time", request_id)
+            self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=None, reason=f"the run's budget of {budget.run_seconds:g} seconds is spent; run it again to carry on from the last finished step")
         except Exception as error:
             logger.exception("the run of %s stopped", request_id)
             snapshot = await self.graph.aget_state(_thread(request_id))
             step = next((task.name for task in snapshot.tasks if task.error), None)
             self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=step, reason=f"{type(error).__name__}: {error}")
+        finally:
+            RUN_USAGE.reset(token)
+            if recorded:
+                self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_usage", new_value=json.dumps(usage.summary()))
 
 
 @asynccontextmanager

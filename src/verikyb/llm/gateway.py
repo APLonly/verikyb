@@ -6,6 +6,10 @@ its fallbacks. Every call reports which model actually answered, the tokens and 
 With a masker, each call is masked on the way: identifiers and contact details become placeholders
 before the messages leave, and the reply, its tool arguments included, is unmasked when it comes
 back, so no provider is ever sent them (see ingestion/pii.py).
+
+Inside a run of the agents, each call is charged to the run's budget, and refused once it is spent
+(as LLMUnavailableError, so the step falls back as it would without a model); and each call is a
+traced span with the task, the prompt's name and version, the model, the tokens and the cost.
 """
 
 import asyncio
@@ -26,7 +30,10 @@ from pydantic import Field, NonNegativeInt, PositiveFloat, model_validator
 
 from verikyb.config import load_yaml
 from verikyb.ingestion.pii import PiiMasker, split_whole, unmask, unmask_values
+from verikyb.llm.prompts import CURRENT_PROMPT
 from verikyb.models import DomainModel
+from verikyb.observability.costs import RUN_USAGE
+from verikyb.observability.tracing import record, span
 
 _PRICED_MODELS = frozenset(model_cost)
 MASKED_KEYS = frozenset({"content", "text", "arguments"})  # where messages carry text; images and roles pass as they are
@@ -135,31 +142,45 @@ class LLMGateway:
             options["tools"] = tools
         if response_format:
             options["response_format"] = response_format
+        _within_budget(task)
         placeholders: dict[str, str] = {}
         messages = await self._masked(messages, placeholders)
-        try:
-            response = await self._router.acompletion(model=task.value, messages=messages, **options)
-        except (openai.OpenAIError, RouterRateLimitError) as exc:
-            raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
-        message = response.choices[0].message
-        usage = getattr(response, "usage", None)  # LiteLLM attaches usage dynamically
-        calls = [_tool_call(task, call) for call in message.tool_calls or [] if isinstance(call, ChatCompletionMessageToolCall)]
-        return LLMResult(
-            content=unmask(message.content or "", placeholders),
-            tool_calls=[call.model_copy(update={"arguments": unmask_values(call.arguments, placeholders)}) for call in calls],
-            model=response.model,
-            input_tokens=usage.prompt_tokens if usage else None,
-            output_tokens=usage.completion_tokens if usage else None,
-            cost_usd=_cost_usd(response),
-        )
+        with span(f"llm {task}", "generation", _request(task)) as traced:
+            try:
+                response = await self._router.acompletion(model=task.value, messages=messages, **options)
+            except (openai.OpenAIError, RouterRateLimitError) as exc:
+                raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
+            message = response.choices[0].message
+            usage = getattr(response, "usage", None)  # LiteLLM attaches usage dynamically
+            calls = [_tool_call(task, call) for call in message.tool_calls or [] if isinstance(call, ChatCompletionMessageToolCall)]
+            result = LLMResult(
+                content=unmask(message.content or "", placeholders),
+                tool_calls=[call.model_copy(update={"arguments": unmask_values(call.arguments, placeholders)}) for call in calls],
+                model=response.model,
+                input_tokens=usage.prompt_tokens if usage else None,
+                output_tokens=usage.completion_tokens if usage else None,
+                cost_usd=_cost_usd(response),
+            )
+            record(traced, {"gen_ai.response.model": result.model, "gen_ai.usage.input_tokens": result.input_tokens, "gen_ai.usage.output_tokens": result.output_tokens, "gen_ai.usage.cost": result.cost_usd})
+        if run := RUN_USAGE.get():
+            run.add_llm(result.input_tokens, result.output_tokens, result.cost_usd)
+        return result
 
     async def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]:
         """The answer in pieces, as the model writes them. Fallbacks apply until the first piece;
         a failure after it is LLMUnavailableError too, and the caller decides what to keep. A
         placeholder cut between two pieces is held back until it is whole, so it can be unmasked;
         nothing else waits."""
+        _within_budget(task)
         placeholders: dict[str, str] = {}
         messages = await self._masked(messages, placeholders)
+        if run := RUN_USAGE.get():
+            run.add_llm(None, None, None)  # a stream reports no usage: counted as a call
+        with span(f"llm {task}", "generation", _request(task), current=False):  # around a generator: not made current
+            async for piece in self._pieces(task, messages, placeholders):
+                yield piece
+
+    async def _pieces(self, task: ModelTask, messages: list[AllMessageValues], placeholders: dict[str, str]) -> AsyncIterator[str]:
         pending = ""
         try:
             response = await self._router.acompletion(model=task.value, messages=messages, stream=True)
@@ -190,6 +211,16 @@ class LLMGateway:
             return value
 
         return cast(list[AllMessageValues], await asyncio.to_thread(masked, messages))
+
+
+def _within_budget(task: ModelTask) -> None:
+    """Refuses the call once the run's budget is spent, as if no model answered."""
+    if (run := RUN_USAGE.get()) and (refusal := run.llm_refusal()):
+        raise LLMUnavailableError(f"no {task} model call: {refusal}")
+
+
+def _request(task: ModelTask) -> dict[str, str | None]:
+    return {"gen_ai.request.model": task.value, "langfuse.observation.metadata.prompt": CURRENT_PROMPT.get()}
 
 
 def _tool_call(task: ModelTask, call: ChatCompletionMessageToolCall) -> ToolCall:
