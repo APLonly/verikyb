@@ -126,7 +126,7 @@ def _render(app: Flask, exported: ExportedCase, tab: str, flags: list[RiskFlag] 
     }
     with app.test_request_context(f"/customers/{case.request.request_id}/{tab}"):
         login_user(DEMO_USERS["reviewer-1"])
-        return render_template("customers/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+        return render_template("customers/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=None, **context)
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
@@ -179,7 +179,8 @@ def jumbled() -> FlaskClient:
     detail = exported.detail.model_copy(update={"case": exported.detail.case.model_copy(update={"flags": flags})})
 
     def serve(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/requests/KYB-01", request.url.path
+        if request.url.path != "/requests/KYB-01":  # the chat, say: this stub has none, and the tab shows without it
+            return httpx.Response(404, json={"detail": "not in this stub"})
         return httpx.Response(200, content=detail.model_dump_json(), headers={"content-type": "application/json"})
 
     client = create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(serve)))).test_client()

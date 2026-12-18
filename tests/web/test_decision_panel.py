@@ -34,7 +34,7 @@ def _case(name: str) -> ExportedCase:
 
 def _panel(html: str) -> str:
     """The aside: the decision panel and the report card."""
-    found = re.search(r'<aside class="col-lg-4" aria-label="Decision and report">(.*?)</aside>', html, re.DOTALL)
+    found = re.search(r'<aside class="col-lg-4" aria-label="Decision, report and chat">(.*?)</aside>', html, re.DOTALL)
     assert found, "the workspace has no panel"
     return found.group(1)
 
@@ -60,7 +60,7 @@ def _render(app: Flask, exported: ExportedCase, user_id: str, tab: str = "summar
     with app.test_request_context(f"/due-diligence/{detail.case.request.request_id}/{tab}"):
         login_user(DEMO_USERS[user_id])
         context = {"audit": exported.audit, "questions": [QuestionView.of(q) for q in QUESTIONNAIRE.questions], "answers": {a.question_id: a for a in detail.case.answers}, "report": report_view(detail, QUESTIONNAIRE)}
-        return _panel(render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context))
+        return _panel(render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=None, **context))
 
 
 def _first_reviewer() -> str:
