@@ -1,5 +1,6 @@
 """What the agents produce about a customer: answers, screening hits, flags, insights, report."""
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -148,3 +149,12 @@ class Report(DomainModel):
     summary: str
     sections: list[ReportSection]
     is_draft: bool = True  # watermarked DRAFT until the request is submitted
+
+
+_SEVERITY = {RiskLevel.HIGH: 0, RiskLevel.MEDIUM: 1, RiskLevel.LOW: 2}
+
+
+def most_severe_first(flags: Iterable[RiskFlag]) -> list[RiskFlag]:
+    """High, then medium, then low; within a level, open flags before cleared ones, otherwise in
+    the order the rules raised them. Sorting the words would put "low" before "medium"."""
+    return sorted(flags, key=lambda flag: (_SEVERITY[flag.severity], flag.status is FlagStatus.CLEARED))

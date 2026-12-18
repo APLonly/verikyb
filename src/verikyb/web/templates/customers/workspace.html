@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_live_run.html" import live_run, refresh_when_done %}
+
+{% block title %}{{ detail.case.request.customer_name }} · VeriKYB{% endblock %}
+
+{% block request_header %}{% include "_request_status.html" %}{% endblock %}
+
+{% block content %}
+{% set kyb = detail.case.request %}
+{% set customer = detail.case.customer %}
+<p class="mb-1 small"><a href="{{ url_for('.index') }}">Customers</a> · <a href="{{ url_for('due_diligence.workspace', request_id=kyb.request_id, tab='summary') }}">Due diligence for {{ kyb.request_id }}</a></p>
+{# The legal name once the registers identify the company; until then, the name as entered. #}
+<h1 class="h4 mb-3">{{ customer.legal_name if customer else kyb.customer_name }}</h1>
+{% if customer and not customer.is_synthetic %}
+  <p class="alert alert-warning py-2 small">Real firm: automated signals, not findings.</p>
+{% endif %}
+
+{% call live_run(detail.running, url_for('due_diligence.events', request_id=kyb.request_id)) %}
+{# Tab switches replace this element, so everything that belongs to a tab is inside it. #}
+<div id="workspace">
+  {{ refresh_when_done(detail.running, url_for('.workspace', request_id=kyb.request_id, tab=tab)) }}
+  {% include "_tabs.html" %}
+  {% include "customers/_" ~ tab ~ ".html" %}
+</div>
+{% endcall %}
+{% endblock %}

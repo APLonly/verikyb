@@ -16,6 +16,7 @@ from verikyb.models.assessment import (
     RiskFlag,
     ScreeningHit,
     ScreeningList,
+    most_severe_first,
 )
 from verikyb.models.chat import ChatMessage, ChatRole
 from verikyb.models.common import (
@@ -105,4 +106,5 @@ __all__ = [
     "Source",
     "Tab",
     "Workspace",
+    "most_severe_first",
 ]

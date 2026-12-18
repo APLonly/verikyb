@@ -1,0 +1,22 @@
+{# Every risk flag from the rules engine, most severe first (the view sorts them: within a level,
+   open before cleared), with its evidence and the policy rules it applies. #}
+{% from "_macros.html" import cite, label, risk_badge %}
+<table class="table table-sm small align-top">
+  <caption>{{ flags | length }} risk flag{{ "" if flags | length == 1 else "s" }} from the rules engine, most severe first, with the policy each applies. A reviewer decides.</caption>
+  <thead>
+    <tr><th scope="col">Severity</th><th scope="col">Category</th><th scope="col">Flag and evidence</th><th scope="col">Policy</th><th scope="col">Status</th></tr>
+  </thead>
+  <tbody>
+    {% for flag in flags %}
+      <tr id="flag-{{ flag.flag_id }}"{% if flag.status == "cleared" %} class="text-body-secondary"{% endif %}>
+        <td>{{ risk_badge(flag.severity) }}</td>
+        <td>{{ label(flag.category) }}</td>
+        <td>{{ flag.title }}{{ cite(flag.evidence_ids) }}</td>
+        <td>{{ flag.policy_citations | join(", ") }}</td>
+        <td>{{ ("Cleared: " ~ flag.cleared_reason) if flag.status == "cleared" else "Open" }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="text-body-secondary">{{ "The agents are still working; the rules have not run yet." if detail.running else "No risk flags." }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
