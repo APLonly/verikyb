@@ -180,6 +180,10 @@ class Pipeline:
             found.append(KYBRequest.model_validate(snapshot.values["request"]) if snapshot.values else created)
         return found
 
+    async def cases(self) -> list[CaseState]:
+        """Every request's case as last saved, newest first: what the portfolio measures compare."""
+        return [(await self.load(created.request_id)).case for created in reversed(self.deps.audit.created_requests())]
+
     async def expect(self, request_id: str, kind: str) -> CaseView:
         """The request, if it is waiting for this kind of answer."""
         view = await self.load(request_id)

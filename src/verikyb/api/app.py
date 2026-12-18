@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 
 from verikyb import __version__
 from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
-from verikyb.api.routes import health, requests
+from verikyb.api.routes import customers, health, requests
 from verikyb.api.worker import Worker
 from verikyb.llm.gateway import LLM
 from verikyb.services import Services
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
         app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(health.router)
     app.include_router(requests.router)
+    app.include_router(customers.router)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, error: NotFoundError) -> JSONResponse:

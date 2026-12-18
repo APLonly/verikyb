@@ -19,6 +19,8 @@ from flask import current_app
 from pydantic import TypeAdapter
 
 from verikyb.api.schemas import HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
+from verikyb.finance.concentration import Concentration
+from verikyb.graph.profile import Profile
 from verikyb.models import AuditEvent, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel
 from verikyb.reports.render import ReportView
 from verikyb.settings import Settings
@@ -94,6 +96,12 @@ class ApiClient:
 
     def report(self, request_id: str) -> ReportView:
         return ReportView.model_validate_json(self._call("GET", _path("requests", request_id, "report")).content)
+
+    def profile(self, request_id: str) -> Profile:
+        return Profile.model_validate_json(self._call("GET", _path("requests", request_id, "profile")).content)
+
+    def concentration(self, request_id: str) -> Concentration:
+        return Concentration.model_validate_json(self._call("GET", _path("requests", request_id, "concentration")).content)
 
     def report_pdf(self, request_id: str) -> tuple[bytes, str]:
         """The PDF, and the file name the API gives it (KYB-01-due-diligence-v1-draft.pdf)."""
