@@ -1,0 +1,51 @@
+{# One questionnaire row: the question, its answer with the evidence, where it came from, how sure
+   the agents were, and its status. The table and the inline edit both render this file, so a
+   saved row looks exactly like the one it replaces.
+
+   An analyst corrects an answer while the request waits for review, also one the agents left
+   unanswered: the form PUTs through HTMX and the server sends back this row, saved or showing why
+   not, with what was typed kept. Without JavaScript the same form posts and the page reloads.
+   The API decides who may edit and when; this only offers the form to the persona it accepts.
+
+   Context: detail, question (QuestionView), answer (QuestionnaireAnswer or none), error (the
+   API's reason, or none), typed ({"value", "reason"} as sent, or none), saved (bool). #}
+{% from "_macros.html" import cite, csrf_field, label, score, status_badge %}
+{% set waiting = detail.waiting_for %}
+{% set editable = current_user.persona == "analyst" and not detail.running and waiting and waiting.kind == "human_review" %}
+{% set kyb = detail.case.request %}
+<tr id="answer-{{ question.id }}">
+  <th scope="row" class="fw-normal">{{ question.text }}<div class="small text-body-secondary">{{ label(question.section) }}</div></th>
+  <td>
+    {% if answer and answer.value is not none %}{{ answer.value }}{{ cite(answer.evidence_ids) }}
+    {% else %}<span class="text-body-secondary">Not answered yet.</span>{% endif %}
+    {% if saved %}<div class="small text-success" role="status">Saved. The change and its reason are in the audit trail.</div>{% endif %}
+    {% if error %}<div class="small text-danger" role="alert">Not saved: {{ error }}</div>{% endif %}
+    {% if editable %}
+      <details class="mt-1"{{ " open" if error }}>
+        <summary class="small">{{ "Correct" if answer and answer.value is not none else "Answer" }}</summary>
+        {% set action = url_for('.edit_answer', request_id=kyb.request_id, question_id=question.id) %}
+        {% set value = typed.value if typed else (answer.value if answer and answer.value is not none else "") %}
+        <form class="mt-2" method="post" action="{{ action }}" hx-put="{{ action }}" hx-target="closest tr" hx-swap="outerHTML">
+          {{ csrf_field() }}
+          <label class="form-label small" for="value-{{ question.id }}">Answer</label>
+          {% if question.answer_type == "date" %}
+            <input class="form-control form-control-sm" type="date" id="value-{{ question.id }}" name="value" value="{{ value }}" required aria-describedby="help-{{ question.id }}">
+          {% else %}
+            <textarea class="form-control form-control-sm" id="value-{{ question.id }}" name="value" rows="2" required maxlength="2000" aria-describedby="help-{{ question.id }}">{{ value }}</textarea>
+          {% endif %}
+          <div id="help-{{ question.id }}" class="form-text">
+            {%- if question.answer_type == "yes_no" %}Start with Yes or No; details may follow.
+            {%- elif question.answer_type == "date" %}A date, as YYYY-MM-DD.
+            {%- elif question.answer_type == "list" %}Separate the items with semicolons.
+            {%- else %}As it should read in the report.{% endif %} The new answer cites no evidence.</div>
+          <label class="form-label small mt-2" for="reason-{{ question.id }}">Reason for the change</label>
+          <input class="form-control form-control-sm" id="reason-{{ question.id }}" name="reason" value="{{ typed.reason if typed else '' }}" required maxlength="2000">
+          <button type="submit" class="btn btn-sm btn-primary mt-2">Save</button>
+        </form>
+      </details>
+    {% endif %}
+  </td>
+  <td class="small">{{ label(answer.source) if answer and answer.source else "none" }}</td>
+  <td class="small">{{ (score(answer.confidence) if answer else "") or "none" }}</td>
+  <td>{{ status_badge(answer.status) if answer else "none" }}</td>
+</tr>

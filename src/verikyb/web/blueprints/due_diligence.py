@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, get_args
 
-from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, stream_with_context, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, stream_with_context, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import MultiDict
 from werkzeug.routing import BaseConverter
@@ -105,6 +105,34 @@ def workspace(request_id: str, tab: str) -> str:
     else:
         context = {"report": api.report(request_id)}
     return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+
+
+@bp.route("/<request_id:request_id>/answers/<question_id>", methods=["PUT", "POST"])
+def edit_answer(request_id: str, question_id: str) -> ResponseReturnValue:
+    """An analyst's correction of one answer, with the reason. HTMX PUTs it and gets back only the
+    row: saved, or with the API's reason and what was typed, so nothing has to be typed again.
+    That row comes back with 200 either way, because HTMX swaps no error response, and the person
+    would see nothing happen. (When no row can be drawn, the API being down, the page's own notice
+    says so: see base.html.) Without JavaScript the form POSTs, and the page reloads at the row.
+
+    The row is drawn from the request as it is after the attempt: a request that has moved on
+    (decided, say) gets a row that no longer offers the form."""
+    api = user_api()
+    question = next((q for q in api.questionnaire() if q.id == question_id), None)
+    if question is None:
+        abort(404)  # before anything reaches the API
+    value, reason = request.form.get("value", ""), request.form.get("reason", "")
+    error = None
+    try:
+        detail = api.edit_answer(request_id, question_id, value, reason)
+    except ApiRejectedError as refused:
+        error, detail = refused.reason, api.request(request_id)
+    if "HX-Request" not in request.headers:
+        flash(f"Not saved: {error}" if error else f"Answer saved: {question.text}", "danger" if error else "success")
+        return redirect(url_for(".workspace", request_id=request_id, tab=Tab.QUESTIONNAIRE, _anchor=f"answer-{question_id}"))
+    answer = next((a for a in detail.case.answers if a.question_id == question_id), None)
+    typed = {"value": value, "reason": reason} if error else None
+    return render_template("due_diligence/_answer_row.html", detail=detail, question=question, answer=answer, error=error, typed=typed, saved=error is None)
 
 
 @bp.get("/<request_id:request_id>/events")
