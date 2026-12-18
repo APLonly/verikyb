@@ -22,6 +22,7 @@ dependencies = [
     "mcp>=2.3.0",
     "networkx>=3.7",
     "pillow>=13.0.0",
+    "presidio-analyzer>=2.2.364",
     "pycountry>=26.2.16",
     "pydantic>=2.14.1",
     "pymupdf>=1.28.2",

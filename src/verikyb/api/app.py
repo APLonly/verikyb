@@ -18,6 +18,7 @@ from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
 from verikyb.guardrails.injection import PatternDetector
+from verikyb.ingestion.pii import mask_logs
 from verikyb.llm.gateway import LLM, StreamingLLM
 from verikyb.services import Services
 from verikyb.settings import Settings, get_settings
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved = settings or get_settings()
         shared = services or Services.from_settings(resolved)  # the chat's evidence search shares the pipeline's models
+        mask_logs(shared.pii)  # every log line, uvicorn's included, at any level
         try:
             async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
                 history = ChatHistory(resolved.state_dir / "chat.sqlite")

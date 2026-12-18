@@ -2,15 +2,20 @@
 
 Callers name a task, never a model: `config/models.yaml` maps each task to a primary model and
 its fallbacks. Every call reports which model actually answered, the tokens and the cost.
+
+With a masker, each call is masked on the way: identifiers and contact details become placeholders
+before the messages leave, and the reply, its tool arguments included, is unmasked when it comes
+back, so no provider is ever sent them (see ingestion/pii.py).
 """
 
+import asyncio
 import json
 import logging
 import os
 from collections.abc import AsyncIterator
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol, Self, runtime_checkable
+from typing import Any, Protocol, Self, cast, runtime_checkable
 
 import openai
 from litellm import RouterRateLimitError, model_cost
@@ -20,9 +25,11 @@ from litellm.types.utils import ChatCompletionMessageToolCall
 from pydantic import Field, NonNegativeInt, PositiveFloat, model_validator
 
 from verikyb.config import load_yaml
+from verikyb.ingestion.pii import PiiMasker, split_whole, unmask, unmask_values
 from verikyb.models import DomainModel
 
 _PRICED_MODELS = frozenset(model_cost)
+MASKED_KEYS = frozenset({"content", "text", "arguments"})  # where messages carry text; images and roles pass as they are
 
 # LiteLLM's loggers have no level of their own, so a host that configures the root logger would
 # print every retry and fallback. They follow LITELLM_LOG instead.
@@ -101,7 +108,8 @@ class StreamingLLM(Protocol):
 
 
 class LLMGateway:
-    def __init__(self, config: ModelsConfig) -> None:
+    def __init__(self, config: ModelsConfig, masker: PiiMasker | None = None) -> None:
+        self._masker = masker
         self._router = Router(
             model_list=[route.model_dump() for route in config.model_list],
             fallbacks=[{task: chain} for task, chain in config.fallbacks.items()],
@@ -110,8 +118,8 @@ class LLMGateway:
         )
 
     @classmethod
-    def from_file(cls, path: Path) -> Self:
-        return cls(load_yaml(path, ModelsConfig))
+    def from_file(cls, path: Path, masker: PiiMasker | None = None) -> Self:
+        return cls(load_yaml(path, ModelsConfig), masker)
 
     async def complete(
         self,
@@ -127,15 +135,18 @@ class LLMGateway:
             options["tools"] = tools
         if response_format:
             options["response_format"] = response_format
+        placeholders: dict[str, str] = {}
+        messages = await self._masked(messages, placeholders)
         try:
             response = await self._router.acompletion(model=task.value, messages=messages, **options)
         except (openai.OpenAIError, RouterRateLimitError) as exc:
             raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
         message = response.choices[0].message
         usage = getattr(response, "usage", None)  # LiteLLM attaches usage dynamically
+        calls = [_tool_call(task, call) for call in message.tool_calls or [] if isinstance(call, ChatCompletionMessageToolCall)]
         return LLMResult(
-            content=message.content or "",
-            tool_calls=[_tool_call(task, call) for call in message.tool_calls or [] if isinstance(call, ChatCompletionMessageToolCall)],
+            content=unmask(message.content or "", placeholders),
+            tool_calls=[call.model_copy(update={"arguments": unmask_values(call.arguments, placeholders)}) for call in calls],
             model=response.model,
             input_tokens=usage.prompt_tokens if usage else None,
             output_tokens=usage.completion_tokens if usage else None,
@@ -144,15 +155,41 @@ class LLMGateway:
 
     async def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]:
         """The answer in pieces, as the model writes them. Fallbacks apply until the first piece;
-        a failure after it is LLMUnavailableError too, and the caller decides what to keep."""
+        a failure after it is LLMUnavailableError too, and the caller decides what to keep. A
+        placeholder cut between two pieces is held back until it is whole, so it can be unmasked;
+        nothing else waits."""
+        placeholders: dict[str, str] = {}
+        messages = await self._masked(messages, placeholders)
+        pending = ""
         try:
             response = await self._router.acompletion(model=task.value, messages=messages, stream=True)
             async for chunk in response:
-                piece = chunk.choices[0].delta.content if chunk.choices else None
-                if piece:
-                    yield piece
+                pending += (chunk.choices[0].delta.content if chunk.choices else None) or ""
+                ready, pending = split_whole(pending)
+                if ready:
+                    yield unmask(ready, placeholders)
         except (openai.OpenAIError, RouterRateLimitError) as exc:
             raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
+        if pending:
+            yield unmask(pending, placeholders)
+
+    async def _masked(self, messages: list[AllMessageValues], placeholders: dict[str, str]) -> list[AllMessageValues]:
+        """The messages with their text masked, one placeholder per value across all of them.
+        Presidio is CPU-bound, so it runs off the event loop."""
+        if self._masker is None:
+            return messages
+        masker = self._masker
+
+        def masked(value: Any, key: str = "") -> Any:
+            if isinstance(value, str):
+                return masker.mask(value, placeholders) if key in MASKED_KEYS else value
+            if isinstance(value, dict):
+                return {k: masked(v, k) for k, v in value.items()}
+            if isinstance(value, list):
+                return [masked(v, key) for v in value]
+            return value
+
+        return cast(list[AllMessageValues], await asyncio.to_thread(masked, messages))
 
 
 def _tool_call(task: ModelTask, call: ChatCompletionMessageToolCall) -> ToolCall:

@@ -84,6 +84,10 @@ class Budgets(DomainModel):
     screening_tool_calls: int = Field(gt=0)
 
 
+class Guardrails(DomainModel):
+    pii_score: float = Field(gt=0, le=1)  # Presidio's score at or above which an identifier is masked
+
+
 class Thresholds(DomainModel):
     beneficial_ownership: dict[CountryCode, BeneficialOwnershipRule]
     entity_matching: EntityMatching
@@ -91,6 +95,7 @@ class Thresholds(DomainModel):
     documents: DocumentThresholds
     ownership: OwnershipThresholds
     budgets: Budgets
+    guardrails: Guardrails
 
 
 class HighRiskCountries(DomainModel):

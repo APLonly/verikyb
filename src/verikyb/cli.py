@@ -24,7 +24,8 @@ from pydantic import ValidationError
 from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
 from verikyb.agents.runner import InvalidAnswerError, Pipeline, WrongStepError, open_pipeline
 from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
-from verikyb.config import load_questionnaire
+from verikyb.config import load_questionnaire, load_thresholds
+from verikyb.ingestion.pii import PiiMasker, mask_logs
 from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.http import SourceUnavailableError
@@ -37,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     settings = get_settings()
     logging.basicConfig(level=logging.WARNING)
+    mask_logs(PiiMasker(load_thresholds(settings.config_dir).guardrails.pii_score))
     outcome = asyncio.run(_dispatch(args, settings))
     if isinstance(outcome, str):
         print(f"error: {outcome}", file=sys.stderr)
