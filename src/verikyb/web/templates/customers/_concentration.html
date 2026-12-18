@@ -1,0 +1,97 @@
+{# The concentration measures the API computes (finance/concentration.py documents each formula):
+   ownership, geography, sector and portfolio, and what is not computed, and why. #}
+{% from "_macros.html" import cite %}
+{% set ownership = concentration.ownership %}
+{% macro band(low, high) %}{{ "%g" | format(low) }}{% if high != low %}-{{ "%g" | format(high) }}{% endif %}%{% endmacro %}
+
+<section class="mb-4" aria-labelledby="ownership-title">
+  <h2 id="ownership-title" class="h6 text-uppercase text-body-secondary">Ownership</h2>
+  {% if ownership.shareholdings %}
+    {% set largest = ownership.shareholdings[0] %}
+    <p>Largest holder: <strong>{{ largest.holder }}</strong>, {{ band(largest.min_pct, largest.max_pct) }}.
+      HHI {{ "{:,.0f}".format(ownership.hhi_min) }}{% if ownership.hhi_max != ownership.hhi_min %} to {{ "{:,.0f}".format(ownership.hhi_max) }}{% endif %}:
+      {% if ownership.highly_concentrated is true %}highly concentrated, even at the low end.
+      {%- elif ownership.highly_concentrated is false %}not above the 2,500 line for high concentration, even at the high end.
+      {%- else %}highly concentrated or not, depending on the exact holdings within the bands.{% endif %}</p>
+    <table class="table table-sm small">
+      <thead><tr><th scope="col">Direct shareholder</th><th scope="col">Share</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for holding in ownership.shareholdings %}
+          <tr><td>{{ holding.holder }}</td><td>{{ band(holding.min_pct, holding.max_pct) }}</td><td>{{ cite(holding.evidence_ids) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="small text-body-secondary">No disclosed shareholdings, so there is no index to compute.</p>
+  {% endif %}
+  {% if ownership.not_counted %}
+    <p class="small">Not in the index, as no share is disclosed: {{ ownership.not_counted | join("; ") }}.</p>
+  {% endif %}
+  <p class="form-text">HHI = the sum of each direct shareholding squared, in percent: near 0 when spread thinly, 10,000
+    for a single holder; above 2,500 is highly concentrated. Registries disclose bands, so it is a range: the low end
+    squares each band's lower bound, the high end its upper bound (at most 10,000).</p>
+</section>
+
+<section class="mb-4" aria-labelledby="geography-title">
+  <h2 id="geography-title" class="h6 text-uppercase text-body-secondary">Geography</h2>
+  <table class="table table-sm small align-top">
+    <thead><tr><th scope="col">Country</th><th scope="col">Parties</th><th scope="col">FATF</th><th scope="col">Source</th></tr></thead>
+    <tbody>
+      {% for country in concentration.countries %}
+        <tr>
+          <td>{{ country.name }}{% if country.fatf_checked %} ({{ country.code }}){% endif %}</td>
+          <td>{{ country.parties | join("; ") }}</td>
+          <td>
+            {%- if not country.fatf_checked %}<span class="badge text-bg-warning">not checked: not a recognised country</span>
+            {%- elif country.fatf == "call_for_action" %}<span class="badge text-bg-danger">call for action</span>
+            {%- elif country.fatf == "increased_monitoring" %}<span class="badge text-bg-warning">increased monitoring</span>
+            {%- else %}not listed{% endif -%}
+          </td>
+          <td>{{ cite(country.evidence_ids) or "none" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="text-body-secondary">No countries recorded{{ ": the company is not identified in the registers" if detail.case.registry is none }}.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="form-text">The countries of the group's companies, of the owners and of the serving officers (where they
+    live), marked when the FATF lists them for a call for action or increased monitoring.</p>
+</section>
+
+<section class="mb-4" aria-labelledby="sector-title">
+  <h2 id="sector-title" class="h6 text-uppercase text-body-secondary">Sector</h2>
+  {% if concentration.sectors %}
+    <ul class="small">
+      {% for sector in concentration.sectors %}<li>Activity code {{ sector.code }}, {{ ("division " ~ sector.division) if sector.division else "no division (not a numeric code)" }}{{ cite(sector.evidence_ids) }}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="small text-body-secondary">No activity codes recorded.</p>
+  {% endif %}
+  <p class="form-text">SIC codes in the UK, NIC codes in India; the division is the first two digits.</p>
+</section>
+
+{% if concentration.not_computed %}
+  <section class="mb-4" aria-labelledby="not-computed-title">
+    <h2 id="not-computed-title" class="h6 text-uppercase text-body-secondary">Not computed</h2>
+    <ul class="small text-body-secondary">{% for note in concentration.not_computed %}<li>{{ note }}</li>{% endfor %}</ul>
+  </section>
+{% endif %}
+
+<section aria-labelledby="portfolio-title">
+  <h2 id="portfolio-title" class="h6 text-uppercase text-body-secondary">Portfolio</h2>
+  <table class="table table-sm small align-top">
+    <thead><tr><th scope="col">Same</th><th scope="col">Value</th><th scope="col">Share of all requests</th><th scope="col">Requests</th></tr></thead>
+    <tbody>
+      {% for share in concentration.portfolio %}
+        <tr>
+          <td>{{ share.dimension }}</td>
+          <td>{{ share.value }}</td>
+          <td>{{ share.request_ids | length }} of {{ share.total }} ({{ "%.0f" | format(100 * (share.request_ids | length) / share.total) }}%)</td>
+          <td>{% for id in share.request_ids %}<a href="{{ url_for('.workspace', request_id=id, tab='concentration') }}">{{ id }}</a>{{ ", " if not loop.last }}{% endfor %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="form-text">Share = requests in the workbench with the same group (the GLEIF ultimate parent, else the largest
+    company owner, else the company itself), sector division or country, out of all requests, this one included.</p>
+</section>

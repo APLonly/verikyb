@@ -14,9 +14,7 @@ from verikyb.case import CaseState
 from verikyb.config import Questionnaire
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import profile
-from verikyb.models import Evidence, FlagStatus, RiskFlag, RiskLevel, Tab
-
-SEVERITY = {RiskLevel.HIGH: 0, RiskLevel.MEDIUM: 1, RiskLevel.LOW: 2}
+from verikyb.models import Evidence, FlagStatus, Tab, most_severe_first
 
 
 def tab_content(case: CaseState, tab: Tab, questionnaire: Questionnaire, concentration: Concentration | None = None) -> dict[str, Any]:
@@ -45,7 +43,7 @@ def tab_content(case: CaseState, tab: Tab, questionnaire: Questionnaire, concent
         case Tab.FINANCES:
             return {"financials": _dump(case.financials), "parent_financials": _dump(case.parent_financials), "ratios": _dump(case.ratios)}
         case Tab.RISKS:
-            return {"risk_flags": _dump(sorted(case.flags, key=_open_and_severe))}
+            return {"risk_flags": _dump(most_severe_first(case.flags))}
         case Tab.INSIGHTS:
             return {"insights": _dump(case.insights)}
         case Tab.CONCENTRATION:
@@ -57,11 +55,6 @@ def cited_evidence(case: CaseState, content: dict[str, Any]) -> list[Evidence]:
     string, quotes included, so "companies_house:1" never matches inside "companies_house:10"."""
     text = json.dumps(content, default=str, ensure_ascii=False)
     return [e for e in case.evidence if json.dumps(e.evidence_id, ensure_ascii=False) in text]
-
-
-def _open_and_severe(flag: RiskFlag) -> tuple[bool, int]:
-    """Open flags first, the most severe first."""
-    return flag.status is not FlagStatus.OPEN, SEVERITY[flag.severity]
 
 
 def _dump[M: BaseModel](items: Iterable[M]) -> list[dict[str, Any]]:

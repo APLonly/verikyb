@@ -1,0 +1,69 @@
+{# The filed figures, newest period first, each with the element it was filed as and its evidence;
+   the ratios computed from them; and a US-listed parent's figures when there is one. A figure the
+   filing does not give is missing, never 0; a ratio whose inputs are missing is missing too. #}
+{% from "_macros.html" import figure, label %}
+
+{% macro figures_table(periods, caption) %}
+  <table class="table table-sm small align-top">
+    <caption>{{ caption }} Newest period first; under each figure, the element it was filed as.</caption>
+    <thead>
+      <tr><th scope="col">Figure</th>{% for year in periods %}<th scope="col">{{ year.period_end }} <span class="text-body-secondary">({{ year.currency }})</span></th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for name in figures %}
+        <tr><th scope="row" class="fw-normal">{{ label(name) }}</th>{% for year in periods %}<td>{{ figure(year[name]) }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% macro ratio(value, percent=false) -%}
+  {%- if value is none %}<span class="text-body-secondary">missing</span>
+  {%- elif percent %}{{ "%.1f%%" | format(value * 100) }}
+  {%- else %}{{ "%.2f" | format(value) }}{% endif -%}
+{%- endmacro %}
+
+{% if years %}
+  <section class="mb-4" aria-labelledby="figures-title">
+    <h2 id="figures-title" class="h6 text-uppercase text-body-secondary">Figures</h2>
+    {{ figures_table(years, "Reported figures.") }}
+  </section>
+
+  <section class="mb-4" aria-labelledby="ratios-title">
+    <h2 id="ratios-title" class="h6 text-uppercase text-body-secondary">Ratios</h2>
+    {% if ratios %}
+      <table class="table table-sm small">
+        <caption>Computed from the figures above, newest period first.</caption>
+        <thead>
+          <tr><th scope="col">Period end</th><th scope="col">Current ratio</th><th scope="col">Debt to equity</th><th scope="col">Operating margin</th><th scope="col">Net margin</th><th scope="col">Revenue growth</th></tr>
+        </thead>
+        <tbody>
+          {% for r in ratios %}
+            <tr>
+              <td>{{ r.period_end }}</td>
+              <td>{{ ratio(r.current_ratio) }}</td>
+              <td>{{ ratio(r.debt_to_equity) }}</td>
+              <td>{{ ratio(r.operating_margin, percent=true) }}</td>
+              <td>{{ ratio(r.net_margin, percent=true) }}</td>
+              <td>{{ ratio(r.revenue_growth, percent=true) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="small text-body-secondary">No ratios could be computed from these figures.</p>
+    {% endif %}
+    <p class="form-text">Current ratio = current assets / current liabilities. Debt to equity = total liabilities / equity.
+      Operating margin = operating profit / revenue. Net margin = net income / revenue.
+      Revenue growth = (revenue - the previous period's revenue) / the previous period's revenue.</p>
+  </section>
+{% else %}
+  <p class="small text-body-secondary">No financial statements were found for this company.</p>
+{% endif %}
+
+{% if parent_years %}
+  <section aria-labelledby="parent-title">
+    <h2 id="parent-title" class="h6 text-uppercase text-body-secondary">US-listed parent (SEC EDGAR)</h2>
+    {{ figures_table(parent_years, "The parent's consolidated figures.") }}
+  </section>
+{% endif %}

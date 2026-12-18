@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import risk_badge, status_badge %}
+
+{% block title %}Customers · VeriKYB{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Customers</h1>
+<form class="row g-2 mb-3" method="get" action="{{ url_for('.index') }}" role="search" aria-label="Search customers">
+  <div class="col-md-6">
+    <label class="visually-hidden" for="q">Search</label>
+    <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Customer, company number or request ID">
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button type="submit" class="btn btn-outline-secondary flex-grow-1">Search</button>
+    {% if q %}<a class="btn btn-link" href="{{ url_for('.index') }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<table class="table table-hover align-middle">
+  <caption class="small">{{ requests | length }} customer{{ "" if requests | length == 1 else "s" }}{{ " matching the search" if q }}, one per KYB request, newest first.</caption>
+  <thead>
+    <tr>
+      <th scope="col">Customer</th><th scope="col">Request</th><th scope="col">Company number</th>
+      <th scope="col">Jurisdiction</th><th scope="col">Risk tier</th><th scope="col">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for kyb in requests %}
+      <tr>
+        <td><a href="{{ url_for('.workspace', request_id=kyb.request_id, tab='summary') }}">{{ kyb.customer_name }}</a></td>
+        <td>{{ kyb.request_id }}</td>
+        <td>{{ kyb.company_number or "not given" }}</td>
+        <td>{{ kyb.jurisdiction }}</td>
+        <td>{{ risk_badge(kyb.risk_tier) }}</td>
+        <td>{{ status_badge(kyb.status) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-body-secondary">{{ "No customers match the search." if q else "No customers yet: each KYB request adds one." }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

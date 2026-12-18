@@ -1,0 +1,89 @@
+{# Who the customer is and who stands behind it: the corporate hierarchy (owners and GLEIF parents,
+   from the API's profile), the persons with significant control, the officers, identifiers and
+   FCA permissions. Each with its evidence. `names` maps each node ID to its label; `direct` is the
+   links into the customer itself, its direct owners. #}
+{% from "_macros.html" import address, cite, fact %}
+{% set case = detail.case %}
+{% set customer = case.customer %}
+{% set sources = customer.field_sources if customer else {} %}
+
+<section class="mb-4" aria-labelledby="hierarchy-title">
+  <h2 id="hierarchy-title" class="h6 text-uppercase text-body-secondary">Corporate hierarchy</h2>
+  {% if profile.nodes %}
+    <table class="table table-sm small align-top">
+      <caption>Owners and parents, and what they hold. GLEIF child records are not fetched, so subsidiaries are not shown.</caption>
+      <thead><tr><th scope="col">Owner or parent</th><th scope="col">Holds</th><th scope="col">Of</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        {% for link in profile.links %}
+          <tr><td>{{ names[link.owner] }}</td><td>{{ link.label }}</td><td>{{ names[link.owned] }}</td><td>{{ cite(link.evidence_ids) or "none" }}</td></tr>
+        {% else %}
+          <tr><td colspan="4" class="text-body-secondary">No owners or parents are recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="small text-body-secondary">The company is not identified in the registers, so there is no hierarchy.</p>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="psc-title">
+  <h2 id="psc-title" class="h6 text-uppercase text-body-secondary">Persons with significant control</h2>
+  {% if direct %}
+    <ul class="small">
+      {% for link in direct %}<li>{{ names[link.owner] }}: {{ link.label }}{{ cite(link.evidence_ids) }}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="small text-body-secondary">None recorded.</p>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="officers-title">
+  <h2 id="officers-title" class="h6 text-uppercase text-body-secondary">Directors and officers</h2>
+  <table class="table table-sm small align-top">
+    <thead>
+      <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Appointed</th><th scope="col">Born</th><th scope="col">Nationality</th><th scope="col">Lives in</th><th scope="col">Source</th></tr>
+    </thead>
+    <tbody>
+      {% for officer in profile.officers %}
+        <tr{% if officer.resigned_on %} class="text-body-secondary"{% endif %}>
+          <td>{{ officer.name }}{% if officer.resigned_on %} <span class="badge text-bg-light">resigned {{ officer.resigned_on }}</span>{% endif %}</td>
+          <td>{{ officer.role }}</td>
+          <td>{{ officer.appointed_on or "not given" }}</td>
+          <td>{{ officer.born or "not given" }}</td>
+          <td>{{ officer.nationality or "not given" }}</td>
+          <td>{{ officer.country_of_residence or "not given" }}</td>
+          <td>{{ cite(officer.evidence_ids) or "none" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-body-secondary">None recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="row g-3">
+  <section class="col-md-6" aria-labelledby="identifiers-title">
+    <h2 id="identifiers-title" class="h6 text-uppercase text-body-secondary">Identifiers and address</h2>
+    <dl class="row small">
+      {{ fact("Legal name", customer.legal_name if customer else none, sources.get("legal_name")) }}
+      {{ fact("Company number", customer.company_number if customer else none, sources.get("company_number")) }}
+      {{ fact("LEI", customer.lei if customer else none, sources.get("lei")) }}
+      {{ fact("FCA FRN", customer.frn if customer else none, sources.get("frn")) }}
+      {{ fact("Legal form", customer.legal_form if customer else none, sources.get("legal_form")) }}
+      {{ fact("Incorporated", customer.incorporation_date if customer else none, sources.get("incorporation_date")) }}
+      {{ fact("Registered address", address(customer.registered_address) if customer else none, sources.get("registered_address")) }}
+    </dl>
+  </section>
+  {% if case.request.jurisdiction == "GB" %}
+    <section class="col-md-6" aria-labelledby="permissions-title">
+      <h2 id="permissions-title" class="h6 text-uppercase text-body-secondary">FCA permissions{{ cite(sources.get("fca_permissions")) }}</h2>
+      {% if customer and customer.fca_permissions %}
+        <ul class="small">{% for permission in customer.fca_permissions %}<li>{{ permission }}</li>{% endfor %}</ul>
+      {% elif customer and customer.frn %}
+        <p class="small text-body-secondary">None listed on the FCA register.</p>
+      {% else %}
+        <p class="small text-body-secondary">Not on the FCA register.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>

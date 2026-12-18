@@ -1,0 +1,33 @@
+{# Following a run live, for any workspace. While the agents run, the stream opens around the tabs,
+   so switching tabs keeps it and its list; sse-close="done" closes it on the last event, or the
+   browser would reconnect, replay the finished run, and refresh the page again and again.
+
+   {% call live_run(detail.running, events_url) %} ...the tabs... {% endcall %}, and inside
+   #workspace, refresh_when_done(detail.running, this_tab_url). #}
+
+{% macro live_run(running, events_url) -%}
+{% if running %}
+<div hx-ext="sse" sse-connect="{{ events_url }}" sse-close="done">
+  <section class="card mb-4" aria-labelledby="run-title">
+    <div class="card-body">
+      <h2 id="run-title" class="h6">Agent run</h2>
+      {# Each step's line is added as it comes; the done event adds the last one. #}
+      <ol class="run-steps small mb-0" aria-live="polite" sse-swap="step,done" hx-swap="beforeend"></ol>
+      <noscript><p class="small mb-0">The agents are working on this request; reload the page to see their progress.</p></noscript>
+    </div>
+  </section>
+  {{ caller() }}
+</div>
+{% else %}
+  {{ caller() }}
+{% endif %}
+{%- endmacro %}
+
+{# On done, this tab once more, as it is now (no longer running, so with no refresh of its own),
+   and the header's status with it. A tab opened mid-run brings its own. #}
+{% macro refresh_when_done(running, tab_url) -%}
+{% if running %}
+    <div hidden hx-get="{{ tab_url }}" hx-trigger="sse:done"
+         hx-select="#workspace" hx-target="#workspace" hx-swap="outerHTML" hx-select-oob="#request-status"></div>
+{% endif %}
+{%- endmacro %}

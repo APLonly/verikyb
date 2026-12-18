@@ -24,6 +24,7 @@
       <a class="navbar-brand fw-semibold" href="{{ url_for('home.index') }}">VeriKYB</a>
       <nav class="navbar-nav" aria-label="Workspaces">
         <a class="nav-link{{ ' active' if request.blueprint == 'due_diligence' }}" href="{{ url_for('due_diligence.index') }}">Due diligence</a>
+        <a class="nav-link{{ ' active' if request.blueprint == 'customers' }}" href="{{ url_for('customers.index') }}">Customers</a>
       </nav>
       {# Request pages fill this with the request ID and status, so both are always visible. #}
       {% block request_header %}{% endblock %}
