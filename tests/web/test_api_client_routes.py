@@ -26,6 +26,8 @@ ROUTES = {
     ("GET", "/requests/{request_id}/audit"): "audit",
     ("GET", "/requests/{request_id}/report"): "report",
     ("GET", "/requests/{request_id}/report.pdf"): "report_pdf",
+    ("GET", "/requests/{request_id}/profile"): "profile",
+    ("GET", "/requests/{request_id}/concentration"): "concentration",
 }
 
 
