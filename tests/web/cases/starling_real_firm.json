@@ -10,7 +10,7 @@
         "risk_tier": "low",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:42.273869Z"
+        "created_at": "2026-12-18T12:22:49.288993Z"
       },
       "document_paths": [],
       "registry": {
@@ -92,7 +92,7 @@
             "gleif:09092149"
           ]
         },
-        "last_refreshed": "2026-12-16T15:10:42.996449Z"
+        "last_refreshed": "2026-12-18T12:22:49.425791Z"
       },
       "officers": [
         {
@@ -979,7 +979,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:43.066039Z",
+        "generated_at": "2026-12-18T12:22:49.477075Z",
         "summary": "STARLING BANK LIMITED: the rules engine suggests a low risk tier with 0 risk flags. Not available: FCA register: Error executing tool search_fca_firm: no recorded response for https://register.fca.org.uk/services/V0.1/Search?q=STARLING+BANK+LIMITED&type=firm; ownership: owners of Starling Intermediate Holdings Limited: registry lookup failed (no recorded response for https://api.company-information.service.gov.uk/company/16240204); UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. Withheld: sanctions and PEP screening: not shown for real firms in the public demo; adverse media: not shown for real firms in the public demo. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -1017,8 +1017,8 @@
           "request_id": "KYB-01",
           "source": "companies_house",
           "locator": "companies_house/09092149/profile",
-          "excerpt": "STARLING BANK LIMITED (09092149), active, incorporated 2014-06-18; registered office 5th Floor London Fruit And Wool Exchange, 1 Duval Square, E1 6PW; activity codes 64191; accounts overdue: False",
-          "retrieved_at": "2026-12-16T15:10:42.853326Z"
+          "excerpt": "STARLING BANK LIMITED (09092149), active, incorporated 2014-06-18; registered office 5th Floor London Fruit And Wool Exchange, 1 Duval Square, E1 6PW; activity codes 64191; accounts overdue: False, next due 2027-12-31; confirmation statement overdue: False",
+          "retrieved_at": "2026-12-18T12:22:49.380949Z"
         },
         {
           "evidence_id": "companies_house:09092149:officers",
@@ -1026,7 +1026,7 @@
           "source": "companies_house",
           "locator": "companies_house/09092149/officers",
           "excerpt": "RIDLEY, Veronica (secretary); BELL, Colin William (director); BHATIA, Raman (director); CHAKRAVERTY, Julie (director); FERGUSON, Declan (director); MOUNTAIN, John Edmund (director); OLLEY, Daniel Toby (director); POPE, Darren Scott (director)",
-          "retrieved_at": "2026-12-16T15:10:42.953147Z"
+          "retrieved_at": "2026-12-18T12:22:49.412626Z"
         },
         {
           "evidence_id": "companies_house:officer:JBbkdfMsTkuvNnCBJYN9gGrvQSk:appointments",
@@ -1034,7 +1034,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/JBbkdfMsTkuvNnCBJYN9gGrvQSk/appointments",
           "excerpt": "BELL, Colin William also serves: 22 NORTHUMBERLAND AVENUE RTM COMPANY LIMITED (17026278); STARLING GROUP HOLDINGS PLC (13871603); OXFORD QUANTUM CIRCUITS LIMITED (10803852); SAPIENT EDGE ADVISORY LTD (16186734); QUANTEXA LIMITED (10045407); HSBC BANK PLC (00014259)",
-          "retrieved_at": "2026-12-16T15:10:42.953170Z"
+          "retrieved_at": "2026-12-18T12:22:49.412652Z"
         },
         {
           "evidence_id": "companies_house:officer:SVJMuYouG6kwYuyO0uA4gJp5chQ:appointments",
@@ -1042,7 +1042,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/SVJMuYouG6kwYuyO0uA4gJp5chQ/appointments",
           "excerpt": "BHATIA, Raman also serves: STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); STARLING GROUP HOLDINGS PLC (13871603); ENGINE BY STARLING LIMITED (13925405)",
-          "retrieved_at": "2026-12-16T15:10:42.953178Z"
+          "retrieved_at": "2026-12-18T12:22:49.412661Z"
         },
         {
           "evidence_id": "companies_house:officer:j3V_cdjv-kUF-Gz3n3IsLV0skF8:appointments",
@@ -1050,7 +1050,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/j3V_cdjv-kUF-Gz3n3IsLV0skF8/appointments",
           "excerpt": "CHAKRAVERTY, Julie also serves: STARLING GROUP HOLDINGS PLC (13871603)",
-          "retrieved_at": "2026-12-16T15:10:42.953184Z"
+          "retrieved_at": "2026-12-18T12:22:49.412668Z"
         },
         {
           "evidence_id": "companies_house:officer:UkLMaCCZ-Mj0xRgZGtJHo0ZPjpw:appointments",
@@ -1058,7 +1058,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/UkLMaCCZ-Mj0xRgZGtJHo0ZPjpw/appointments",
           "excerpt": "FERGUSON, Declan also serves: EMBER BY STARLING LIMITED (11822163); ENGINE BY STARLING LIMITED (13925405); STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); MURMUR FINANCIAL SERVICES LIMITED (14999160); STARLING GROUP HOLDINGS PLC (13871603); STARLING FS SERVICES LIMITED (10091094); FLEET MORTGAGES LIMITED (08663979)",
-          "retrieved_at": "2026-12-16T15:10:42.953191Z"
+          "retrieved_at": "2026-12-18T12:22:49.412677Z"
         },
         {
           "evidence_id": "companies_house:officer:No7vUEex__dD3L87LC5mTyxyixk:appointments",
@@ -1066,7 +1066,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/No7vUEex__dD3L87LC5mTyxyixk/appointments",
           "excerpt": "MOUNTAIN, John Edmund also serves: STARLING GROUP HOLDINGS PLC (13871603); ALP TECHNOLOGY LIMITED (16755770)",
-          "retrieved_at": "2026-12-16T15:10:42.953197Z"
+          "retrieved_at": "2026-12-18T12:22:49.412684Z"
         },
         {
           "evidence_id": "companies_house:officer:KVIpfpj1dpH_QAYTxN2Fduz03BM:appointments",
@@ -1074,7 +1074,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/KVIpfpj1dpH_QAYTxN2Fduz03BM/appointments",
           "excerpt": "OLLEY, Daniel Toby also serves: STARLING GROUP HOLDINGS PLC (13871603); HARGREAVES LANSDOWN GROUP LIMITED (15812199)",
-          "retrieved_at": "2026-12-16T15:10:42.953204Z"
+          "retrieved_at": "2026-12-18T12:22:49.412691Z"
         },
         {
           "evidence_id": "companies_house:officer:dcMepUPd16gmLh6tI1-wtOP4lsA:appointments",
@@ -1082,7 +1082,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/dcMepUPd16gmLh6tI1-wtOP4lsA/appointments",
           "excerpt": "POPE, Darren Scott also serves: STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); DWR CYMRU CYFYNGEDIG (02366777); GLAS CYMRU HOLDINGS CYFYNGEDIG (09917809); STARLING GROUP HOLDINGS PLC (13871603); HARGREAVES LANSDOWN LIMITED (02122142); CLYDESDALE BANK LIMITED (SC001111); VIRGIN MONEY UK LIMITED (09595911); NETWORK INTERNATIONAL HOLDINGS LIMITED (11849292); HSBC INNOVATION BANK LIMITED (12546585); EQUINITI GROUP LIMITED (07090427); VIRGIN MONEY LIMITED (06952311); OCTOPUS MONEY UNIT TRUST MANA",
-          "retrieved_at": "2026-12-16T15:10:42.953220Z"
+          "retrieved_at": "2026-12-18T12:22:49.412708Z"
         },
         {
           "evidence_id": "gleif:09092149",
@@ -1090,7 +1090,7 @@
           "source": "gleif",
           "locator": "gleif/09092149",
           "excerpt": "LEI 213800AE5VSF3V1PAV23; direct parent: none reported; ultimate parent: none reported",
-          "retrieved_at": "2026-12-16T15:10:42.996426Z"
+          "retrieved_at": "2026-12-18T12:22:49.425765Z"
         },
         {
           "evidence_id": "companies_house:09092149:owners",
@@ -1098,7 +1098,7 @@
           "source": "companies_house",
           "locator": "companies_house/09092149/owners",
           "excerpt": "Starling Intermediate Holdings Limited holds 75-100% of STARLING BANK LIMITED",
-          "retrieved_at": "2026-12-16T15:10:43.036163Z"
+          "retrieved_at": "2026-12-18T12:22:49.452454Z"
         }
       ],
       "unavailable": [
@@ -1127,23 +1127,23 @@
   },
   "audit": [
     {
-      "event_id": "ca0f3597675d42c0a01d5db58512242a",
+      "event_id": "e1debc8347224c1ea052d7f82150a2cd",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:42.273930Z",
+      "at": "2026-12-18T12:22:49.289056Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Starling Bank Limited\",\"company_number\":\"09092149\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:42.273869Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Starling Bank Limited\",\"company_number\":\"09092149\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:49.288993Z\"}",
       "reason": null
     },
     {
-      "event_id": "7f0ff205fc6c48f6a0cd44b31a99f90e",
+      "event_id": "a61014205a834a60a412a004b65330ff",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:42.310101Z",
+      "at": "2026-12-18T12:22:49.341105Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -1151,11 +1151,11 @@
       "reason": null
     },
     {
-      "event_id": "ec9dba9c85524bf1a6d18cae44187057",
+      "event_id": "ed88311091fc4e32932cdc6f721732b6",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:43.068806Z",
+      "at": "2026-12-18T12:22:49.478575Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",

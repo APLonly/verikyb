@@ -10,7 +10,7 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:38.579951Z"
+        "created_at": "2026-12-18T12:22:47.493596Z"
       },
       "document_paths": [],
       "registry": {
@@ -84,7 +84,7 @@
             "companies_house:99000104:profile"
           ]
         },
-        "last_refreshed": "2026-12-16T15:10:38.706169Z"
+        "last_refreshed": "2026-12-18T12:22:47.583063Z"
       },
       "officers": [
         {
@@ -473,7 +473,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:38.824678Z",
+        "generated_at": "2026-12-18T12:22:47.658159Z",
         "summary": "Brookmere Analytics Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -547,8 +547,8 @@
           "request_id": "KYB-01",
           "source": "companies_house",
           "locator": "companies_house/99000104/profile",
-          "excerpt": "Brookmere Analytics Ltd (99000104), active, incorporated 2021-07-19; registered office 5 Wharf Lane, M3 4AE; activity codes 62012; accounts overdue: False",
-          "retrieved_at": "2026-12-16T15:10:38.655399Z"
+          "excerpt": "Brookmere Analytics Ltd (99000104), active, incorporated 2021-07-19; registered office 5 Wharf Lane, M3 4AE; activity codes 62012; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
+          "retrieved_at": "2026-12-18T12:22:47.551346Z"
         },
         {
           "evidence_id": "companies_house:99000104:officers",
@@ -556,7 +556,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000104/officers",
           "excerpt": "HALVORSEN, Viktor (director); NWOSU, Amara (director)",
-          "retrieved_at": "2026-12-16T15:10:38.685521Z"
+          "retrieved_at": "2026-12-18T12:22:47.569749Z"
         },
         {
           "evidence_id": "fca:search:brookmere-analytics",
@@ -564,7 +564,7 @@
           "source": "fca",
           "locator": "fca/search/brookmere-analytics",
           "excerpt": "No firm on the FCA register matches Brookmere Analytics Ltd (99000104)",
-          "retrieved_at": "2026-12-16T15:10:38.693814Z"
+          "retrieved_at": "2026-12-18T12:22:47.573795Z"
         },
         {
           "evidence_id": "gleif:99000104",
@@ -572,7 +572,7 @@
           "source": "gleif",
           "locator": "gleif/99000104",
           "excerpt": "No LEI is registered with GLEIF for company number 99000104",
-          "retrieved_at": "2026-12-16T15:10:38.706149Z"
+          "retrieved_at": "2026-12-18T12:22:47.583046Z"
         },
         {
           "evidence_id": "companies_house:99000104:owners",
@@ -580,7 +580,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000104/owners",
           "excerpt": "Viktor Halvorsen holds 75-100% of Brookmere Analytics Ltd",
-          "retrieved_at": "2026-12-16T15:10:38.740234Z"
+          "retrieved_at": "2026-12-18T12:22:47.609915Z"
         },
         {
           "evidence_id": "sanctions:synthetic:SYN-0002",
@@ -588,7 +588,7 @@
           "source": "sanctions",
           "locator": "sanctions/synthetic/SYN-0002",
           "excerpt": "Viktor Halvorson on synthetic (SYNTHETIC-DEMO); born 1961-03-14; countries BY",
-          "retrieved_at": "2026-12-16T15:10:38.775538Z"
+          "retrieved_at": "2026-12-18T12:22:47.627163Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
@@ -596,7 +596,7 @@
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
           "excerpt": "Screened 3 of 3 parties: Brookmere Analytics Ltd, Viktor Halvorsen, Amara Nwosu; lists searched: synthetic; 1 candidate matches",
-          "retrieved_at": "2026-12-16T15:10:38.775615Z"
+          "retrieved_at": "2026-12-18T12:22:47.627205Z"
         },
         {
           "evidence_id": "news:search:brookmere-analytics",
@@ -604,7 +604,7 @@
           "source": "news",
           "locator": "news/search/brookmere-analytics",
           "excerpt": "News search for 'Brookmere Analytics Ltd': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:38.778064Z"
+          "retrieved_at": "2026-12-18T12:22:47.629078Z"
         },
         {
           "evidence_id": "news:search:viktor-halvorsen",
@@ -612,7 +612,7 @@
           "source": "news",
           "locator": "news/search/viktor-halvorsen",
           "excerpt": "News search for 'Viktor Halvorsen': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:38.780162Z"
+          "retrieved_at": "2026-12-18T12:22:47.629948Z"
         },
         {
           "evidence_id": "news:search:amara-nwosu",
@@ -620,7 +620,7 @@
           "source": "news",
           "locator": "news/search/amara-nwosu",
           "excerpt": "News search for 'Amara Nwosu': 0 articles",
-          "retrieved_at": "2026-12-16T15:10:38.782175Z"
+          "retrieved_at": "2026-12-18T12:22:47.630779Z"
         }
       ],
       "unavailable": [
@@ -645,23 +645,23 @@
   },
   "audit": [
     {
-      "event_id": "7d81537445ba4c34b1d7750839af793f",
+      "event_id": "143739106707472d8f21723eaedc1a80",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:38.580027Z",
+      "at": "2026-12-18T12:22:47.493655Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Brookmere Analytics Ltd\",\"company_number\":\"99000104\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:38.579951Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Brookmere Analytics Ltd\",\"company_number\":\"99000104\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:47.493596Z\"}",
       "reason": null
     },
     {
-      "event_id": "05762e39de474b4798a4dcca75419b85",
+      "event_id": "f4906c1cbb2b4e8f9bf7199470c4d37c",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:38.609407Z",
+      "at": "2026-12-18T12:22:47.523155Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -669,11 +669,11 @@
       "reason": null
     },
     {
-      "event_id": "1eb5a8bb55c0431bad8dfccba656c3aa",
+      "event_id": "c81285465e10418294c116d37d8150ca",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:38.825834Z",
+      "at": "2026-12-18T12:22:47.659432Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",

@@ -152,10 +152,10 @@ async def test_the_critic_removes_what_the_evidence_does_not_back_and_says_so(re
     assert _claims(case) == {"Identity and registration": [Claim(text="Registered as 99000106.", evidence_ids=["companies_house:99000106:profile"])]}
     assert [(i.insight_id, i.text) for i in case.insights] == [("INS-1", "Revenue rose to 4.8m.")]  # within rounding
     assert case.critic_notes == [
-        "Removed from 'Identity and registration', no supporting evidence: Founded by a famous banker.",
-        "Removed from 'Identity and registration', no supporting evidence: Well regarded in the market.",
-        "Removed from 'Identity and registration', no supporting evidence: Authorised since 2019.",
-        "Removed from 'Financials', no supporting evidence: Profitable every year.",
+        "Removed from 'Identity and registration', as it cites evidence that is not in the case file (invented:id): Founded by a famous banker.",
+        "Removed from 'Identity and registration', as it cites no evidence: Well regarded in the market.",
+        "Removed from 'Identity and registration', as it cites evidence that is not in the case file (fca:invented): Authorised since 2019.",
+        "Removed from 'Financials', as it cites no evidence: Profitable every year.",
         "Removed insight 'Revenue was 4.8m in 2024.': revenue 4815200 for 2024-03-31 differs from the computed 3902750",
         "Removed insight 'Leverage fell.': it cites evidence that is not in the case file (invented:id)",
     ]  # the insight citing nothing never reached the critic

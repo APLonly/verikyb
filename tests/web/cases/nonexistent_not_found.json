@@ -10,7 +10,7 @@
         "risk_tier": "high",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-16T15:10:41.880731Z"
+        "created_at": "2026-12-18T12:22:48.931744Z"
       },
       "document_paths": [],
       "registry": null,
@@ -49,7 +49,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-16T15:10:41.944883Z",
+        "generated_at": "2026-12-18T12:22:49.001775Z",
         "summary": "Nonexistent Widgets Ltd: the rules engine suggests a high risk tier with 1 risk flag. Not available: registry: Registry lookup for 'Nonexistent Widgets Ltd' failed: Error executing tool lookup_company: no recorded response for https://api.company-information.service.gov.uk/search/companies?q=Nonexistent+Widgets+Ltd&items_per_page=20. This report was assembled from the case facts without a language model.",
         "sections": [
           {
@@ -77,7 +77,7 @@
           "source": "companies_house",
           "locator": "companies_house/search/nonexistent-widgets",
           "excerpt": "Registry lookup for 'Nonexistent Widgets Ltd' failed: Error executing tool lookup_company: no recorded response for https://api.company-information.service.gov.uk/search/companies?q=Nonexistent+Widgets+Ltd&items_per_page=20",
-          "retrieved_at": "2026-12-16T15:10:41.922862Z"
+          "retrieved_at": "2026-12-18T12:22:48.982210Z"
         }
       ],
       "unavailable": [
@@ -100,23 +100,23 @@
   },
   "audit": [
     {
-      "event_id": "4f5368ffae3b4e2b92d1f167a622b309",
+      "event_id": "81dc359efc124a27a5bdb507fe789c83",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:41.880794Z",
+      "at": "2026-12-18T12:22:48.931805Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Nonexistent Widgets Ltd\",\"company_number\":null,\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-16T15:10:41.880731Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Nonexistent Widgets Ltd\",\"company_number\":null,\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:48.931744Z\"}",
       "reason": null
     },
     {
-      "event_id": "c6cb2888c37c494b850c259f706500f9",
+      "event_id": "3520c44ff21c4f7b831d6aa3f6ce0285",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:41.909934Z",
+      "at": "2026-12-18T12:22:48.969768Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -124,11 +124,11 @@
       "reason": null
     },
     {
-      "event_id": "0dfb8e8628ca4709be636f3d275d5f70",
+      "event_id": "b2a2812993bb425789c82c1df51dbbfb",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-16T15:10:41.945753Z",
+      "at": "2026-12-18T12:22:49.002880Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",

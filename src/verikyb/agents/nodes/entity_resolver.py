@@ -200,7 +200,8 @@ def _customer(request: KYBRequest, company: RegistryCompany, fca: FcaFirmDetails
 def _describe(company: RegistryCompany) -> str:
     address = ", ".join([*company.address.lines, company.address.postal_code or ""]) if company.address else "no address"
     codes = ", ".join(company.activity_codes) or "none"
-    return f"{company.name} ({company.number}), {company.status}, incorporated {company.incorporated_on}; registered office {address}; activity codes {codes}; accounts overdue: {company.accounts_overdue}"
+    due = f", next due {company.accounts_next_due}" if company.accounts_next_due else ""
+    return f"{company.name} ({company.number}), {company.status}, incorporated {company.incorporated_on}; registered office {address}; activity codes {codes}; accounts overdue: {company.accounts_overdue}{due}; confirmation statement overdue: {company.confirmation_statement_overdue}"
 
 
 def _describe_parents(company: RegistryCompany, parents: GleifParents) -> str:
