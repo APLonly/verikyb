@@ -11,6 +11,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Tab, Workspace, most_severe_first
+from verikyb.web.blueprints.chat import chat_panel
 from verikyb.web.charts import figures_chart, ratios_chart
 from verikyb.web.users import require_sign_in, user_api
 
@@ -63,4 +64,5 @@ def workspace(request_id: str, tab: str) -> str:
         context = {"flags": most_severe_first(case.flags)}
     elif tab == Tab.CONCENTRATION:
         context = {"concentration": api.concentration(request_id)}
-    return render_template("customers/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+    chat = chat_panel(api, request_id, Workspace.CUSTOMER, Tab(tab))
+    return render_template("customers/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=chat, **context)

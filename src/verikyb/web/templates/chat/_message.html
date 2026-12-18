@@ -1,0 +1,17 @@
+{# One chat bubble: a question, an answer with the evidence it cites, or an error. `message` is a
+   ChatMessage or none; `error`, a sentence or none. Jinja escapes the text: what a model wrote is
+   shown as text. #}
+{% from "_macros.html" import cite, when %}
+{% if error %}
+  <div class="chat-message chat-assistant text-danger" role="alert">{{ error }}</div>
+{% elif message.role == "user" %}
+  <div class="chat-message chat-user" id="message-{{ message.message_id }}">
+    <p class="chat-text mb-0">{{ message.content }}</p>
+    <p class="small text-body-secondary mb-0">{{ message.user_id }}, {{ when(message.created_at) }}</p>
+  </div>
+{% else %}
+  <div class="chat-message chat-assistant" id="message-{{ message.message_id }}">
+    <p class="chat-text mb-0">{{ message.content }}</p>
+    {% if message.evidence_ids %}<p class="small mb-0 mt-1">Evidence:{{ cite(message.evidence_ids) }}</p>{% endif %}
+  </div>
+{% endif %}

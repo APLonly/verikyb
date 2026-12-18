@@ -1,0 +1,3 @@
+{# What asking returns: the question, and the bubble its answer streams into. #}
+{% with message = question, error = none %}{% include "chat/_message.html" %}{% endwith %}
+{% with workspace = question.workspace, request_id = question.request_id, tab = question.tab, message_id = question.message_id %}{% include "chat/_pending.html" %}{% endwith %}

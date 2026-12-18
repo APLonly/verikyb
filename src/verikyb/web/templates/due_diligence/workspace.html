@@ -20,8 +20,9 @@
       {% include "due_diligence/_" ~ tab ~ ".html" %}
     </div>
     {# Inside #workspace, so the panel moves on with a tab switch or the refresh when a run ends. #}
-    <aside class="col-lg-4" aria-label="Decision and report">
+    <aside class="col-lg-4" aria-label="Decision, report and chat">
       {% include "due_diligence/_decision_panel.html" %}
+      {% include "chat/_panel.html" %}
     </aside>
   </div>
 </div>

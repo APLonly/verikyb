@@ -123,7 +123,7 @@ def _workspace(app: Flask, exported: ExportedCase, tab: str) -> str:
     with app.test_request_context(f"/due-diligence/{detail.case.request.request_id}/{tab}"):
         login_user(DEMO_USERS["reviewer-1"])
         context = {"audit": exported.audit, "questions": [QuestionView.of(q) for q in QUESTIONNAIRE.questions], "answers": {a.question_id: a for a in detail.case.answers}, "report": report_view(detail, QUESTIONNAIRE)}
-        return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+        return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=None, **context)
 
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))

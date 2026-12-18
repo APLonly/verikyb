@@ -1,0 +1,3 @@
+{# An answer that broke off: nothing was stored, so the same question can be answered again.
+   "Try again" puts the streaming bubble back in this one's place. #}
+<div class="chat-message chat-assistant text-danger" role="alert">{{ error }} <button type="button" class="btn btn-sm btn-link p-0 align-baseline" hx-get="{{ url_for('chat.pending', workspace=workspace, request_id=request_id, tab=tab, message_id=message_id) }}" hx-target="closest .chat-message" hx-swap="outerHTML">Try again</button></div>

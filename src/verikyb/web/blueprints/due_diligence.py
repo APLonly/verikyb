@@ -22,6 +22,7 @@ from werkzeug.routing import BaseConverter
 from verikyb.api.schemas import Jurisdiction, ProgressEvent, RequestDetail
 from verikyb.models import WORKSPACE_TABS, DecisionOutcome, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.web.api_client import ApiClient, ApiRejectedError, ApiUnavailableError
+from verikyb.web.blueprints.chat import chat_panel
 from verikyb.web.sse import sse
 from verikyb.web.users import DEMO_USERS, require_sign_in, user_api
 
@@ -106,7 +107,8 @@ def workspace(request_id: str, tab: str) -> str:
         context = {"questions": api.questionnaire(), "answers": {answer.question_id: answer for answer in detail.case.answers}}
     else:
         context = {"report": api.report(request_id)}
-    return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, **context)
+    chat = chat_panel(api, request_id, Workspace.DUE_DILIGENCE, Tab(tab))
+    return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=chat, **context)
 
 
 @bp.route("/<request_id:request_id>/answers/<question_id>", methods=["PUT", "POST"])

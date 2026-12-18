@@ -13,7 +13,7 @@ from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
 from verikyb.settings import Settings, get_settings
 from verikyb.web.api_client import EXTENSION_KEY, ApiClient, ApiRejectedError, ApiUnavailableError
-from verikyb.web.blueprints import auth, customers, due_diligence, home
+from verikyb.web.blueprints import auth, chat, customers, due_diligence, home
 from verikyb.web.users import login_manager
 
 SETTINGS_KEY = "verikyb_settings"
@@ -44,7 +44,7 @@ def create_app(settings: Settings | None = None, *, api_client: ApiClient | None
     app.extensions[EXTENSION_KEY] = api_client or ApiClient.from_settings(settings)
     CSRFProtect(app)  # every POST, PUT, PATCH and DELETE needs the token, as a form field or the X-CSRFToken header
     login_manager.init_app(app)
-    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp):
+    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp, chat.bp):
         app.register_blueprint(blueprint)
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(ApiUnavailableError, _api_unavailable)

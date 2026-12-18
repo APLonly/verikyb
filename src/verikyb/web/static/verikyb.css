@@ -44,3 +44,10 @@
 
 /* The ownership graph: Cytoscape draws into a container, which needs a height. */
 .hierarchy { height: 22rem; }
+
+/* The chat: the log scrolls once long; questions indented and tinted, answers grey; line breaks kept. */
+.chat-log { max-height: 26rem; overflow-y: auto; }
+.chat-message { margin-bottom: .5rem; padding: .5rem .75rem; border-radius: var(--bs-border-radius); }
+.chat-user { margin-left: 2rem; background-color: var(--bs-primary-bg-subtle); }
+.chat-assistant { margin-right: 2rem; background-color: var(--bs-secondary-bg); }
+.chat-text { white-space: pre-line; }
