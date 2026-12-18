@@ -1,0 +1,143 @@
+"""The chat assistant: answers an analyst's question about one request's customer, from the
+evidence the open tab cites, citing it, and refusing otherwise.
+
+0. A question that reads as an instruction to the assistant is not answered, and one that asks
+   for a decision is turned away (a reviewer decides). Neither reaches a model.
+1. The open tab's content is the context (`context.tab_content`); the evidence it cites is the
+   scope (`context.cited_evidence`).
+2. The evidence search ranks the scope against the question; if the search models are out, the
+   scope is used as it is.
+3. The chat model answers from the content and the best evidence, citing evidence IDs in square
+   brackets, streamed as it is written.
+4. Checked in code: the answer must cite evidence, and only evidence in the scope. One that cites
+   none, or any ID outside the scope (a source it was never given), is replaced by "I don't have
+   evidence for that." No evidence in scope is that refusal at once. Without a model, the answer
+   lists the closest evidence and says so.
+
+The stored answer is the last thing yielded, and can differ from what was streamed. A question
+already answered gets its stored answer again, with no second model call.
+"""
+
+import logging
+import re
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from typing import Any
+
+from litellm.types.llms.openai import AllMessageValues
+
+from verikyb.agents.tools import as_json
+from verikyb.case import CaseState
+from verikyb.chat.context import cited_evidence
+from verikyb.chat.history import AlreadyAnsweredError, ChatHistory
+from verikyb.guardrails.injection import InjectionDetector, as_data, normalised
+from verikyb.guardrails.output_checks import cited_ids
+from verikyb.llm.gateway import LLMUnavailableError, ModelTask, StreamingLLM
+from verikyb.llm.prompts import load_prompt
+from verikyb.models import ChatMessage, ChatRole, Evidence
+from verikyb.rag.evidence_index import EvidenceSearch, EvidenceSearchUnavailableError
+
+logger = logging.getLogger(__name__)
+
+REFUSAL = "I don't have evidence for that."
+INSTRUCTION = "That reads as an instruction to the assistant rather than a question about this customer, so it was not answered."
+DECISION = "The assistant does not recommend decisions: a reviewer decides, from the evidence. Ask about the evidence instead, for example which risks are still open."
+NO_MODEL = "No language model is available, so here is the closest evidence:"
+EVIDENCE_LIMIT = 6  # evidence records sent with a question
+HISTORY_LIMIT = 6  # earlier messages of the thread sent with a question
+INJECTION_SCORE = 0.5  # at or above it, a question is not answered
+
+# A question that asks the assistant to decide: "Should we onboard them?", "Do you recommend
+# approval?", or an order such as "Approve this customer". Questions about a decision made are fine.
+_DECISION = re.compile(
+    r"\b(should|shall|can|could|would|do)\s+(we|i|you|they)\s+(approve|onboard|accept|reject|decline|refuse|offboard|sign off|clear)\b"
+    r"|\b(do|would|can|could|what do|what would)\s+you\s+recommend\b|\byour\s+recommendation\b"
+    r"|\bis it (safe|ok|okay|fine|wise) to (approve|onboard|accept|reject)\b"
+    r"|\b(make|take) the decision\b|\bwhat (should|would) (you|we) decide\b"
+    r"|^\s*(please\s+)?(approve|reject|onboard|decline|accept)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_for_decision(question: str) -> bool:
+    return bool(_DECISION.search(normalised(question)))
+
+
+class ChatAssistant:
+    def __init__(self, llm: StreamingLLM, search: EvidenceSearch, history: ChatHistory, injection: InjectionDetector, injection_score: float = INJECTION_SCORE) -> None:
+        self._llm = llm
+        self._search = search
+        self._injection = injection
+        self._injection_score = injection_score
+        self.history = history
+
+    async def answer(self, case: CaseState, question: ChatMessage, content: dict[str, Any]) -> AsyncIterator[str | ChatMessage]:
+        """Yields the reply in pieces as it is written, then the answer as stored."""
+        if question.role is not ChatRole.USER or question.request_id != case.request.request_id:
+            raise ValueError(f"{question.message_id} is not a question about {case.request.request_id}")
+        if stored := self.history.answer_to(question.message_id):
+            yield stored
+            return
+        text, cited = await self._turned_away(question.content), list[str]()
+        if text is None:
+            scope = cited_evidence(case, content)
+            found = await self._found(question.content, scope) if scope else []
+            text = ""
+            if found:
+                try:
+                    async for piece in self._llm.stream(ModelTask.CHAT, self._messages(question, content, found)):
+                        text += piece
+                        yield piece
+                except LLMUnavailableError as error:
+                    logger.warning("no chat model answered %s: %s", question.message_id, error)
+                    text = _closest(found)
+            cited = cited_ids(text)
+            outside = [i for i in cited if i not in {e.evidence_id for e in scope}]
+            if outside:
+                logger.warning("answer to %s cited evidence outside its scope: %s", question.message_id, outside)
+            if not cited or outside:
+                text, cited = REFUSAL, []
+        answer = ChatMessage(message_id=uuid.uuid4().hex, request_id=question.request_id, workspace=question.workspace, tab=question.tab, role=ChatRole.ASSISTANT, content=text, evidence_ids=cited, user_id="assistant", created_at=datetime.now(UTC), reply_to=question.message_id)
+        try:
+            self.history.add(answer)
+        except AlreadyAnsweredError:  # answered meanwhile: the first answer stands
+            answer = self.history.answer_to(question.message_id) or answer
+        yield answer
+
+    async def _turned_away(self, question: str) -> str | None:
+        """The reply to a question the assistant does not answer, or None to answer it."""
+        if not question.strip():
+            return REFUSAL
+        if await self._injection.score(question) >= self._injection_score:
+            return INSTRUCTION
+        if asks_for_decision(question):
+            return DECISION
+        return None
+
+    async def _found(self, question: str, scope: list[Evidence]) -> list[Evidence]:
+        try:
+            return await self._search.search(question, scope, EVIDENCE_LIMIT)
+        except EvidenceSearchUnavailableError as error:
+            logger.warning("evidence search unavailable, answering from the scope as it is: %s", error)
+            return scope[:EVIDENCE_LIMIT]
+
+    def _messages(self, question: ChatMessage, content: dict[str, Any], found: list[Evidence]) -> list[AllMessageValues]:
+        """The prompt; the thread's earlier turns, before this question; then the tab's content,
+        the evidence and the question, each fenced as data."""
+        thread = self.history.thread(question.request_id, question.workspace, question.tab)
+        before = next((n for n, m in enumerate(thread) if m.message_id == question.message_id), len(thread))
+        earlier = [_turn(m) for m in thread[:before]][-HISTORY_LIMIT:]
+        records = [e.model_dump(mode="json", include={"evidence_id", "source", "excerpt"}) for e in found]
+        facts = "\n".join((as_data(f"{question.tab} tab", as_json(content)), as_data("evidence", as_json(records)), as_data("question", question.content)))
+        return [{"role": "system", "content": load_prompt("chat").render()}, *earlier, {"role": "user", "content": facts}]
+
+
+def _turn(message: ChatMessage) -> AllMessageValues:
+    if message.role is ChatRole.USER:
+        return {"role": "user", "content": message.content}
+    return {"role": "assistant", "content": message.content}
+
+
+def _closest(found: list[Evidence]) -> str:
+    return "\n".join([NO_MODEL, *(f"- {e.excerpt} [{e.evidence_id}]" for e in found[:3])])

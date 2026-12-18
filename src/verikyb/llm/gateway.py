@@ -7,6 +7,7 @@ its fallbacks. Every call reports which model actually answered, the tokens and 
 import json
 import logging
 import os
+from collections.abc import AsyncIterator
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol, Self
@@ -33,6 +34,7 @@ class ModelTask(StrEnum):
     EXTRACTION = "extraction"  # cheap model
     REASONING = "reasoning"  # stronger model
     VISION = "vision"  # reads scanned document images
+    CHAT = "chat"  # streamed chat answers: fast and cheap
 
 
 class LLMUnavailableError(Exception):
@@ -91,6 +93,12 @@ class LLM(Protocol):
     ) -> LLMResult: ...
 
 
+class StreamingLLM(Protocol):
+    """A model whose answer arrives in pieces as it is written: what the chat depends on."""
+
+    def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]: ...
+
+
 class LLMGateway:
     def __init__(self, config: ModelsConfig) -> None:
         self._router = Router(
@@ -132,6 +140,18 @@ class LLMGateway:
             output_tokens=usage.completion_tokens if usage else None,
             cost_usd=_cost_usd(response),
         )
+
+    async def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]:
+        """The answer in pieces, as the model writes them. Fallbacks apply until the first piece;
+        a failure after it is LLMUnavailableError too, and the caller decides what to keep."""
+        try:
+            response = await self._router.acompletion(model=task.value, messages=messages, stream=True)
+            async for chunk in response:
+                piece = chunk.choices[0].delta.content if chunk.choices else None
+                if piece:
+                    yield piece
+        except (openai.OpenAIError, RouterRateLimitError) as exc:
+            raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
 
 
 def _tool_call(task: ModelTask, call: ChatCompletionMessageToolCall) -> ToolCall:
