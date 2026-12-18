@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, StringConstraints, model_validator
 
 from verikyb.case import CaseView
 from verikyb.config import Question
-from verikyb.models import DecisionOutcome, DomainModel, KYBRequest, RiskLevel
+from verikyb.models import ChatMessage, DecisionOutcome, DomainModel, KYBRequest, RiskLevel
 
 # What a new request's form accepts. Surrounding spaces are dropped before the limits apply, so a
 # name of only spaces is refused, not saved blank.
@@ -109,3 +109,14 @@ class EntityChoice(DomainModel):
 
 class FlagClearing(DomainModel):
     reason: Reason  # why the flag does not apply: kept on the flag and in the audit log
+
+
+class ChatThread(DomainModel):
+    """One tab's chat: its messages in order, and the questions it suggests."""
+
+    messages: list[ChatMessage]
+    suggestions: list[str]
+
+
+class ChatQuestion(DomainModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]  # never blank, once trimmed

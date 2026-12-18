@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from verikyb.agents.runner import Pipeline
 from verikyb.api.auth import Actor, acting_as
 from verikyb.api.worker import Worker
+from verikyb.chat.assistant import ChatAssistant
 from verikyb.models import Persona
 from verikyb.settings import Settings, get_settings
 
@@ -23,8 +24,14 @@ def _worker(request: Request) -> Worker:
     return worker
 
 
+def _assistant(request: Request) -> ChatAssistant:
+    assistant: ChatAssistant = request.app.state.assistant
+    return assistant
+
+
 PipelineDep = Annotated[Pipeline, Depends(_pipeline)]
 WorkerDep = Annotated[Worker, Depends(_worker)]
+AssistantDep = Annotated[ChatAssistant, Depends(_assistant)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 Anyone = Annotated[Actor, Depends(acting_as(*Persona))]  # any signed-in persona
 Analyst = Annotated[Actor, Depends(acting_as(Persona.ANALYST))]
