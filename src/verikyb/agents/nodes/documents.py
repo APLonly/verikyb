@@ -32,6 +32,7 @@ from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import load_prompt, prompt_messages
 from verikyb.llm.structured import complete_structured
 from verikyb.models import Confidence, Document, DocumentType, DomainModel, ExtractedField, ExtractionMethod, Source
+from verikyb.observability.tracing import record, span
 
 
 class FieldReading(DomainModel):
@@ -135,7 +136,9 @@ async def _screened(name: str, read: DocumentText, pages: int, deps: Deps) -> Sc
     """The text's screening; SuspectedInjectionError at or above the documents' threshold."""
     if not read.text.strip():
         return Screening(score=0.0)
-    screening = await deps.injection.screen(read.text, sentences=True)
+    with span("injection screening", "guardrail", {"verikyb.document": name}) as traced:
+        screening = await deps.injection.screen(read.text, sentences=True)
+        record(traced, {"verikyb.injection_score": screening.score, "verikyb.not_checked": "; ".join(screening.not_checked) or None})
     if screening.score >= deps.thresholds.guardrails.document_injection_score:
         raise SuspectedInjectionError(screening, pages)
     return screening

@@ -113,12 +113,16 @@ def test_from_a_new_request_to_a_submitted_decision(web: FlaskClient) -> None:
         ("analyst-1", "Request created"),
         ("analyst-1", "Status changed status"),
         ("analyst-1", "Status changed status"),
-        ("analyst-1", "Answer edited nature_of_business"),
-        *([("reviewer-1", "Risk level overridden risk_level")] if override else []),
+        ("agents", "Run usage"),  # the run to the review
+        ("analyst-1", "Answer edited nature_of_business"),  # its re-pause is not a run to account for
+        ("agents", "Run usage"),  # the run to the second review
+        *([("reviewer-1", "Risk level overridden risk_level")] if override else []),  # recorded as the decision is submitted
         ("reviewer-2", "Second review approved decision"),
         ("reviewer-1", "Decision submitted status"),
+        ("agents", "Run usage"),  # the run to the decision
     ]
-    edit = trail[3]
+    assert re.fullmatch(r"0 model calls, \d+ tool calls, [\d.]+ s", trail[3][3])  # in words, no model in this test
+    edit = next(row for row in trail if row[2].startswith("Answer edited"))
     assert edit[3].endswith("\u2192 Payment services")
     assert edit[4] == "Per the FCA register"
 

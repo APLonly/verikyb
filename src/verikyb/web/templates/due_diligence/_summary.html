@@ -166,7 +166,7 @@
           <td class="text-nowrap">{{ when(event.at) }}</td>
           <td>{{ event.user_id }} <span class="text-body-secondary">({{ event.persona }})</span></td>
           <td>{{ label(event.action) }}{% if event.target %} <code>{{ event.target }}</code>{% endif %}</td>
-          <td>{% if event.old_value %}<del>{{ event.old_value | truncate(80) }}</del> &rarr; {% endif %}{{ (event.new_value or "") | truncate(80) }}</td>
+          <td>{% if event.action == "run_usage" %}{{ event.new_value | run_usage }}{% else %}{% if event.old_value %}<del>{{ event.old_value | truncate(80) }}</del> &rarr; {% endif %}{{ (event.new_value or "") | truncate(80) }}{% endif %}</td>
           <td>{{ event.reason or "" }}</td>
         </tr>
       {% endfor %}

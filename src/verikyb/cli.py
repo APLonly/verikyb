@@ -27,6 +27,7 @@ from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondR
 from verikyb.config import load_questionnaire, load_thresholds
 from verikyb.ingestion.pii import PiiMasker, mask_logs
 from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
+from verikyb.observability.tracing import configure_tracing, reset_tracing
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.http import SourceUnavailableError
 
@@ -39,7 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     logging.basicConfig(level=logging.WARNING)
     mask_logs(PiiMasker(load_thresholds(settings.config_dir).guardrails.pii_score))
-    outcome = asyncio.run(_dispatch(args, settings))
+    configure_tracing(settings)
+    try:
+        outcome = asyncio.run(_dispatch(args, settings))
+    finally:
+        reset_tracing()  # sends what is pending before the process ends
     if isinstance(outcome, str):
         print(f"error: {outcome}", file=sys.stderr)
         return 1

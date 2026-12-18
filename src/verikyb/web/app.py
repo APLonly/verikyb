@@ -3,6 +3,7 @@
 Run with `uv run flask --app verikyb.web.app:create_app run --port 5000`.
 """
 
+import json
 import secrets
 
 from flask import Flask, current_app, render_template
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None, *, api_client: ApiClient | None
     settings = settings or get_settings()
     app = Flask(__name__)
     app.jinja_env.undefined = StrictUndefined  # a field a template names that the data lacks fails loudly, never renders blank
+    app.jinja_env.filters["run_usage"] = run_usage
     assert app.jinja_env.loader is not None
     # The report document lives with the PDF that shares its view model: "reports/report.html".
     app.jinja_env.loader = ChoiceLoader([app.jinja_env.loader, PrefixLoader({"reports": PackageLoader("verikyb.reports", "templates")})])
@@ -89,3 +91,20 @@ def _too_large(_: RequestEntityTooLarge) -> ResponseReturnValue:
 
 def _not_found(_: NotFound) -> ResponseReturnValue:
     return _error("Page not found", "There is no page at this address.", 404)
+
+
+def run_usage(summary: str | None) -> str:
+    """A run's usage, as the audit log keeps it (JSON), in words: what is unknown is said, not
+    shown as nothing."""
+    try:
+        usage = json.loads(summary or "")
+        calls, tools = usage["llm_calls"], usage["tool_calls"]
+    except ValueError, KeyError, TypeError:
+        return (summary or "")[:80]
+    text = f"{calls} model call{'' if calls == 1 else 's'}"
+    if calls:
+        tokens = usage["input_tokens"] + usage["output_tokens"]
+        text += f" ({tokens:,} tokens, ${usage['cost_usd']:.4f}"
+        unknown = [f"{usage[key]} without {what}" for key, what in (("calls_without_token_counts", "token counts"), ("calls_without_cost", "a cost")) if usage.get(key)]
+        text += "".join(f"; {note}" for note in unknown) + ")"
+    return f"{text}, {tools} tool call{'' if tools == 1 else 's'}, {usage['seconds']:g} s"

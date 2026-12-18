@@ -18,6 +18,7 @@ from verikyb.agents import critic, screening_agent_raw_sdk
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import adverse_media, decision, documents, entity_resolver, financials, human_review, intake, ownership, questionnaire, registry_verifier, report_writer, risk_officer
 from verikyb.case import CaseState
+from verikyb.observability.tracing import span
 
 HUMAN_REVIEW, DECISION = "human_review", "decision"
 Node = Callable[[CaseState, Deps], Awaitable[dict[str, Any]]]
@@ -53,7 +54,7 @@ def build_graph(deps: Deps) -> StateGraph[CaseState]:
     graph = StateGraph(CaseState)
     previous = START
     for name, step in STEPS:
-        graph.add_node(name, _bind(step, deps))
+        graph.add_node(name, _bind(name, step, deps))
         if previous == HUMAN_REVIEW:
             graph.add_conditional_edges(HUMAN_REVIEW, _after_review, [HUMAN_REVIEW, name])
         else:
@@ -74,9 +75,10 @@ def checkpoint_serializer() -> JsonPlusSerializer:
     return JsonPlusSerializer(allowed_msgpack_modules=allowed)
 
 
-def _bind(step: Node, deps: Deps) -> GraphNode:
+def _bind(name: str, step: Node, deps: Deps) -> GraphNode:
     async def node(state: CaseState) -> dict[str, Any]:
-        return await step(state, deps)
+        with span(name, "chain"):  # each step a span inside the run's trace
+            return await step(state, deps)
 
     return node
 
