@@ -165,6 +165,7 @@ def test_a_decision_or_an_instruction_never_reaches_the_model(ardent: tuple[Flas
     answer = ask_through_ui(web, "customer", "KYB-01", "profile", question)
 
     assert reply in answer
+    assert "Not answered" in answer  # declined in words, not only by its colour
     assert "evidence-id" not in answer
     assert model.questions == []
 
@@ -268,6 +269,19 @@ def test_every_tab_renders_every_case_file(app: Flask, name: str, tab: str) -> N
     case = exported.detail.case
     if case.customer and not case.customer.is_synthetic:
         assert "Real firm: automated signals, not findings." in html
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+def test_the_summary_lists_what_could_not_be_checked_and_what_is_withheld(app: Flask, name: str) -> None:
+    exported = _case(name)
+    case = exported.detail.case
+
+    html = _render(app, exported, "summary")
+
+    assert "Could not be checked" in html
+    for note in [*case.unavailable, *case.withheld]:
+        assert str(escape(note)) in html
+    assert ("Withheld on purpose:" in html) == bool(case.withheld)
 
 
 def test_a_company_not_in_the_registers_says_so_on_every_tab(app: Flask) -> None:

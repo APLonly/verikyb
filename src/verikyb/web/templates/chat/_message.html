@@ -1,6 +1,8 @@
 {# One chat bubble: a question, an answer with the evidence it cites, or an error. `message` is a
    ChatMessage or none; `error`, a sentence or none. Jinja escapes the text: what a model wrote is
-   shown as text. #}
+   shown as text. The API stores every answer with the evidence it cites, so a reply that cites
+   none is the assistant declining (no evidence, an instruction, a decision): it says "Not
+   answered" in words, not only by its colour, and its text says why. #}
 {% from "_macros.html" import cite, when %}
 {% if error %}
   <div class="chat-message chat-assistant text-danger" role="alert">{{ error }}</div>
@@ -10,7 +12,9 @@
     <p class="small text-body-secondary mb-0">{{ message.user_id }}, {{ when(message.created_at) }}</p>
   </div>
 {% else %}
-  <div class="chat-message chat-assistant" id="message-{{ message.message_id }}">
+  {% set declined = not message.evidence_ids %}
+  <div class="chat-message chat-assistant{{ ' chat-declined' if declined }}" id="message-{{ message.message_id }}">
+    {% if declined %}<p class="small fw-semibold mb-1">Not answered</p>{% endif %}
     <p class="chat-text mb-0">{{ message.content }}</p>
     {% if message.evidence_ids %}<p class="small mb-0 mt-1">Evidence:{{ cite(message.evidence_ids) }}</p>{% endif %}
   </div>

@@ -1,0 +1,28 @@
+{# What could not be checked, and what is withheld on purpose: on every page that summarises a case.
+   `detail` is a RequestDetail. "Every check ran" is said only of a finished run with nothing
+   missing: a run still going, stopped, or paused before the checks lists only what it has found
+   missing so far, and says so, so a gap is never shown as a clean result. #}
+{% set case = detail.case %}
+{% set waiting = detail.waiting_for %}
+{% set finished = case.report is not none and not detail.running and not detail.failed %}
+<section class="mb-4" aria-labelledby="gaps-title">
+  <h2 id="gaps-title" class="h6 text-uppercase text-body-secondary">Could not be checked</h2>
+  {% if detail.running %}
+    <p class="small mb-1">The agents are still working: a check that has not finished yet is not listed here.</p>
+  {% elif detail.failed %}
+    <p class="small mb-1 text-danger">The run stopped at {{ detail.failed.step | replace("_", " ") }}, so the checks after it did not run.</p>
+  {% elif waiting and waiting.kind == "confirm_entity" %}
+    <p class="small mb-1">Paused before the checks: they run once the analyst picks the company.</p>
+  {% elif not finished %}
+    <p class="small mb-1">The checks have not all run yet.</p>
+  {% endif %}
+  {% if case.unavailable %}
+    <ul class="small">{% for note in case.unavailable %}<li>{{ note }}</li>{% endfor %}</ul>
+  {% elif finished %}
+    <p class="small">Every check ran.</p>
+  {% endif %}
+  {% if case.withheld %}
+    <p class="small mb-1">Withheld on purpose:</p>
+    <ul class="small">{% for note in case.withheld %}<li>{{ note }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>

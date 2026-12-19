@@ -50,4 +50,6 @@
 .chat-message { margin-bottom: .5rem; padding: .5rem .75rem; border-radius: var(--bs-border-radius); }
 .chat-user { margin-left: 2rem; background-color: var(--bs-primary-bg-subtle); }
 .chat-assistant { margin-right: 2rem; background-color: var(--bs-secondary-bg); }
+/* An answer the assistant declined: marked on its edge, and in words. */
+.chat-declined { border-left: .25rem solid var(--bs-warning); }
 .chat-text { white-space: pre-line; }

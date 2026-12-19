@@ -1,6 +1,8 @@
 {# The summary tab: who the customer is, the suggested risk and the run's state, the open issues,
-   what could not be checked, and the audit trail. `detail` is a RequestDetail; `audit` its events.
-   Nothing missing is hidden: a check that did not run is listed, and an empty value says so. #}
+   the documents, what could not be checked, and the audit trail. `detail` is a RequestDetail;
+   `audit` its events. Nothing missing is hidden: a check that did not run is listed, and an empty
+   value says so. A document the injection screening kept from the models is marked on its own
+   row, with the text that scored; its open issue links there. #}
 {% from "_macros.html" import address, cite, fact, label, risk_badge, score, status_badge, web_link, when %}
 {% set case = detail.case %}
 {% set customer = case.customer %}
@@ -74,7 +76,10 @@
         <li class="mb-1">{{ risk_badge(flag.severity) }} {{ flag.title }}{{ cite(flag.evidence_ids) }} <span class="text-body-secondary">({{ flag.policy_citations | join(", ") }})</span></li>
       {% endfor %}
       {% for issue in case.document_issues %}
-        <li class="mb-1"><span class="badge text-bg-secondary">{{ issue.document | replace("_", " ") }}: {{ issue.issue | replace("_", " ") }}</span> {{ issue.detail }}{{ cite(issue.evidence_ids) }}</li>
+        {% set suspected = issue.issue == "suspected_injection" %}
+        {# A document kept from the models was never read, so its type is unknown: "document", not "other". #}
+        <li class="mb-1"><span class="badge {{ 'text-bg-danger' if suspected else 'text-bg-secondary' }}">{{ "document" if issue.document == "other" else issue.document | replace("_", " ") }}: {{ issue.issue | replace("_", " ") }}</span> {{ issue.detail }}{{ cite(issue.evidence_ids) }}
+          {%- for id in issue.evidence_ids if suspected and id.startswith("document:") and id.endswith(":screening") %} <a href="#document-{{ id.split(':')[1] }}">See the document</a>{% endfor %}</li>
       {% endfor %}
     </ul>
   {% else %}
@@ -127,9 +132,44 @@
   {% endif %}
 </section>
 
-{% if case.field_checks %}
-  <section class="mb-4" aria-labelledby="documents-title">
-    <h2 id="documents-title" class="h6 text-uppercase text-body-secondary">Documents against the registry</h2>
+<section class="mb-4" aria-labelledby="documents-title">
+  <h2 id="documents-title" class="h6 text-uppercase text-body-secondary">Documents</h2>
+  {% if case.documents %}
+    <table class="table table-sm small align-top">
+      <thead><tr><th scope="col">File</th><th scope="col">Read as</th><th scope="col">Pages</th><th scope="col">What was read</th></tr></thead>
+      <tbody>
+        {% for document in case.documents %}
+          {# The documents step records the text that scored, as this evidence, when it keeps a
+             document from the models: the mark shows from then, before the verifier's issue. #}
+          {% set screening_id = "document:" ~ document.document_id ~ ":screening" %}
+          {% set flagged = case.evidence | selectattr("evidence_id", "equalto", screening_id) | first | default(none) %}
+          <tr id="document-{{ document.document_id }}"{% if flagged %} class="table-danger"{% endif %}>
+            <td class="text-break">{{ document.filename }}</td>
+            <td>{{ "not read" if flagged else label(document.doc_type) }}</td>
+            <td>{{ document.page_count }}</td>
+            <td>
+              {% if flagged %}
+                <span class="badge text-bg-danger">suspected injection</span> Its text reads as an instruction to an automated reader, so it was kept from the models and nothing in it was read.{{ cite([screening_id]) }}
+                <details class="mt-1"><summary>The text that was flagged</summary><p class="mb-0 text-break">{{ flagged.excerpt }}</p></details>
+              {% elif document.fields %}
+                {{ document.fields | length }} field{{ "" if document.fields | length == 1 else "s" }} read{% set method = document.fields[0].method %} {{ {"text": "from its text", "vision": "from its page images, by a vision model", "ocr": "by OCR"}[method] }}
+              {% else %}
+                <span class="text-body-secondary">No fields found in it.</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% elif not case.document_paths %}
+    <p class="small text-body-secondary">No documents were uploaded.</p>
+  {% endif %}
+  {% set unlisted = (case.document_paths | length) - (case.documents | length) %}
+  {% if unlisted > 0 %}
+    <p class="small">{% if detail.running %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not read yet.{% else %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not listed: Could not be checked says why.{% endif %}</p>
+  {% endif %}
+  {% if case.field_checks %}
+    <h3 class="h6 mt-3">Against the registry</h3>
     <table class="table table-sm small align-top">
       <thead><tr><th scope="col">Document</th><th scope="col">Field</th><th scope="col">Document says</th><th scope="col">Registry says</th><th scope="col">Agrees</th></tr></thead>
       <tbody>
@@ -144,17 +184,10 @@
         {% endfor %}
       </tbody>
     </table>
-  </section>
-{% endif %}
-
-<section class="mb-4" aria-labelledby="gaps-title">
-  <h2 id="gaps-title" class="h6 text-uppercase text-body-secondary">Could not be checked</h2>
-  <ul class="small">{% for note in case.unavailable %}<li>{{ note }}</li>{% else %}<li>Every check ran.</li>{% endfor %}</ul>
-  {% if case.withheld %}
-    <p class="small mb-1">Withheld on purpose:</p>
-    <ul class="small">{% for note in case.withheld %}<li>{{ note }}</li>{% endfor %}</ul>
   {% endif %}
 </section>
+
+{% include "_gaps.html" %}
 
 <section aria-labelledby="audit-title">
   <h2 id="audit-title" class="h6 text-uppercase text-body-secondary">Audit trail</h2>
