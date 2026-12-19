@@ -56,7 +56,11 @@ class ApiClient:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
-        return cls(httpx.Client(base_url=str(settings.api_url), timeout=settings.api_timeout_seconds))
+        """With `VERIKYB_API_TOKEN` set, every call carries it: the connection's own headers go with
+        each request, also with each user's, so none can be made without it."""
+        token = settings.api_token
+        headers = {"Authorization": f"Bearer {token.get_secret_value()}"} if token else {}
+        return cls(httpx.Client(base_url=str(settings.api_url), timeout=settings.api_timeout_seconds, headers=headers))
 
     def acting_as(self, user_id: str, persona: Persona) -> Self:
         """The same connection, telling the API who is acting. Each call makes its own, so two

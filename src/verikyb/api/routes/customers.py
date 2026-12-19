@@ -13,7 +13,7 @@ from verikyb.graph.profile import Profile, profile
 router = APIRouter(
     tags=["customers"],
     responses={
-        401: {"model": ErrorResponse, "description": "No user or persona given"},
+        401: {"model": ErrorResponse, "description": "No valid API token (when one is set), or no user or persona given"},
         403: {"model": ErrorResponse, "description": "The persona may not do this"},
         404: {"model": ErrorResponse, "description": "No request has this ID"},
     },

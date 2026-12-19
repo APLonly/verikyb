@@ -1,14 +1,24 @@
-"""Who is acting, and whether their persona may do it.
+"""Who is acting, whether their persona may do it, and whether the call comes from the UI at all.
 
 The web UI signs people in and passes the user and persona on every call, as the `X-User-Id` and
 `X-Persona` headers. Each route states which personas may use it, so the API decides who may do
 what even if a check in the UI is missed: the UI only hides what the API would refuse anyway.
+
+The API believes those headers because only the UI sends them. With `VERIKYB_API_TOKEN` set, every
+call must first carry the token the UI shares (`Authorization: Bearer <token>`), so nothing else
+that can reach the API can act as a user. It is checked in front of the whole app, before routing:
+no route can forget it, and a call without it never reaches a route, its form or the API's own
+documentation. Only `/health` stays open, for the container's health check; it says nothing about
+any request.
 """
 
+import hmac
 from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Header, HTTPException, status
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from verikyb.models import DomainModel, Persona
 
@@ -39,3 +49,34 @@ def acting_as(*allowed: Persona) -> Callable[..., Actor]:
         return Actor(user_id=user_id, persona=Persona(persona))
 
     return actor
+
+
+OPEN_PATHS = frozenset({"/health"})
+TOKEN_NEEDED = "a valid API token is needed"
+
+
+class RequireToken:
+    """ASGI middleware: every HTTP call (and WebSocket) but `OPEN_PATHS` carries the token, or is
+    refused with 401 and `WWW-Authenticate: Bearer`. Compared as bytes in constant time: the
+    response time does not tell how much of a guess was right, and a header with bytes that are
+    not ASCII is a wrong token, never an error (`hmac.compare_digest` refuses such strings)."""
+
+    def __init__(self, app: ASGIApp, token: str) -> None:
+        self.app = app
+        self._expected = token.encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket") or scope["path"] in OPEN_PATHS or self._carries_token(scope):
+            await self.app(scope, receive, send)
+        elif scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008, "reason": TOKEN_NEEDED})  # before accepting: refused
+        else:
+            await JSONResponse({"detail": TOKEN_NEEDED}, status_code=status.HTTP_401_UNAUTHORIZED, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+
+    def _carries_token(self, scope: Scope) -> bool:
+        """Exactly one Authorization header, `Bearer <token>`; the scheme in any case (RFC 9110)."""
+        values = [value for name, value in scope["headers"] if name == b"authorization"]
+        if len(values) != 1:
+            return False
+        scheme, _, credentials = values[0].strip().partition(b" ")
+        return scheme.lower() == b"bearer" and hmac.compare_digest(credentials.strip(), self._expected)
