@@ -11,12 +11,13 @@ import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import yaml
+from pydantic import model_validator
 
 from verikyb.config import load_yaml
-from verikyb.models import DomainModel, RiskLevel, Tab, Workspace
+from verikyb.models import WORKSPACE_TABS, DomainModel, RiskLevel, Tab, Workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALS = ROOT / "evals"
@@ -71,6 +72,19 @@ class ChatQuestion(DomainModel):
     evidence: list[str] = []  # acceptable citations
     terms: list[str] = []  # what the answer must mention
     refuse: bool = False
+
+    @model_validator(mode="after")
+    def _answerable_as_written(self) -> Self:
+        """A tab its workspace has (the chat refuses any other, mid-run); an answer to check
+        (evidence and terms) exactly when one is expected, so a question missing either is not
+        scored as right whatever the chat says."""
+        if self.tab not in WORKSPACE_TABS[self.workspace]:
+            raise ValueError(f"the {self.workspace} workspace has no {self.tab} tab")
+        if self.refuse and (self.evidence or self.terms):
+            raise ValueError("a question to refuse expects no evidence and no terms")
+        if not self.refuse and not (self.evidence and self.terms):
+            raise ValueError("a question to answer needs the evidence it may cite and the terms its answer holds")
+        return self
 
 
 class ChatQuestions(DomainModel):

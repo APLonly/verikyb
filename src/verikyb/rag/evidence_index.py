@@ -8,8 +8,9 @@ nothing outside the tab can come back, also when another request about the same 
 records with the same IDs. Records are embedded the first time a search needs them, and again only
 if their text changes.
 
-A scope no bigger than the limit is returned as it is, in its own order: every record goes with
-the question anyway, so ranking it would only load the models for nothing.
+Every scope of more than one record is ranked, also one within the limit: the order is the answer
+(the chat without a model lists the first records as the closest, and the evaluation scores the
+ranking), so the scope's own order is never passed off as one. A single record needs no models.
 """
 
 import asyncio
@@ -48,7 +49,7 @@ class EvidenceIndex:
         scope = list({e.evidence_id: e for e in scope}.values())  # one record per ID, in the scope's order
         if limit < 1 or not scope:
             return []
-        if len(scope) <= limit:
+        if len(scope) == 1:
             return scope
         try:
             async with self._lock:
