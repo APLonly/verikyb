@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from verikyb import __version__
 from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
+from verikyb.api.auth import RequireToken
 from verikyb.api.routes import chat, customers, health, requests
 from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
@@ -54,6 +55,8 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     app = FastAPI(title="VeriKYB API", version=__version__, lifespan=lifespan)
     if settings is not None:  # the routes read these settings too, not the environment's
         app.dependency_overrides[get_settings] = lambda: settings
+    if token := (settings or get_settings()).api_token:  # the UI's token, in front of everything else
+        app.add_middleware(RequireToken, token=token.get_secret_value())
     app.include_router(health.router)
     app.include_router(requests.router)
     app.include_router(customers.router)

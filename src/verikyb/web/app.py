@@ -12,6 +12,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from jinja2 import ChoiceLoader, PackageLoader, PrefixLoader, StrictUndefined
 from werkzeug.exceptions import NotFound, RequestEntityTooLarge
 
+from verikyb.api.auth import TOKEN_NEEDED
 from verikyb.settings import Settings, get_settings
 from verikyb.web.api_client import EXTENSION_KEY, ApiClient, ApiRejectedError, ApiUnavailableError
 from verikyb.web.blueprints import auth, chat, customers, due_diligence, home
@@ -80,7 +81,12 @@ def _api_unavailable(error: ApiUnavailableError) -> ResponseReturnValue:
 
 
 def _api_rejected(error: ApiRejectedError) -> ResponseReturnValue:
-    """The API's own reason and status: a request that does not exist is a real 404 here too."""
+    """The API's own reason and status: a request that does not exist is a real 404 here too. A
+    refused token is the deployment's fault, not the person's: the page says so, and the log how
+    to fix it."""
+    if error.status_code == 401 and error.reason == TOKEN_NEEDED:
+        current_app.logger.error("the API refused this UI's token: set VERIKYB_API_TOKEN to the same value for the API and the UI")
+        return _error("API not connected", "The workbench is not set up to use the API service. Tell whoever runs it; nothing was changed.", 502)
     return _error("Not possible", error.reason, error.status_code)
 
 

@@ -29,7 +29,7 @@ WRONG_STEP: dict[int | str, dict[str, Any]] = {409: {"model": ErrorResponse, "de
 router = APIRouter(
     tags=["requests"],
     responses={
-        401: {"model": ErrorResponse, "description": "No user or persona given"},
+        401: {"model": ErrorResponse, "description": "No valid API token (when one is set), or no user or persona given"},
         403: {"model": ErrorResponse, "description": "The persona may not do this"},
     },
 )
