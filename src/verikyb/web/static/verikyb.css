@@ -53,3 +53,6 @@
 /* An answer the assistant declined: marked on its edge, and in words. */
 .chat-declined { border-left: .25rem solid var(--bs-warning); }
 .chat-text { white-space: pre-line; }
+
+/* The skip link's target takes focus only to move the keyboard there: no ring around the page. */
+main:focus { outline: none; }

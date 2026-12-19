@@ -216,8 +216,8 @@ def test_each_tab_has_its_own_url(web: FlaskClient, two_requests: ApiClient, tab
     assert page.status_code == 200
     for text in shown:
         assert text in page.text
-    tabs = re.findall(r'<a class="nav-link( active)?"( aria-current="page")?\s+href="/due-diligence/KYB-01/(\w+)"', page.text)
-    assert tabs == [(" active", ' aria-current="page"', name) if name == tab else ("", "", name) for name in ("summary", "questionnaire", "report")]
+    tabs = re.findall(r'<a class="nav-link( active)?" id="tab-(\w+)"( aria-current="page")?\s+href="/due-diligence/KYB-01/(\w+)"', page.text)
+    assert tabs == [(" active", name, ' aria-current="page"', name) if name == tab else ("", name, "", name) for name in ("summary", "questionnaire", "report")]
     assert '<div id="request-status"' in page.text
 
 

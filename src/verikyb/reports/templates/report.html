@@ -39,7 +39,7 @@
       <h3 id="report-flags" class="h5">Risk flags</h3>
       <p class="small">Suggested tier from the rules engine: {{ risk_badge(report.suggested_risk) }}</p>
       {% if report.flags %}
-        <table class="table table-sm small align-top">
+        <table class="table table-sm small align-top" aria-labelledby="report-flags">
           <thead><tr><th scope="col">Severity</th><th scope="col">Flag</th><th scope="col">Rule</th><th scope="col">Policy</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {% for flag in report.flags %}
@@ -74,7 +74,7 @@
     {% if report.answers %}
       <section class="mb-3" aria-labelledby="report-answers">
         <h3 id="report-answers" class="h5">KYB questionnaire</h3>
-        <table class="table table-sm small align-top">
+        <table class="table table-sm small align-top" aria-labelledby="report-answers">
           <thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">How it was answered</th></tr></thead>
           <tbody>
             {% for answer in report.answers %}
@@ -94,7 +94,7 @@
 
     <section aria-labelledby="report-evidence">
       <h3 id="report-evidence" class="h5">Evidence cited</h3>
-      <table class="table table-sm small align-top">
+      <table class="table table-sm small align-top" aria-labelledby="report-evidence">
         <thead><tr><th scope="col">ID</th><th scope="col">Source</th><th scope="col">Where to find it again</th><th scope="col">Excerpt</th><th scope="col">Retrieved</th></tr></thead>
         <tbody>
           {% for item in report.evidence %}
