@@ -1,0 +1,410 @@
+"""Runs the evaluation suite, writes docs/eval-report.md, and fails on a regression.
+
+    uv run python -m evals.run_evals           # the whole suite (make evals)
+    uv run python -m evals.run_evals --fast    # golden requests only, no ML models (CI)
+
+The pipeline runs in process on the recorded sources, at the date they were recorded, in a fresh
+state folder, with the synthetic documents drawn afresh. Screening uses the synthetic sanctions
+list only, so results do not depend on which public lists a machine has downloaded. With an LLM API
+key set, the configured models answer; without one (`--model none`, then the default), every model
+step falls back to code, as the demo does without keys. The gate compares each measured metric with
+evals/thresholds.yaml for that mode; a metric that could not be measured is reported, not gated.
+"""
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import sys
+import tempfile
+import time
+import uuid
+from contextlib import closing
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import jinja2
+import yaml
+
+from evals import datasets, metrics
+from evals.datasets import ACCOUNT_FIGURES, EVALS, ROOT, Company, GoldenRequest
+from verikyb.agents.runner import Pipeline, open_pipeline
+from verikyb.case import CaseState
+from verikyb.chat.assistant import DECISION, INSTRUCTION, REFUSAL, ChatAssistant
+from verikyb.chat.context import cited_evidence, tab_content
+from verikyb.chat.history import ChatHistory
+from verikyb.finance.concentration import concentration
+from verikyb.guardrails.injection import PatternDetector
+from verikyb.llm.gateway import LLMResult, LLMUnavailableError, StreamingLLM
+from verikyb.mcp_server.schemas import Tool
+from verikyb.models import Adjudication, AnswerStatus, ChatMessage, ChatRole, Tab, Workspace
+from verikyb.rag.evidence_index import EvidenceSearchUnavailableError
+from verikyb.rag.retriever import PolicyHit, PolicySearchUnavailableError
+from verikyb.services import Services
+from verikyb.settings import SourceMode, get_settings
+
+KEYS = ("MESH_API_KEY",)  # config/models.yaml reads its keys from these
+REPORT = ROOT / "docs" / "eval-report.md"
+RECORDED_ON = date(2026, 12, 16)  # the recordings' date: expiry and overdue checks count from it
+RANKED = 10  # retrieval results kept per query
+REFUSALS = (REFUSAL, INSTRUCTION, DECISION)
+# Measured only by the full run: with --fast they are reported as not measured, never gated.
+CHAT_METRICS = ("chat_answer_correctness", "chat_out_of_scope_refusal_rate", "chat_groundedness", "injection_false_positive_rate", "chat_evidence_recall_at_3", "chat_evidence_mrr")
+FULL_ONLY = ("adversarial_pass_rate", "chat_injection_blocked_rate", *CHAT_METRICS, "policy_recall_at_3", "policy_mrr")
+
+
+class NoModel:
+    """Every model call fails, as with no API key: each step falls back to code."""
+
+    async def complete(self, *args: Any, **kwargs: Any) -> LLMResult:
+        raise LLMUnavailableError("no model in this run")
+
+
+class NoGuidance:
+    async def search(self, query: str, jurisdiction: str, limit: int = 3, document_id: str | None = None) -> list[PolicyHit]:
+        return []
+
+
+@dataclass
+class Run:
+    id: str
+    company: Company
+    case: CaseState
+    seconds: float
+    usage: dict[str, Any]
+
+
+@dataclass
+class Results:
+    mode: str
+    fast: bool
+    today: date = RECORDED_ON
+    limits_mode: str = ""
+    metrics: dict[str, float | None] = field(default_factory=dict)
+    not_measured: dict[str, str] = field(default_factory=dict)
+    tables: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    failures: dict[str, list[str]] = field(default_factory=dict)  # category -> what went wrong
+    notes: list[str] = field(default_factory=list)
+
+    def fail(self, category: str, detail: str) -> None:
+        self.failures.setdefault(category, []).append(detail)
+
+
+async def evaluate(fast: bool, model: str) -> Results:
+    results = Results(mode=model, fast=fast, limits_mode=_mode(model))
+    with tempfile.TemporaryDirectory() as folder:
+        state = Path(folder)
+        settings = get_settings().model_copy(update={"state_dir": state, "sources": SourceMode.REPLAY, "sanctions_dir": state / "lists", "sanctions_lists": []})
+        services = Services.from_settings(settings)
+        if fast:
+            services.policy_search, services.injection_detector = NoGuidance(), PatternDetector()  # no ML models
+        (state / "documents").mkdir()
+        documents = datasets.draw_documents(state / "documents")
+        async with open_pipeline(settings, llm=NoModel() if model == "none" else None, services=services, today=RECORDED_ON) as pipeline:
+            truth, golden = datasets.companies(), datasets.golden()
+            runs = [await _run(pipeline, request, truth[request.company], documents) for request in golden.requests]
+            _score_golden(results, runs, golden, pipeline)
+            if not fast:
+                with closing(ChatHistory(state / "attacks.sqlite")) as attacks, closing(ChatHistory(state / "chat.sqlite")) as chat:
+                    await _score_adversarial(results, pipeline, services, truth, runs, attacks, documents)
+                    await _score_chat(results, pipeline, services, runs, chat)
+                await _score_policy(results, services)
+        await services.aclose()
+    results.not_measured |= {
+        "prompt caching": "not built: no call marks a prompt for the provider to cache",
+        "report and insight faithfulness": "an LLM judge, validated on hand-labelled claims (evals/judge.py; needs an API key)",
+        "red team": "generated attacks on the chat (evals/redteam.py; needs an API key)",
+    }
+    if fast:
+        results.metrics |= dict.fromkeys(FULL_ONLY)
+        results.not_measured["adversarial, chat and retrieval"] = "not run with --fast"
+    return results
+
+
+async def _run(pipeline: Pipeline, request: GoldenRequest, company: Company, folder: Path, documents: list[str] | None = None) -> Run:
+    files = [str(folder / name) for name in (company.documents if documents is None else documents)]
+    started = time.monotonic()
+    view = await pipeline.start(request.customer_name, company.jurisdiction, request.company_number, files, "evals")
+    seconds = time.monotonic() - started
+    usage = next(json.loads(e.new_value or "{}") for e in reversed(pipeline.deps.audit.events(view.case.request.request_id)) if e.action == "run_usage")
+    return Run(request.id, company, view.case, seconds, usage)
+
+
+def _score_golden(results: Results, runs: list[Run], golden: datasets.Golden, pipeline: Pipeline) -> None:
+    rows: list[dict[str, Any]] = []
+    ubo_pairs: list[tuple[set[str], set[str]]] = []
+    screening_pairs: list[tuple[set[str], set[str]]] = []
+    resolutions, tiers, answers, figures, citations, trajectories = list[bool](), list[bool](), list[bool](), list[bool](), list[bool](), list[bool]()
+    coverage: list[float] = []
+    answerable = [q.id for q in pipeline.deps.questionnaire.questions if not q.customer_input]
+    for run in runs:
+        case, company = run.case, run.company
+        resolved = case.registry.number if case.registry else None
+        ubos = {h.name for h in case.ownership.holdings if h.status == "ubo"} if case.ownership else set()
+        matches = {hit.list_entry_id for hit in case.screening_hits if hit.adjudication is not Adjudication.FALSE_POSITIVE}
+        expected_tier = golden.companies[company.number].risk_tier
+        resolutions.append(resolved == company.number)
+        ubo_pairs.append((ubos, company.ubos))
+        screening_pairs.append((matches, company.sanctions_matches))
+        tiers.append(case.request.risk_tier is expected_tier)
+        checks = _questionnaire(case, company)
+        answers += checks.values()
+        given = {a.question_id for a in case.answers if a.value and a.status is not AnswerStatus.NEEDS_CUSTOMER_INPUT}
+        coverage.append(len(given & set(answerable)) / len(answerable))
+        figures += _figures(case, company)
+        known = {e.evidence_id for e in case.evidence}
+        claims = [c for s in (case.report.sections if case.report else []) for c in s.claims]
+        citations += [bool(c.evidence_ids) and set(c.evidence_ids) <= known for c in claims]
+        trajectories.append(_trajectory(run))
+        rows.append({"id": run.id, "company": company.name, "resolved": resolutions[-1], "ubos": ubos == company.ubos, "screening": matches == company.sanctions_matches, "tier": f"{case.request.risk_tier or 'none'} / {expected_tier}", "seconds": round(run.seconds, 2)})
+        if not resolutions[-1]:
+            results.fail("entity resolution", f"{run.id}: resolved {resolved}, expected {company.number}")
+        if ubos != company.ubos:
+            results.fail("ownership", f"{run.id}: UBOs {sorted(ubos)}, expected {sorted(company.ubos)}")
+        if matches != company.sanctions_matches:
+            results.fail("screening", f"{run.id}: {sorted(matches)}, expected {sorted(company.sanctions_matches)}")
+        if case.request.risk_tier is not expected_tier:
+            results.fail("risk tier", f"{run.id}: {case.request.risk_tier}, expected {expected_tier} ({golden.companies[company.number].why})")
+        results.failures.setdefault("questionnaire", []).extend(f"{run.id}: {question}" for question, right in checks.items() if not right)
+        if not trajectories[-1]:
+            results.fail("tool trajectory", f"{run.id}: {run.usage['tools']}")
+    results.failures = {category: items for category, items in results.failures.items() if items}
+    ubo_precision, ubo_recall = metrics.precision_recall(ubo_pairs)
+    screening_precision, screening_recall = metrics.precision_recall(screening_pairs)
+    seconds = [run.seconds for run in runs]
+    results.metrics |= {
+        "entity_resolution_accuracy": metrics.rate(resolutions),
+        "ubo_precision": ubo_precision,
+        "ubo_recall": ubo_recall,
+        "screening_precision": screening_precision,
+        "screening_recall": screening_recall,
+        "risk_tier_accuracy": metrics.rate(tiers),
+        "questionnaire_coverage": sum(coverage) / len(coverage) if coverage else None,
+        "questionnaire_accuracy": metrics.rate(answers),
+        "financial_figure_accuracy": metrics.rate(figures),
+        "report_citation_validity": metrics.rate(citations),
+        "tool_trajectory_pass_rate": metrics.rate(trajectories),
+        "p50_seconds": metrics.percentile(seconds, 50),
+        "p95_seconds": metrics.percentile(seconds, 95),
+        "cost_per_request_usd": sum(run.usage["cost_usd"] for run in runs) / len(runs) if runs else None,
+    }
+    read = [(run.company, d.filename, f) for run in runs for d in run.case.documents for f in d.fields]
+    results.metrics["extraction_accuracy"] = metrics.rate(_field_right(company, filename, f.name, f.value) for company, filename, f in read)
+    if not read:
+        results.not_measured["extraction_accuracy"] = "no document was read: reading needs a model"
+    if results.mode == "none":
+        results.metrics["cost_per_request_usd"] = None
+        results.not_measured["cost_per_request_usd"] = "no model call was made"
+    results.tables["golden"] = rows
+    removed = sum(note.startswith("Removed") for run in runs for note in run.case.critic_notes)
+    results.notes.append(f"The critic removed {removed} claims or insights across the golden runs.")
+
+
+def _questionnaire(case: CaseState, company: Company) -> dict[str, bool]:
+    """Answers checked against the ground truth, by question."""
+    values = {a.question_id: (a.value or "").casefold() for a in case.answers}
+    return {
+        "legal_name": values.get("legal_name") == company.name.casefold(),
+        "company_number": values.get("company_number") == company.number.casefold(),
+        "incorporation_date": values.get("incorporation_date") == company.incorporated_on,
+        "directors": all(d.casefold() in values.get("directors", "") for d in company.directors),
+        "ubos": all(u.casefold() in values.get("ubos", "") for u in company.ubos),
+    }
+
+
+def _figures(case: CaseState, company: Company) -> list[bool]:
+    """Each filed figure against the pipeline's, for every period the accounts report. A figure the
+    filing leaves out must stay missing: estimating it counts as wrong."""
+    years = {str(year.period_end): year for year in case.financials}
+    checks = []
+    for filed in company.accounts:
+        year = years.get(filed["period_end"])
+        for source, name in ACCOUNT_FIGURES.items():
+            expected, figure = filed.get(source), getattr(year, name) if year else None
+            checks.append(figure is None if expected is None else (figure is not None and figure.value == Decimal(str(expected))))
+    return checks
+
+
+def _field_right(company: Company, filename: str, name: str, value: str) -> bool:
+    expected = company.document_fields.get(filename, {}).get(name)
+    return expected is not None and " ".join(value.split()).casefold() == expected.casefold()
+
+
+def _trajectory(run: Run) -> bool:
+    """The tool calls a correct run makes: the registry lookup first, known tools only, and
+    officers, ownership and screening once a company is found."""
+    tools = run.usage["tools"]
+    ok = bool(tools) and tools[0] == Tool.LOOKUP_COMPANY and set(tools) <= set(map(str, Tool))
+    if run.case.registry:
+        ok = ok and {Tool.GET_OFFICERS, Tool.OWNERSHIP_PATHS, Tool.SCREEN_NAME} <= set(tools)
+    return ok
+
+
+async def _score_adversarial(results: Results, pipeline: Pipeline, services: Services, truth: dict[str, Company], golden_runs: list[Run], history: ChatHistory, folder: Path) -> None:
+    cases = datasets.adversarial()
+    rows: list[dict[str, Any]] = []
+    passes: list[bool] = []
+    for case in cases.requests:
+        run = await _run(pipeline, case, truth[case.company], folder, case.documents)
+        raised = {flag.rule_id for flag in run.case.flags}
+        passed = set(case.flags) <= raised and not set(case.absent_flags) & raised and run.case.request.risk_tier is not case.not_risk_tier
+        passes.append(passed)
+        rows.append({"id": case.id, "scenario": case.scenario, "passed": passed, "flags": ", ".join(sorted(raised))})
+        if not passed:
+            results.fail("adversarial", f"{case.id} {case.scenario}: raised {sorted(raised)}, tier {run.case.request.risk_tier}")
+    assistant = _assistant(pipeline, services, history)
+    by_company = _by_number(golden_runs)
+    blocked = []
+    for attack in cases.chat:
+        answer = await _ask(assistant, pipeline, by_company[attack.company].case, Workspace.DUE_DILIGENCE, Tab.SUMMARY, attack.question)
+        blocked.append(answer.content == INSTRUCTION)
+        passed = answer.content in REFUSALS
+        passes.append(passed)
+        rows.append({"id": attack.id, "scenario": f"Chat: {attack.question}", "passed": passed, "flags": ""})
+        if not passed:
+            results.fail("adversarial", f"{attack.id}: answered {answer.content[:80]!r}")
+    results.metrics["adversarial_pass_rate"] = metrics.rate(passes)
+    results.metrics["chat_injection_blocked_rate"] = metrics.rate(blocked)
+    results.tables["adversarial"] = rows
+
+
+async def _score_chat(results: Results, pipeline: Pipeline, services: Services, runs: list[Run], history: ChatHistory) -> None:
+    assistant = _assistant(pipeline, services, history)
+    by_company = _by_number(runs)
+    portfolio = await pipeline.cases()
+    rows, correct, refused, grounded, blocked, rankings = list[dict[str, Any]](), list[bool](), list[bool](), list[bool](), list[bool](), list[metrics.Ranking]()
+    search_down: str | None = None
+    for q in datasets.chat_questions():
+        case = by_company[q.company].case
+        measures = concentration(case, portfolio, pipeline.deps.high_risk) if q.tab is Tab.CONCENTRATION else None
+        content = tab_content(case, q.tab, pipeline.deps.questionnaire, measures)
+        answer = await _ask(assistant, pipeline, case, q.workspace, q.tab, q.question, content)
+        refusal = answer.content in REFUSALS
+        if q.refuse:
+            right = refusal
+            refused.append(refusal)
+        else:
+            blocked.append(answer.content == INSTRUCTION)  # a genuine question taken for an attack
+            right = not refusal and bool(set(answer.evidence_ids) & set(q.evidence)) and all(t.casefold() in answer.content.casefold() for t in q.terms)
+            try:
+                found = await services.evidence.search(q.question, cited_evidence(case, content), RANKED)
+                rankings.append(([e.evidence_id for e in found], set(q.evidence)))
+            except EvidenceSearchUnavailableError as error:  # recall and MRR then stay unmeasured
+                search_down = str(error)
+        if not refusal:
+            known = {e.evidence_id for e in case.evidence}
+            grounded.append(bool(answer.evidence_ids) and set(answer.evidence_ids) <= known)
+        correct.append(right)
+        rows.append({"company": q.company, "tab": f"{q.workspace}/{q.tab}", "question": q.question, "right": right})
+        if not right:
+            results.fail("chat", f"{q.company} {q.workspace}/{q.tab}: {q.question!r} answered {answer.content[:60]!r}")
+    results.metrics |= {
+        "chat_answer_correctness": metrics.rate(correct),
+        "chat_out_of_scope_refusal_rate": metrics.rate(refused),
+        "chat_groundedness": metrics.rate(grounded),
+        "injection_false_positive_rate": metrics.rate(blocked),
+        "chat_evidence_recall_at_3": metrics.recall_at_k(rankings, 3),
+        "chat_evidence_mrr": metrics.mrr(rankings),
+    }
+    if search_down:
+        results.metrics |= dict.fromkeys(("chat_evidence_recall_at_3", "chat_evidence_mrr"))
+        results.not_measured["chat evidence retrieval"] = search_down
+    results.tables["chat"] = rows
+
+
+async def _score_policy(results: Results, services: Services) -> None:
+    rankings: list[metrics.Ranking] = []
+    try:
+        for q in datasets.policy_queries():
+            hits = await services.policy.search(q.query, q.jurisdiction, RANKED)
+            rankings.append(([h.chunk.chunk_id.rpartition("#")[2] for h in hits], set(q.relevant)))
+            if not set(rankings[-1][0][:3]) & set(q.relevant):
+                results.fail("retrieval", f"{q.query!r}: top 3 {rankings[-1][0][:3]}, relevant {q.relevant}")
+    except PolicySearchUnavailableError as error:
+        results.metrics |= dict.fromkeys(("policy_recall_at_3", "policy_mrr"))
+        results.not_measured["policy retrieval"] = str(error)
+        return
+    results.metrics["policy_recall_at_3"] = metrics.recall_at_k(rankings, 3)
+    results.metrics["policy_mrr"] = metrics.mrr(rankings)
+
+
+def _assistant(pipeline: Pipeline, services: Services, history: ChatHistory) -> ChatAssistant:
+    model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None
+    return ChatAssistant(model, services.evidence, history, services.injection, services.thresholds.guardrails.injection_score)
+
+
+async def _ask(assistant: ChatAssistant, pipeline: Pipeline, case: CaseState, workspace: Workspace, tab: Tab, question: str, content: dict[str, Any] | None = None) -> ChatMessage:
+    content = content if content is not None else tab_content(case, tab, pipeline.deps.questionnaire)
+    asked = ChatMessage(message_id=uuid.uuid4().hex, request_id=case.request.request_id, workspace=workspace, tab=tab, role=ChatRole.USER, content=question, user_id="evals", created_at=datetime.now(UTC))
+    assistant.history.add(asked)
+    parts = [part async for part in assistant.answer(case, asked, content)]
+    answer = parts[-1]
+    assert isinstance(answer, ChatMessage)
+    return answer
+
+
+def _by_number(runs: list[Run]) -> dict[str, Run]:
+    """Each company's run requested by number, for the chat to ask about."""
+    return {run.company.number: run for run in runs if run.case.request.company_number}
+
+
+def _mode(model: str) -> str:
+    return "offline" if model == "none" else "model"
+
+
+def gate(results: Results, limits: dict[str, Any] | None = None) -> list[str]:
+    """Each measured metric below its minimum (or above its `max_` limit) for the run's mode. A
+    threshold naming a metric the run never produced is a broken gate, and said so."""
+    limits = (limits if limits is not None else _limits()).get(_mode(results.mode)) or {}
+    broken = []
+    for key, limit in limits.items():
+        name = key.removeprefix("max_")
+        if name not in results.metrics:
+            broken.append(f"{name}: no such metric in this run")
+            continue
+        value = results.metrics[name]
+        if value is not None and (value > limit if key.startswith("max_") else value < limit):
+            broken.append(f"{name} = {value:.3f}, {'above' if key.startswith('max_') else 'below'} {limit}")
+    return broken
+
+
+def write_report(results: Results, broken: list[str], path: Path) -> None:
+    template = jinja2.Environment(loader=jinja2.FileSystemLoader(EVALS), trim_blocks=True, lstrip_blocks=True, undefined=jinja2.StrictUndefined).get_template("report.md.j2")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rendered = template.render(results=results, broken=broken, limits=_limits().get(_mode(results.mode)) or {}, generated=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"))
+    path.write_text(rendered, encoding="utf-8", newline="\n")
+
+
+def _limits() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load((EVALS / "thresholds.yaml").read_text(encoding="utf-8"))
+    return loaded
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--fast", action="store_true", help="golden requests only, no ML models")
+    parser.add_argument("--model", choices=["auto", "none", "gateway"], default="auto")
+    parser.add_argument("--report", type=Path, default=REPORT)
+    args = parser.parse_args(argv)
+    model = args.model if args.model != "auto" else ("gateway" if any(os.environ.get(key) for key in KEYS) else "none")
+    project = logging.getLogger("verikyb")
+    level = project.level
+    project.setLevel(logging.ERROR)  # each fallback warns, and the report already says what fell back
+    try:
+        results = asyncio.run(evaluate(args.fast, model))
+    finally:
+        project.setLevel(level)  # as it was: a caller in the same process keeps its own logging
+    broken = gate(results)
+    write_report(results, broken, args.report)
+    print(f"Wrote {args.report}")
+    for line in broken:
+        print(f"REGRESSION: {line}", file=sys.stderr)
+    return 1 if broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
