@@ -49,6 +49,7 @@ from verikyb.settings import SourceMode, get_settings
 
 KEYS = ("MESH_API_KEY",)  # config/models.yaml reads its keys from these
 REPORT = ROOT / "docs" / "eval-report.md"
+CLAIMS = EVALS / "out" / "report_claims.json"  # what evals/judge.py judges
 RECORDED_ON = date(2026, 12, 16)  # the recordings' date: expiry and overdue checks count from it
 RANKED = 10  # retrieval results kept per query
 REFUSALS = (REFUSAL, INSTRUCTION, DECISION)
@@ -113,6 +114,7 @@ async def evaluate(fast: bool, model: str) -> Results:
                     await _score_adversarial(results, pipeline, services, truth, runs, attacks, documents)
                     await _score_chat(results, pipeline, services, runs, chat)
                 await _score_policy(results, services)
+                _export_claims(runs)
         await services.aclose()
     results.not_measured |= {
         "prompt caching": "not built: no call marks a prompt for the provider to cache",
@@ -345,6 +347,16 @@ async def _ask(assistant: ChatAssistant, pipeline: Pipeline, case: CaseState, wo
     answer = parts[-1]
     assert isinstance(answer, ChatMessage)
     return answer
+
+
+def _export_claims(runs: list[Run]) -> None:
+    """Every report claim of the golden runs with the text of the evidence it cites, for the judge."""
+    claims = []
+    for run in runs:
+        excerpts = {e.evidence_id: e.excerpt for e in run.case.evidence}
+        claims += [{"request": run.id, "section": s.title, "claim": c.text, "evidence": [excerpts[i] for i in c.evidence_ids if i in excerpts]} for s in (run.case.report.sections if run.case.report else []) for c in s.claims]
+    CLAIMS.parent.mkdir(exist_ok=True)
+    CLAIMS.write_text(json.dumps(claims, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def _by_number(runs: list[Run]) -> dict[str, Run]:

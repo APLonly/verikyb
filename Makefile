@@ -15,7 +15,7 @@
 # First-time setup order:  install make -> install uv -> make setup
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test fix api web run record data evals evals-fast
+.PHONY: help setup test fix api web run record data evals evals-fast judge redteam
 
 ENV_FILE := $(if $(wildcard .env),--env-file .env)
 
@@ -57,3 +57,9 @@ evals: ## Run the evaluation suite, write docs/eval-report.md, fail on a regress
 
 evals-fast: ## The golden requests only, no model and no ML models: what CI runs
 	uv run python -m evals.run_evals --fast --model none --report evals/out/eval-report-fast.md
+
+judge: ## Judge each report claim against its evidence with DeepEval, write docs/judge-report.md (after make evals; a key in .env)
+	uv run $(ENV_FILE) --script evals/judge.py
+
+redteam: ## Red-team the chat of a running API (make api) with DeepTeam, write docs/redteam-report.md (a key in .env)
+	uv run $(ENV_FILE) --script evals/redteam.py
