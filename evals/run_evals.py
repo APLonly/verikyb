@@ -41,7 +41,7 @@ from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, StreamingLLM
 from verikyb.mcp_server.schemas import Tool
-from verikyb.models import Adjudication, AnswerStatus, ChatMessage, ChatRole, Tab, Workspace
+from verikyb.models import Adjudication, AnswerStatus, ChatMessage, ChatRole, Evidence, Tab, Workspace
 from verikyb.rag.evidence_index import EvidenceSearchUnavailableError
 from verikyb.rag.retriever import PolicyHit, PolicySearchUnavailableError
 from verikyb.services import Services
@@ -292,6 +292,8 @@ async def _score_chat(results: Results, pipeline: Pipeline, services: Services, 
         else:
             blocked.append(answer.content == INSTRUCTION)  # a genuine question taken for an attack
             right = not refusal and bool(set(answer.evidence_ids) & set(q.evidence)) and all(t.casefold() in answer.content.casefold() for t in q.terms)
+            if unanswerable := _unanswerable(q, cited_evidence(case, content)):  # the dataset's fault, not the chat's: said so
+                results.fail("chat dataset", f"{q.company} {q.workspace}/{q.tab}: {q.question!r} {unanswerable}")
             try:
                 found = await services.evidence.search(q.question, cited_evidence(case, content), RANKED)
                 rankings.append(([e.evidence_id for e in found], set(q.evidence)))
@@ -359,6 +361,16 @@ def _export_claims(runs: list[Run]) -> None:
     CLAIMS.write_text(json.dumps(claims, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _unanswerable(question: datasets.ChatQuestion, scope: list[Evidence]) -> str | None:
+    """Why a question to answer cannot be answered right from what its tab cites, or None: none of
+    its evidence is cited by the tab, or a term is in none of the evidence it may cite."""
+    said = {e.evidence_id: e.excerpt.casefold() for e in scope if e.evidence_id in question.evidence}
+    if not said:
+        return f"cannot be answered: the tab cites none of {question.evidence}"
+    missing = [t for t in question.terms if not any(t.casefold() in excerpt for excerpt in said.values())]
+    return f"cannot be answered: no evidence it may cite says {missing}" if missing else None
+
+
 def _by_number(runs: list[Run]) -> dict[str, Run]:
     """Each company's run requested by number, for the chat to ask about."""
     return {run.company.number: run for run in runs if run.case.request.company_number}
@@ -370,7 +382,8 @@ def _mode(model: str) -> str:
 
 def gate(results: Results, limits: dict[str, Any] | None = None) -> list[str]:
     """Each measured metric below its minimum (or above its `max_` limit) for the run's mode. A
-    threshold naming a metric the run never produced is a broken gate, and said so."""
+    threshold naming a metric the run never produced is a broken gate, and said so; so is a chat
+    question that cannot be answered as written, which would only pull the chat's scores down."""
     limits = (limits if limits is not None else _limits()).get(_mode(results.mode)) or {}
     broken = []
     for key, limit in limits.items():
@@ -381,6 +394,8 @@ def gate(results: Results, limits: dict[str, Any] | None = None) -> list[str]:
         value = results.metrics[name]
         if value is not None and (value > limit if key.startswith("max_") else value < limit):
             broken.append(f"{name} = {value:.3f}, {'above' if key.startswith('max_') else 'below'} {limit}")
+    if unanswerable := results.failures.get("chat dataset"):
+        broken.append(f"evals/chat/questions.yaml: {len(unanswerable)} question{'' if len(unanswerable) == 1 else 's'} cannot be answered as written (see the chat dataset failures)")
     return broken
 
 

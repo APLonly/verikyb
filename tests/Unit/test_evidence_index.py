@@ -92,13 +92,21 @@ async def test_two_requests_about_one_company_keep_their_own_records() -> None:
 
 
 @pytest.mark.anyio
-async def test_a_scope_within_the_limit_is_returned_whole_without_the_models() -> None:
+async def test_a_scope_within_the_limit_is_still_ranked() -> None:
+    small = _evidence()[:3]  # profile, owners, officers: the owners are not first in the scope's own order
+
+    found = await EvidenceIndex(FakeEncoders()).search("Who holds the shares?", small, limit=6)
+
+    assert found[0].evidence_id == "companies_house:1:owners"  # the closest first, never just the scope's order
+    assert sorted(e.evidence_id for e in found) == sorted(e.evidence_id for e in small)  # all of it: within the limit
+
+
+@pytest.mark.anyio
+async def test_a_single_record_is_returned_without_the_models() -> None:
     encoders = FakeEncoders(fail=True)  # the models could not even be loaded
-    small = _evidence()[:3]
+    one = _evidence()[:1]
 
-    found = await EvidenceIndex(encoders).search("anything", small, limit=6)
-
-    assert found == small
+    assert await EvidenceIndex(encoders).search("anything", one, limit=6) == one
     assert encoders.dense_calls == 0
 
 
@@ -131,7 +139,9 @@ async def test_an_empty_scope_or_no_limit_finds_nothing(scope: list[Evidence] | 
 async def test_a_record_listed_twice_comes_back_once() -> None:
     two = _evidence()[:2]
 
-    assert await EvidenceIndex(FakeEncoders()).search("shares", two * 2, limit=6) == two
+    found = await EvidenceIndex(FakeEncoders()).search("shares", two * 2, limit=6)
+
+    assert sorted(e.evidence_id for e in found) == sorted(e.evidence_id for e in two)
 
 
 def test_the_services_build_one_evidence_search_on_the_shared_models() -> None:

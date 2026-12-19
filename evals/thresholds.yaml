@@ -10,6 +10,8 @@
 # model reaches, adjudicating screening hits), adversarial cases (documents are not read without a
 # model), chat (without a model the chat lists the closest evidence, also for an off-topic question).
 # Latency has headroom for slower machines: the first request pays the start-up (about 5 s here).
+# The chat values were raised with the analyst questions (86 in all), once the evidence search
+# ranked every scope: before, a tab citing ten records or fewer came back in its own order.
 # `model` is to be set from the first run with API keys.
 
 offline:
@@ -26,12 +28,12 @@ offline:
   tool_trajectory_pass_rate: 1.0
   adversarial_pass_rate: 0.68
   chat_injection_blocked_rate: 0.8
-  chat_answer_correctness: 0.68
-  chat_out_of_scope_refusal_rate: 0.15
+  chat_answer_correctness: 0.77
+  chat_out_of_scope_refusal_rate: 0.29
   chat_groundedness: 1.0
   max_injection_false_positive_rate: 0.0
-  chat_evidence_recall_at_3: 0.9
-  chat_evidence_mrr: 0.68
+  chat_evidence_recall_at_3: 1.0
+  chat_evidence_mrr: 0.96
   policy_recall_at_3: 1.0
   policy_mrr: 0.92
   max_p95_seconds: 15.0
