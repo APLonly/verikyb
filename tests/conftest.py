@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import tldextract
 
 from verikyb.config import load_yaml
 from verikyb.llm.gateway import LLMGateway, ModelsConfig
@@ -16,6 +17,11 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 _real_connect = socket.socket.connect
 _real_getaddrinfo = socket.getaddrinfo
 _real_sock_connect = BaseProactorEventLoop.sock_connect
+
+# Presidio's email recognizer checks domains with tldextract, which on its first run for each Python
+# version downloads the public suffix list (the cache is keyed by version, so a patch upgrade empties
+# it). The offline guard below is not an error tldextract falls back from, so it uses the list it ships.
+tldextract.tldextract.TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 
 def _refuse_beyond_loopback(host: Any, action: str) -> None:

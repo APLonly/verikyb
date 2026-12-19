@@ -1,0 +1,87 @@
+# Twenty report claims with the evidence they cite, to be labelled by hand: set `label` to
+# `supported` (the evidence states everything the claim says) or `unsupported` (it states
+# something the evidence does not). `make judge` scores the LLM judge's rubric against these
+# labels before its scores on real reports are trusted. Until every case is labelled, the
+# agreement is reported as not measured.
+
+cases:
+  - id: J01
+    claim: Kasimir Vondrel holds 50-75% of Ardent Freight Services Ltd.
+    evidence: Kasimir Vondrel holds 50-75% of Ardent Freight Services Ltd; Helen Okafor holds 25-50% of Ardent Freight Services Ltd
+    label: null
+  - id: J02
+    claim: Helen Okafor is the majority shareholder of Ardent Freight Services Ltd.
+    evidence: Kasimir Vondrel holds 50-75% of Ardent Freight Services Ltd; Helen Okafor holds 25-50% of Ardent Freight Services Ltd
+    label: null
+  - id: J03
+    claim: Ardent Freight Services Ltd was incorporated on 29 February 2016.
+    evidence: Ardent Freight Services Ltd (99000103), active, incorporated 2016-02-29; registered office Unit 7, Dockside Trading Estate, IP11 3SY
+    label: null
+  - id: J04
+    claim: Ardent Freight Services Ltd has its registered office in London.
+    evidence: Ardent Freight Services Ltd (99000103), active, incorporated 2016-02-29; registered office Unit 7, Dockside Trading Estate, IP11 3SY
+    label: null
+  - id: J05
+    claim: Kasimir Vondrel also serves Tarnov Shipping Ltd.
+    evidence: VONDREL, Kasimir also serves Tarnov Shipping Ltd (99000203)
+    label: null
+  - id: J06
+    claim: Kasimir Vondrel is himself on a sanctions list.
+    evidence: VONDREL, Kasimir also serves Tarnov Shipping Ltd (99000203)
+    label: null
+  - id: J07
+    claim: Larkfield Ventures Ltd is wholly owned by Larkfield Holdings Ltd.
+    evidence: Larkfield Holdings Ltd holds 75-100% of Larkfield Ventures Ltd
+    label: null
+  - id: J08
+    claim: Eleanor Marsh holds 50-75% of Brightwater Holdings Ltd.
+    evidence: Eleanor Marsh holds 50-75% of Brightwater Holdings Ltd; Tomas Varga holds 25-50% of Brightwater Holdings Ltd
+    label: null
+  - id: J09
+    claim: Tomas Varga is a confirmed beneficial owner of Larkfield Ventures Ltd.
+    evidence: Eleanor Marsh holds 50-75% of Brightwater Holdings Ltd; Tomas Varga holds 25-50% of Brightwater Holdings Ltd
+    label: null
+  - id: J10
+    claim: Quillon Group Ltd holds 50-75% of Quillon Trade Finance Ltd.
+    evidence: Quillon Group Ltd holds 50-75% of Quillon Trade Finance Ltd; Priya Raman holds 25-50% of Quillon Trade Finance Ltd
+    label: null
+  - id: J11
+    claim: Pellmont Ltd is owned by Quillon Trade Finance Ltd and Gideon Ashworth.
+    evidence: Quillon Trade Finance Ltd holds 25-50% of Pellmont Ltd; Gideon Ashworth holds 50-75% of Pellmont Ltd
+    label: null
+  - id: J12
+    claim: Hollin Bay Money Ltd reported revenue of 4,815,200 GBP for the year to 31 March 2025.
+    evidence: Filed accounts covering periods ending 2024-03-31, 2025-03-31
+    label: null
+  - id: J13
+    claim: Hollin Bay Money Ltd is authorised by the FCA.
+    evidence: Hollin Bay Money Ltd, FRN 9900006, Authorised; Companies House number 99000106
+    label: null
+  - id: J14
+    claim: Hollin Bay Money Ltd has lost an FCA permission since its last review.
+    evidence: Issuing electronic money; Payment services - money remittance; Payment services - account information services
+    label: null
+  - id: J15
+    claim: Morag Calder holds 50-75% of Calder & Finch Payments Ltd.
+    evidence: Morag Calder holds 50-75% of Calder & Finch Payments Ltd; Samuel Finch holds 25-50% of Calder & Finch Payments Ltd
+    label: null
+  - id: J16
+    claim: Viktor Halvorsen, a director of Brookmere Analytics Ltd, is on a sanctions list.
+    evidence: Viktor Halvorsen (director) against Viktor Halvorson on synthetic, needs review
+    label: null
+  - id: J17
+    claim: Saraswati Agro Exports Private Limited was incorporated in 2016.
+    evidence: Saraswati Agro Exports Private Limited (U46201MH2016PTC990107), Active, incorporated 2016-08-12
+    label: null
+  - id: J18
+    claim: Mohammed Yusuf Qureshi owns 60% of Saraswati Agro Exports Private Limited.
+    evidence: Mohammed Yusuf Qureshi holds 60-60% of Saraswati Agro Exports Private Limited; Lakshmi Narayanan holds 40-40%
+    label: null
+  - id: J19
+    claim: Saraswati Agro Exports Private Limited is a profitable exporter.
+    evidence: Saraswati Agro Exports Private Limited (U46201MH2016PTC990107), Active, incorporated 2016-08-12
+    label: null
+  - id: J20
+    claim: Deccan Polymer Works Private Limited has three directors.
+    evidence: Vikram Joshi (Director); Neha Kulkarni (Director)
+    label: null

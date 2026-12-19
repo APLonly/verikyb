@@ -1,9 +1,14 @@
 """The evaluation metrics against hand-computed values, and the gate: a metric below its minimum
 (or above its `max_` limit) fails, an unmeasured one is not gated, and a threshold naming no
-metric is an error rather than a check quietly switched off."""
+metric is an error rather than a check quietly switched off. Also the claims exported for the
+LLM judge (evals/judge.py), each with the text of the evidence it cites."""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from evals import metrics
+from evals import metrics, run_evals
 from evals.run_evals import Results, gate
 
 
@@ -59,3 +64,18 @@ def test_a_run_with_a_model_is_gated_by_the_model_thresholds() -> None:
     results.mode = "gateway"
 
     assert gate(results, LIMITS) == []  # the model's thresholds are still to be set from its first run
+
+
+def test_each_report_claim_is_exported_with_the_text_of_its_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run_evals, "CLAIMS", tmp_path / "out" / "report_claims.json")
+    evidence = [SimpleNamespace(evidence_id="EV-1", excerpt="Asha Rao holds 60% of the shares."), SimpleNamespace(evidence_id="EV-2", excerpt="Incorporated on 4 May 2011.")]
+    claims = [SimpleNamespace(text="Asha Rao owns 60%.", evidence_ids=["EV-1", "EV-9"]), SimpleNamespace(text="Nothing is cited.", evidence_ids=[])]
+    reported = SimpleNamespace(id="KYB-01", case=SimpleNamespace(evidence=evidence, report=SimpleNamespace(sections=[SimpleNamespace(title="Ownership", claims=claims)])))
+    unreported = SimpleNamespace(id="KYB-02", case=SimpleNamespace(evidence=[], report=None))  # stopped before a report: nothing to judge
+
+    run_evals._export_claims([reported, unreported])  # type: ignore[list-item]
+
+    assert json.loads(run_evals.CLAIMS.read_text(encoding="utf-8")) == [
+        {"request": "KYB-01", "section": "Ownership", "claim": "Asha Rao owns 60%.", "evidence": ["Asha Rao holds 60% of the shares."]},  # EV-9 is not in the case: dropped, not invented
+        {"request": "KYB-01", "section": "Ownership", "claim": "Nothing is cited.", "evidence": []},  # kept, for the judge to find unsupported
+    ]
