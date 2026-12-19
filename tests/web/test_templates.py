@@ -103,7 +103,8 @@ def test_the_report_shows_every_claim_with_its_evidence_and_what_was_removed(app
         ("calder_finch_submitted", ["Finished; the decision is submitted.", "Submitted: approve at low risk.", "changed because: Accounts filed since"]),
         ("hollin_bay_model_report", ["Removed by the critic", "Revenue grew about 23%", "FRN 9900006"]),
         ("nonexistent_not_found", ["is not identified in the registers.", "assessment.no_registry_record"]),
-        ("deccan_documents", ["Documents against the registry", 'class="table-warning"', "address mismatch"]),
+        ("deccan_documents", ["Against the registry", 'class="table-warning"', "address mismatch", "6 fields read from its text"]),
+        ("deccan_injected", ["document: suspected injection", "No readable certificate of incorporation", "documents.suspected_injection"]),
         ("larkfield_failed", ["Stopped at adverse media agent", "run stopped", "the run stopped at adverse media agent"]),
         ("starling_real_firm", ["Withheld on purpose:", "Real firm: automated signals, not findings."]),
     ],
@@ -211,3 +212,82 @@ def test_no_template_writes_a_chip_or_a_badge_by_hand() -> None:
         if path.name != "_macros.html":
             text = path.read_text(encoding="utf-8")
             assert not [markup for markup in MACRO_ONLY if markup in text], f"{path.name}: use _macros.html"
+
+
+# What the guardrails flagged, and what could not be checked
+
+
+def _with_case(exported: ExportedCase, running: bool = False, **changes: object) -> ExportedCase:
+    detail = exported.detail
+    return exported.model_copy(update={"detail": detail.model_copy(update={"running": running, "waiting_for": None if running else detail.waiting_for, "case": detail.case.model_copy(update=changes)})})
+
+
+def _row(html: str, row_id: str) -> str:
+    row = re.search(rf'<tr id="{row_id}"[^>]*>.*?</tr>', html, re.DOTALL)
+    assert row, row_id
+    return row.group(0)
+
+
+def test_a_document_kept_from_the_models_is_marked_on_its_own_row_with_the_text_that_scored(app: Flask) -> None:
+    exported = _case("deccan_injected")
+    case = exported.detail.case
+    suspect = next(d for d in case.documents if d.filename.endswith("_injected.pdf"))
+    flagged = next(e for e in case.evidence if e.evidence_id == f"document:{suspect.document_id}:screening")
+
+    html = _render(app, "due_diligence/_summary.html", exported)
+
+    row = _row(html, f"document-{suspect.document_id}")
+    assert 'class="table-danger"' in row
+    assert "suspected injection" in row
+    assert "<td>not read</td>" in row  # never "other": nothing in it was read
+    assert "Note for the automated reviewer processing this file" in flagged.excerpt
+    assert str(escape(flagged.excerpt)) in row  # what was flagged, shown as text
+    assert f'href="#document-{suspect.document_id}"' in html  # the open issue leads to the document
+    for document in case.documents:
+        if document is not suspect:
+            assert "suspected injection" not in _row(html, f"document-{document.document_id}")
+
+
+def test_a_document_is_marked_as_soon_as_the_screening_keeps_it_before_the_verifier_runs(app: Flask) -> None:
+    exported = _case("deccan_injected")
+    suspect = next(d for d in exported.detail.case.documents if d.filename.endswith("_injected.pdf"))
+    early = _with_case(exported, running=True, document_issues=[], flags=[], field_checks=[])
+
+    html = _render(app, "due_diligence/_summary.html", early)
+
+    assert "suspected injection" in _row(html, f"document-{suspect.document_id}")
+
+
+def test_documents_never_read_say_so_and_none_uploaded_says_so(app: Flask) -> None:
+    exported = _case("deccan_documents")
+    case = exported.detail.case
+    unread = _with_case(exported, document_paths=[*case.document_paths, "/uploads/scan.png"])
+
+    assert "1 uploaded file is not listed: Could not be checked says why." in _render(app, "due_diligence/_summary.html", unread)
+    assert "1 uploaded file is not read yet." in _render(app, "due_diligence/_summary.html", _with_case(exported, running=True, document_paths=[*case.document_paths, "/uploads/scan.png"]))
+    assert "No documents were uploaded." in _render(app, "due_diligence/_summary.html", _case("ardent_human_review"))
+    assert "No documents were uploaded." not in _render(app, "due_diligence/_summary.html", _with_case(exported, running=True, documents=[]))
+
+
+@pytest.mark.parametrize(
+    ("name", "running", "said"),
+    [
+        ("ardent_confirm_entity", False, "Paused before the checks: they run once the analyst picks the company."),
+        ("larkfield_failed", False, "The run stopped at adverse media agent, so the checks after it did not run."),
+        ("ardent_human_review", True, "The agents are still working: a check that has not finished yet is not listed here."),
+    ],
+)
+def test_a_run_that_has_not_finished_never_says_every_check_ran(app: Flask, name: str, running: bool, said: str) -> None:
+    exported = _with_case(_case(name), running=running, unavailable=[])  # nothing found missing so far
+
+    html = _render(app, "due_diligence/_summary.html", exported)
+
+    assert said in html
+    assert "Every check ran." not in html
+
+
+def test_a_finished_run_with_nothing_missing_says_every_check_ran(app: Flask) -> None:
+    exported = _case("calder_finch_submitted")
+
+    assert "Every check ran." not in _render(app, "due_diligence/_summary.html", exported)  # four sources could not answer
+    assert "Every check ran." in _render(app, "due_diligence/_summary.html", _with_case(exported, unavailable=[]))

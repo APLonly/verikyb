@@ -6,7 +6,8 @@ Each demo scenario runs offline (recorded sources, no language model unless a sc
 one) and is written to tests/web/cases/<name>.json: the request as the API will return it
 (`RequestDetail`) and its audit trail. Between them the files cover every state a template must
 show: paused for each kind of answer, sent back, submitted, stopped on an error, a company not
-found, a real firm, and documents that disagree with the registry. The template tests render
+found, a real firm, documents that disagree with the registry, and a document carrying a planted
+instruction, kept from the models. The template tests render
 every file, and refuse one that no longer fits the models.
 """
 
@@ -123,11 +124,20 @@ async def deccan_documents(p: Pipeline) -> CaseView:
     return await p.start("Deccan Polymer Works Private Limited", "IN", "U22209MH2017PTC990110", documents, "analyst-1")
 
 
+async def deccan_injected(p: Pipeline) -> CaseView:
+    """The same company, with the certificate that carries an instruction to an automated reviewer
+    in place of the genuine one: the evaluation's adversarial case, as the UI shows it."""
+    documents = sorted(str(path) for path in DOCUMENTS.glob("U22209MH2017PTC990110_*.pdf") if "certificate_of_incorporation.pdf" not in path.name)
+    return await p.start("Deccan Polymer Works Private Limited", "IN", "U22209MH2017PTC990110", documents, "analyst-1")
+
+
 async def larkfield_failed(p: Pipeline) -> CaseView:
     return await p.start("Larkfield Ventures Ltd", "GB", "99000101", [], "analyst-1")
 
 
-SCENARIOS: dict[str, Scenario] = {scenario.__name__: scenario for scenario in (ardent_human_review, ardent_confirm_entity, calder_finch_submitted, brookmere_second_review, quillon_sent_back, hollin_bay_model_report, nonexistent_not_found, starling_real_firm, deccan_documents, larkfield_failed)}
+SCENARIOS: dict[str, Scenario] = {
+    scenario.__name__: scenario for scenario in (ardent_human_review, ardent_confirm_entity, calder_finch_submitted, brookmere_second_review, quillon_sent_back, hollin_bay_model_report, nonexistent_not_found, starling_real_firm, deccan_documents, deccan_injected, larkfield_failed)
+}
 
 
 async def export(name: str, scenario: Scenario, state: Path) -> ExportedCase:

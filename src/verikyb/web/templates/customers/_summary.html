@@ -1,5 +1,6 @@
-{# The customer at a glance: identifiers, regulatory status, the latest figures and the top open
-   risks. Every value shows its evidence, or "not found"; nothing missing is left blank. #}
+{# The customer at a glance: identifiers, regulatory status, the latest figures, the top open
+   risks, and what could not be checked. Every value shows its evidence, or "not found"; nothing
+   missing is left blank. #}
 {% from "_macros.html" import cite, fact, figure, label, risk_badge, when %}
 {% set case = detail.case %}
 {% set customer = case.customer %}
@@ -50,7 +51,7 @@
   {% endif %}
 </section>
 
-<section aria-labelledby="top-risks-title">
+<section class="mb-4" aria-labelledby="top-risks-title">
   <h2 id="top-risks-title" class="h6 text-uppercase text-body-secondary">Top risks</h2>
   {% if top_risks %}
     <ul class="list-unstyled small">
@@ -65,3 +66,5 @@
     <p class="small text-body-secondary">No open risk flags.</p>
   {% endif %}
 </section>
+
+{% include "_gaps.html" %}

@@ -99,6 +99,7 @@ def test_the_answer_streams_in_escaped_then_the_stored_answer_with_its_citations
     assert final.startswith('<div class="chat-message chat-assistant" id="message-')  # replaces the whole streaming bubble
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in final  # the stored text, escaped by the template
     assert f'Evidence: <span class="evidence-id">{PROFILE}</span>' in final
+    assert "Not answered" not in final
 
 
 def test_a_refusal_replaces_what_streamed(chat: Callable[..., FlaskClient]) -> None:
@@ -110,6 +111,8 @@ def test_a_refusal_replaces_what_streamed(chat: Callable[..., FlaskClient]) -> N
     final = events[-1]
     assert final[0] == "answer"
     assert str(escape(REFUSAL)) in final[1]  # as the template escapes it
+    assert final[1].startswith('<div class="chat-message chat-assistant chat-declined" id="message-')
+    assert '<p class="small fw-semibold mb-1">Not answered</p>' in final[1]  # said in words, not only by the edge colour
     assert "doing well" not in final[1]
     assert "evidence-id" not in final[1]
 
