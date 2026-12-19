@@ -81,6 +81,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # the evaluation suite (evals/) is tested too
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 filterwarnings = [
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",

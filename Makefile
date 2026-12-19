@@ -15,7 +15,7 @@
 # First-time setup order:  install make -> install uv -> make setup
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test fix api web run record data
+.PHONY: help setup test fix api web run record data evals evals-fast
 
 ENV_FILE := $(if $(wildcard .env),--env-file .env)
 
@@ -51,3 +51,9 @@ data: ## Build the synthetic world, then download the lists and policies (networ
 
 record: ## Record the real demo firms into data/fixtures (keys from .env; GLEIF needs none)
 	uv run $(ENV_FILE) python data/scripts/record.py
+
+evals: ## Run the evaluation suite, write docs/eval-report.md, fail on a regression (a model with keys in .env)
+	uv run $(ENV_FILE) python -m evals.run_evals
+
+evals-fast: ## The golden requests only, no model and no ML models: what CI runs
+	uv run python -m evals.run_evals --fast --model none --report evals/out/eval-report-fast.md

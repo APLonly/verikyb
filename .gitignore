@@ -240,3 +240,6 @@ data/synthetic/documents/
 docs/sketches/html/
 docs/sketches/fields.md
 docs/demo-script.md
+
+# Evaluation outputs other than docs/eval-report.md (the fast run's report)
+evals/out/
