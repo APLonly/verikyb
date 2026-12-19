@@ -99,7 +99,7 @@
 <section class="mb-4" aria-labelledby="screening-title">
   <h2 id="screening-title" class="h6 text-uppercase text-body-secondary">Screening</h2>
   {% if case.screening_hits %}
-    <table class="table table-sm small align-top">
+    <table class="table table-sm small align-top" aria-labelledby="screening-title">
       <thead><tr><th scope="col">Screened</th><th scope="col">Matched</th><th scope="col">List</th><th scope="col">Score</th><th scope="col">Adjudication</th></tr></thead>
       <tbody>
         {% for hit in case.screening_hits %}
@@ -135,7 +135,7 @@
 <section class="mb-4" aria-labelledby="documents-title">
   <h2 id="documents-title" class="h6 text-uppercase text-body-secondary">Documents</h2>
   {% if case.documents %}
-    <table class="table table-sm small align-top">
+    <table class="table table-sm small align-top" aria-labelledby="documents-title">
       <thead><tr><th scope="col">File</th><th scope="col">Read as</th><th scope="col">Pages</th><th scope="col">What was read</th></tr></thead>
       <tbody>
         {% for document in case.documents %}
@@ -169,8 +169,8 @@
     <p class="small">{% if detail.running %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not read yet.{% else %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not listed: Could not be checked says why.{% endif %}</p>
   {% endif %}
   {% if case.field_checks %}
-    <h3 class="h6 mt-3">Against the registry</h3>
-    <table class="table table-sm small align-top">
+    <h3 id="registry-checks-title" class="h6 mt-3">Against the registry</h3>
+    <table class="table table-sm small align-top" aria-labelledby="registry-checks-title">
       <thead><tr><th scope="col">Document</th><th scope="col">Field</th><th scope="col">Document says</th><th scope="col">Registry says</th><th scope="col">Agrees</th></tr></thead>
       <tbody>
         {% for check in case.field_checks %}
@@ -191,7 +191,7 @@
 
 <section aria-labelledby="audit-title">
   <h2 id="audit-title" class="h6 text-uppercase text-body-secondary">Audit trail</h2>
-  <table class="table table-sm small align-top">
+  <table class="table table-sm small align-top" aria-labelledby="audit-title">
     <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Change</th><th scope="col">Reason</th></tr></thead>
     <tbody>
       {% for event in audit %}

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "_live_run.html" import live_run, refresh_when_done %}
+{% from "_macros.html" import tab_titles %}
 
-{% block title %}{{ detail.case.request.customer_name }} · VeriKYB{% endblock %}
+{% block title %}{{ tab_titles[tab] }} · {{ detail.case.request.customer_name }} · VeriKYB{% endblock %}
 
 {# The graph and chart libraries, pinned and integrity-checked, on customer pages only. #}
 {% block head %}

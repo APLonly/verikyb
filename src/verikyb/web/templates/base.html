@@ -53,7 +53,8 @@
       </div>
     </div>
   </header>
-  <main id="main" class="container flex-grow-1 py-4">
+  {# tabindex="-1": the skip link moves the keyboard focus here, not only the scroll position. #}
+  <main id="main" class="container flex-grow-1 py-4" tabindex="-1">
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
     {% endfor %}

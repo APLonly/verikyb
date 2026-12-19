@@ -9,7 +9,9 @@
     {% else %}
       {% set ask_url = url_for("chat.ask", workspace=chat.workspace, request_id=chat.request_id, tab=chat.tab) %}
       <p class="small text-body-secondary">Answers come only from the evidence this tab shows, with the IDs they rest on. The assistant does not recommend decisions.</p>
-      <div id="chat-log" class="chat-log" aria-live="polite">
+      {# A log: each message is read out once, when it is added whole. The answer streaming in is
+         aria-busy (chat/_pending.html), so it is read when it is stored, not piece by piece. #}
+      <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
         {% set answered = chat.answered %}
         {% for message in chat.messages %}
           {% with error = none %}{% include "chat/_message.html" %}{% endwith %}

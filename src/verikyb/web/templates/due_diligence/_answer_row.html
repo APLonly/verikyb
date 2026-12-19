@@ -18,8 +18,10 @@
   <td>
     {% if answer and answer.value is not none %}{{ answer.value }}{{ cite(answer.evidence_ids) }}
     {% else %}<span class="text-body-secondary">Not answered yet.</span>{% endif %}
-    {% if saved %}<div class="small text-success" role="status">Saved. The change and its reason are in the audit trail.</div>{% endif %}
-    {% if error %}<div class="small text-danger" role="alert">Not saved: {{ error }}</div>{% endif %}
+    {# autofocus: saving replaces this row, and the focused button with it; HTMX focuses the
+       outcome instead, so the keyboard stays on the answer just edited. #}
+    {% if saved %}<div class="small text-success" role="status" tabindex="-1" autofocus>Saved. The change and its reason are in the audit trail.</div>{% endif %}
+    {% if error %}<div class="small text-danger" role="alert" tabindex="-1" autofocus>Not saved: {{ error }}</div>{% endif %}
     {% if editable %}
       <details class="mt-1"{{ " open" if error }}>
         <summary class="small">{{ "Correct" if answer and answer.value is not none else "Answer" }}</summary>

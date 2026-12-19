@@ -107,7 +107,7 @@ def test_a_refused_edit_shows_why_in_the_row_with_what_was_typed(web: FlaskClien
 
     assert refused.status_code == 200  # HTMX swaps no error response
     row = refused.text
-    assert re.search(rf'<div class="small text-danger" role="alert">Not saved: [^<]*{re.escape(message)}', row)
+    assert re.search(rf'<div class="small text-danger" role="alert" tabindex="-1" autofocus>Not saved: [^<]*{re.escape(message)}', row)  # HTMX focuses it
     assert '<details class="mt-1" open>' in row
     assert f'value="{value}"' in row or f">{value}</textarea>" in row  # nothing to type again
     assert f'name="reason" value="{reason}"' in row
