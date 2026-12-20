@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Protocol, Self, cast, runtime_checkable
 
 import openai
-from litellm import RouterRateLimitError, model_cost
+from litellm import RouterRateLimitError, model_cost, token_counter
 from litellm.router import Router
 from litellm.types.llms.openai import AllMessageValues
 from litellm.types.utils import ChatCompletionMessageToolCall
@@ -39,6 +39,8 @@ from verikyb.observability.spend import Call, SpendLedger
 from verikyb.observability.tracing import record, span
 
 _PRICED_MODELS = frozenset(model_cost)
+IMAGE_TOKENS = 1_500  # an allowance per image in a prompt: providers charge from about 85 to 1,600
+ANSWER_CAP_BELOW = 4_096  # tokens left in a run under which an answer's length is capped to them
 MASKED_KEYS = frozenset({"content", "text", "arguments"})  # where messages carry text; images and roles pass as they are
 
 # LiteLLM's loggers have no level of their own, so a host that configures the root logger would
@@ -146,9 +148,10 @@ class LLMGateway:
             options["tools"] = tools
         if response_format:
             options["response_format"] = response_format
-        _within_budget(task)
         placeholders: dict[str, str] = {}
         messages = await self._masked(messages, placeholders)
+        if (cap := _answer_cap(task, messages, options)) is not None:
+            options["max_tokens"] = cap
         started = time.monotonic()
         with span(f"llm {task}", "generation", _request(task)) as traced:
             try:
@@ -236,6 +239,47 @@ def _within_budget(task: ModelTask) -> None:
     """Refuses the call once the run's budget is spent, as if no model answered."""
     if (run := RUN_USAGE.get()) and (refusal := run.llm_refusal()):
         raise LLMUnavailableError(f"no {task} model call: {refusal}")
+
+
+def _answer_cap(task: ModelTask, messages: list[AllMessageValues], options: dict[str, Any]) -> int | None:
+    """Inside a run: refuses a call whose prompt would pass the run's token budget, as if no model
+    answered, and returns the most tokens the answer may have when little is left (None: no cap,
+    so a model's own output limit is never exceeded by asking for more than it allows)."""
+    run = RUN_USAGE.get()
+    if run is None:
+        return None
+    estimate = estimate_tokens(messages, options)
+    if refusal := run.llm_refusal(estimate):
+        raise LLMUnavailableError(f"no {task} model call: {refusal}")
+    room = run.tokens_left() - estimate
+    return room if room < ANSWER_CAP_BELOW else None
+
+
+def estimate_tokens(messages: list[AllMessageValues], options: dict[str, Any] | None = None) -> int:
+    """About how many tokens a prompt is: its text by LiteLLM's tokenizer (bundled: no download),
+    a fixed allowance per image, and the tools and response schema sent with it. An estimate: models
+    tokenise differently, by a tenth or so either way."""
+    texts, images = [], 0
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str):
+            texts.append(content)
+        elif isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "image_url":
+                    images += 1
+                elif isinstance(part, dict):
+                    texts.append(str(part.get("text", "")))
+        if calls := message.get("tool_calls"):
+            texts.append(json.dumps(calls, default=str))
+    sent = options or {}
+    texts += [json.dumps(sent[name], default=str) for name in ("tools", "response_format") if sent.get(name)]
+    text = "\n".join(texts)
+    try:
+        counted = int(token_counter(text=text))
+    except Exception:  # a tokenizer that cannot load: a cruder count, never none
+        counted = len(text) // 3
+    return counted + images * IMAGE_TOKENS + 4 * len(messages)
 
 
 def _request(task: ModelTask) -> dict[str, str | None]:

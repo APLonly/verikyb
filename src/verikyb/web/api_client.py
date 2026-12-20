@@ -23,6 +23,7 @@ from verikyb.accounts.models import Account, AccountList, Issued
 from verikyb.api.schemas import ChatThread, HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
+from verikyb.limits import RunLimitsView
 from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.observability.spend import Price, SpendReport
 from verikyb.reports.render import ReportView
@@ -230,6 +231,12 @@ class ApiClient:
 
     def prices(self) -> list[Price]:
         return PRICES.validate_json(self._call("GET", "/admin/prices").content)
+
+    def run_limits(self) -> RunLimitsView:
+        return RunLimitsView.model_validate_json(self._call("GET", "/admin/run-limits").content)
+
+    def set_run_limits(self, run_tokens: int, run_llm_calls: int) -> RunLimitsView:
+        return RunLimitsView.model_validate_json(self._call("PUT", "/admin/run-limits", json={"run_tokens": run_tokens, "run_llm_calls": run_llm_calls}).content)
 
     def set_price(self, model: str, input_usd_per_million: float, output_usd_per_million: float, effective_from: str | None = None) -> Price:
         form = {"model": model, "input_usd_per_million": input_usd_per_million, "output_usd_per_million": output_usd_per_million, "effective_from": effective_from or None}
