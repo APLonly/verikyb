@@ -6,6 +6,8 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from verikyb.accounts.mailer import Mailer
+from verikyb.accounts.store import AccountStore
 from verikyb.agents.runner import Pipeline
 from verikyb.api.auth import Actor, acting_as
 from verikyb.api.worker import Worker
@@ -29,10 +31,23 @@ def _assistant(request: Request) -> ChatAssistant:
     return assistant
 
 
+def _accounts(request: Request) -> AccountStore:
+    accounts: AccountStore = request.app.state.accounts
+    return accounts
+
+
+def _mailer(request: Request) -> Mailer:
+    mailer: Mailer = request.app.state.mailer
+    return mailer
+
+
 PipelineDep = Annotated[Pipeline, Depends(_pipeline)]
+AccountsDep = Annotated[AccountStore, Depends(_accounts)]
+MailerDep = Annotated[Mailer, Depends(_mailer)]
 WorkerDep = Annotated[Worker, Depends(_worker)]
 AssistantDep = Annotated[ChatAssistant, Depends(_assistant)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 Anyone = Annotated[Actor, Depends(acting_as(*Persona))]  # any signed-in persona
 Analyst = Annotated[Actor, Depends(acting_as(Persona.ANALYST))]
 Reviewer = Annotated[Actor, Depends(acting_as(Persona.REVIEWER))]
+Admin = Annotated[Actor, Depends(acting_as(Persona.ADMIN))]

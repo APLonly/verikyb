@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, label %}
+
+{% block title %}New user · Admin · VeriKYB{% endblock %}
+
+{% block content %}
+<h1 class="h3">New user</h1>
+{% set section = "users" %}{% include "admin/_nav.html" %}
+<p class="text-body-secondary" id="new-user-help">The user gets an email with their username and a temporary password,
+  which they must change when they first sign in. It stops working after 7 days.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('admin.create_user') }}" class="col-lg-6" aria-describedby="new-user-help">
+  {{ csrf_field() }}
+  <div class="mb-3">
+    <label class="form-label" for="full_name">Full name</label>
+    <input class="form-control" id="full_name" name="full_name" value="{{ form.full_name }}" required maxlength="200" autofocus>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="email">Email</label>
+    <input class="form-control" id="email" name="email" type="email" value="{{ form.email }}" required maxlength="254">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="username">Username</label>
+    <input class="form-control" id="username" name="username" value="{{ form.username }}" required maxlength="64" pattern="[a-zA-Z][a-zA-Z0-9._\-]{1,63}" aria-describedby="username-help" autocapitalize="none" spellcheck="false">
+    <div class="form-text" id="username-help">Lower-case letters, digits, ".", "_" or "-", starting with a letter. It cannot be changed later.</div>
+  </div>
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">Role</legend>
+    {% for role in roles %}
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="role" id="role-{{ role }}" value="{{ role }}"{{ " checked" if (form.role or "analyst") == role }} required>
+        <label class="form-check-label" for="role-{{ role }}">{{ label(role) }}</label>
+      </div>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" class="btn btn-primary">Create and send the email</button>
+  <a class="btn btn-link" href="{{ url_for('admin.users') }}">Cancel</a>
+</form>
+{% endblock %}

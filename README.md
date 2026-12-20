@@ -137,6 +137,26 @@ The document cases need the customer's documents. `make data` draws them into
   screening hits, writing the report and answering in the chat. Model routes are in
   `config/models.yaml`.
 
+#### Users and sign-in
+
+People sign in with a username and password. Admins create accounts in the admin console: the new
+user is emailed a temporary password, which works for 7 days and must be replaced at the first
+sign-in. Five wrong passwords in a row lock an account for 15 minutes; an admin's password reset
+lifts the lock. Deactivating a user, giving them another role or resetting their password signs
+them out at once.
+
+Production starts with no accounts. Create the first admin from the command line, which prints a
+temporary password once:
+
+```
+uv run verikyb users create-admin --username asha --email asha@example.com --name "Asha Rao"
+```
+
+The emails go through any SMTP server (Gmail, Brevo, SendGrid, Office 365), set in `.env`:
+`VERIKYB_SMTP_HOST`, `VERIKYB_SMTP_PORT`, `VERIKYB_SMTP_USERNAME`, `VERIKYB_SMTP_PASSWORD`,
+`VERIKYB_SMTP_SENDER`, and `VERIKYB_PUBLIC_URL` for the sign-in link. Without a server, or if it
+refuses, the console shows the admin the temporary password once, to pass on in person.
+
 ### Without make
 
 In two terminals, from the repository:
@@ -158,7 +178,7 @@ still has its own URL, so it can be bookmarked and shared. Request IDs look like
 
 ```mermaid
 flowchart LR
-    Home["/ : service status"] --> Login["/login : pick a demo user"]
+    Home["/ : service status"] --> Login["/login : username and password"]
     Login --> DD["/due-diligence/ : requests, filters"]
     DD --> New["/due-diligence/new : create, upload"]
     New --> DDTabs["/due-diligence/KYB-01/summary<br/>/questionnaire /report<br/>(+ report.pdf)"]
@@ -173,13 +193,18 @@ flowchart LR
 | Page | Method | URL | What it shows |
 | --- | --- | --- | --- |
 | Home | GET | `/` | Whether the API is up, and its version; open without signing in |
-| Sign in | GET | `/login` | The demo users, one button each; open without signing in |
+| Sign in | GET | `/login` | Username and password, and in demo mode the demo users, one button each; open without signing in |
+| Change password | GET | `/account/password` | The current or temporary password, then the new one twice; an account on a temporary password is sent here before any other page |
 | KYB requests | GET | `/due-diligence/` | Every request, newest first, filtered by search, status, risk tier and assignee (the filters stay in the URL) |
 | New KYB request | GET | `/due-diligence/new` | Customer name, company number, jurisdiction and up to five documents (PDF, PNG or JPEG) |
 | A request | GET | `/due-diligence/KYB-01` | Redirects to its summary tab |
 | Report PDF | GET | `/due-diligence/KYB-01/report.pdf` | The report as a PDF, named with `-draft` until a decision is submitted |
 | Customers | GET | `/customers/` | One customer per request, newest first, searched by name, company number or request ID |
 | A customer | GET | `/customers/KYB-01` | Redirects to its summary tab |
+| Admin console | GET | `/admin/` | Redirects to its users; admins only |
+| Users | GET | `/admin/users` | Every account, filtered by search, role and status, 50 to a page |
+| New user | GET | `/admin/users/new` | Full name, email, username and role; the user is emailed a temporary password |
+| A user | GET | `/admin/users/<username>` | Edit the name, email and role; deactivate or activate; reset the password; delete; and the account's history |
 
 Any other URL gets a "page not found" page; the header's links still lead back.
 
@@ -210,8 +235,10 @@ header, and the chat beside it. The three due diligence tabs also show the decis
 | reviewer-2 | Reviewer | The same: the second, different reviewer a high-risk approval needs |
 | admin-1 | Admin | Read everything, change nothing |
 
-Everyone signed in can see every page and use the chat. The pages hide what a persona cannot do,
-and the API refuses it anyway.
+These five exist only in demo mode, which is development's default and refused in production;
+they have no password and sign in from the buttons on the sign-in page. Everyone signed in can see
+every request page and use the chat; only an admin opens the admin console. The pages hide what a
+persona cannot do, and the API refuses it anyway.
 
 ### Behind the pages
 
@@ -219,7 +246,8 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 
 | Method | URL | What it does |
 | --- | --- | --- |
-| POST | `/login` | Signs in as the chosen demo user |
+| POST | `/login` | Signs in with a username and password, or as the chosen demo user |
+| POST | `/account/password` | Changes one's own password; every other session of the account ends |
 | POST | `/logout` | Signs out |
 | POST | `/due-diligence/` | Creates a request with its documents, then opens its summary |
 | PUT, POST | `/due-diligence/KYB-01/answers/<question_id>` | Saves an analyst's corrected answer (PUT from HTMX returns the row, POST without JavaScript reloads the page) |
@@ -232,6 +260,11 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 | POST | `/chat/<workspace>/KYB-01/<tab>` | Asks the chat beside a tab (`<workspace>` is `due-diligence` or `customer`) |
 | GET | `/chat/<workspace>/KYB-01/<tab>/<message_id>` | The bubble an answer streams into, which *Try again* puts back in the page |
 | GET | `/chat/<workspace>/KYB-01/<tab>/<message_id>/answer` | The answer, streamed as server-sent events |
+| POST | `/admin/users` | Creates a user and emails the temporary password, or shows it once if no email could go |
+| POST | `/admin/users/<username>` | Saves the user's name, email and role (a new role signs them out) |
+| POST | `/admin/users/<username>/active` | Deactivates the user (signed out at once) or activates them |
+| POST | `/admin/users/<username>/reset-password` | Issues a new temporary password, emailed or shown once, and lifts a lock |
+| POST | `/admin/users/<username>/delete` | Deletes the user, once the username is typed again; the name stays reserved |
 
 ## Tests and evaluations
 
@@ -262,6 +295,7 @@ Not run yet.
 | `src/verikyb/models/` | Pydantic domain schemas shared by agents, API, UI and evals |
 | `src/verikyb/settings.py` | Runtime settings, read only from environment variables |
 | `src/verikyb/db/` | Postgres: the tables, their migrations (`verikyb db upgrade`), the environment check, the pipeline's checkpoints |
+| `src/verikyb/accounts/` | Users: passwords (scrypt hashes), sign-in and lock-out, the admin's changes, the temporary-password email |
 | `src/verikyb/config.py` | Loads the YAML config and checks it at start |
 | `src/verikyb/agents/` | The LangGraph pipeline, its steps, the screening agent and the critic |
 | `src/verikyb/mcp_server/` | The read-only MCP tool server the agents use |

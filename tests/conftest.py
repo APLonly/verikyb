@@ -19,6 +19,8 @@ from dotenv import dotenv_values
 from pydantic import SecretStr
 from sqlalchemy import inspect, text
 
+from verikyb.accounts import passwords
+from verikyb.accounts.store import AccountStore
 from verikyb.config import load_yaml
 from verikyb.db import create_db_engine
 from verikyb.db.migrate import upgrade_database
@@ -67,6 +69,13 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         drop_database(_database["server"], _database["url"])
 
 
+@pytest.fixture(autouse=True)
+def _cheap_password_hashes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hashes at a low cost, so tests that make accounts stay quick; each hash records its own cost,
+    so checking works the same. (test_accounts checks production's cost.)"""
+    monkeypatch.setattr(passwords, "COST", (2**10, 8, 1))
+
+
 @pytest.fixture(scope="session")
 def db_engine() -> Any:
     engine = create_db_engine(Settings())
@@ -76,12 +85,14 @@ def db_engine() -> Any:
 
 @pytest.fixture(autouse=True)
 def _empty_tables(db_engine: Any) -> None:
-    """Every test starts on empty tables: no request, audit event, message or checkpoint left by
-    another. (The marker of the database's environment stays.)"""
+    """Every test starts on empty tables: no request, audit event, message, checkpoint or account
+    left by another, and the five demo accounts as development has them. (The marker of the
+    database's environment stays.)"""
     present = set(inspect(db_engine).get_table_names())
-    tables = [name for name in ("audit_events", "chat_messages", *CHECKPOINT_TABLES) if name in present]
+    tables = [name for name in ("audit_events", "chat_messages", "users", "account_events", *CHECKPOINT_TABLES) if name in present]
     with db_engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY"))
+    AccountStore(db_engine).ensure_demo_users()
 
 
 def _refuse_beyond_loopback(host: Any, action: str) -> None:

@@ -27,22 +27,31 @@
       <nav class="navbar-nav" aria-label="Workspaces">
         <a class="nav-link{{ ' active' if request.blueprint == 'due_diligence' }}" href="{{ url_for('due_diligence.index') }}">Due diligence</a>
         <a class="nav-link{{ ' active' if request.blueprint == 'customers' }}" href="{{ url_for('customers.index') }}">Customers</a>
+        {% if current_user.is_authenticated and current_user.persona == "admin" %}
+          <a class="nav-link{{ ' active' if request.blueprint == 'admin' }}" href="{{ url_for('admin.index') }}">Admin</a>
+        {% endif %}
       </nav>
       {# Request pages fill this with the request ID and status, so both are always visible. #}
       {% block request_header %}{% endblock %}
       <div class="ms-auto d-flex align-items-center gap-2">
         {% if current_user.is_authenticated %}
-          <form class="d-flex align-items-center gap-2" method="post" action="{{ url_for('auth.sign_in') }}" aria-label="Switch persona">
-            {{ csrf_field() }}
-            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-            <label class="navbar-text small text-nowrap" for="switch-user">Signed in as</label>
-            <select class="form-select form-select-sm w-auto" id="switch-user" name="user_id">
-              {% for user in demo_users %}
-                <option value="{{ user.id }}"{{ " selected" if user.id == current_user.id }}>{{ user.id }} ({{ user.persona }})</option>
-              {% endfor %}
-            </select>
-            <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Switch</button>
-          </form>
+          {% if current_user.is_demo and demo_accounts %}
+            {# Demo mode: switching to another demo account is the persona switcher. #}
+            <form class="d-flex align-items-center gap-2" method="post" action="{{ url_for('auth.sign_in') }}" aria-label="Switch persona">
+              {{ csrf_field() }}
+              <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+              <label class="navbar-text small text-nowrap" for="switch-user">Signed in as</label>
+              <select class="form-select form-select-sm w-auto" id="switch-user" name="user_id">
+                {% for account in demo_accounts %}
+                  <option value="{{ account.username }}"{{ " selected" if account.username == current_user.id }}>{{ account.username }} ({{ account.role }})</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Switch</button>
+            </form>
+          {% else %}
+            <span class="navbar-text small text-nowrap">Signed in as {{ current_user.full_name or current_user.id }} ({{ current_user.persona }})</span>
+            <a class="btn btn-sm btn-link link-light" href="{{ url_for('auth.change_password') }}">Password</a>
+          {% endif %}
           <form method="post" action="{{ url_for('auth.sign_out') }}">
             {{ csrf_field() }}
             <button type="submit" class="btn btn-sm btn-link link-light">Sign out</button>

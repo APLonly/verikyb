@@ -4,6 +4,7 @@ Run with `uvicorn verikyb.api.app:create_app --factory`. The pipeline is opened 
 of the process, and requests run on the background worker.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -12,9 +13,11 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from verikyb import __version__
+from verikyb.accounts.mailer import mailer_for
+from verikyb.accounts.store import AccountStore
 from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
 from verikyb.api.auth import RequireToken
-from verikyb.api.routes import chat, customers, health, requests
+from verikyb.api.routes import accounts, chat, customers, health, requests
 from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
@@ -22,8 +25,20 @@ from verikyb.ingestion.pii import mask_logs
 from verikyb.llm.gateway import LLM, StreamingLLM
 from verikyb.observability.tracing import configure_tracing, reset_tracing
 from verikyb.services import Services
-from verikyb.settings import Settings, get_settings
+from verikyb.settings import Environment, Settings, get_settings
 from verikyb.sources.news import NewsSearch
+
+logger = logging.getLogger(__name__)
+
+
+def _accounts(services: Services, settings: Settings) -> AccountStore:
+    """The accounts, with the demo ones in demo mode; production never keeps a demo account."""
+    store = AccountStore(services.engine)
+    if settings.demo:
+        store.ensure_demo_users()
+    elif settings.environment is Environment.PRODUCTION and (removed := store.remove_demo_users()):
+        logger.warning("removed %d demo accounts: production keeps none", removed)
+    return store
 
 
 def create_app(settings: Settings | None = None, *, llm: LLM | None = None, services: Services | None = None, news: NewsSearch | None = None, today: date | None = None) -> FastAPI:
@@ -39,6 +54,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
         try:
             async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
                 history = ChatHistory(shared.engine)  # the same database as the pipeline
+                app.state.accounts, app.state.mailer = _accounts(shared, resolved), mailer_for(resolved)
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)
@@ -61,6 +77,9 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     app.include_router(requests.router)
     app.include_router(customers.router)
     app.include_router(chat.router)
+    app.include_router(accounts.router)
+    app.include_router(accounts.directory)
+    app.include_router(accounts.admin)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, error: NotFoundError) -> JSONResponse:

@@ -9,6 +9,7 @@ verikyb retry KYB-01
 verikyb show KYB-01
 verikyb db upgrade     # bring the database's tables up to date (production: run on each release)
 verikyb db status      # the database's migration, the code's, and its environment
+verikyb users create-admin --username asha --email asha@example.com --name "Asha Rao"
 
 A command that cannot be done, an answer the review rules reject, or a run that stopped on an
 error exits with status 1.
@@ -23,14 +24,16 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from verikyb.accounts.models import NewAccount
+from verikyb.accounts.store import AccountError, AccountStore
 from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
 from verikyb.agents.runner import InvalidAnswerError, Pipeline, WrongStepError, open_pipeline
 from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
 from verikyb.config import load_questionnaire, load_thresholds
-from verikyb.db import DatabaseNotConfiguredError, WrongEnvironmentError, create_db_engine
+from verikyb.db import DatabaseNotConfiguredError, WrongEnvironmentError, create_db_engine, prepare_database
 from verikyb.db.migrate import current, head, marked_environment, upgrade_database
 from verikyb.ingestion.pii import PiiMasker, mask_logs
-from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
+from verikyb.models import DecisionOutcome, FlagStatus, Persona, RiskLevel
 from verikyb.observability.tracing import configure_tracing, reset_tracing
 from verikyb.settings import Settings, get_settings
 from verikyb.sources.http import SourceUnavailableError
@@ -44,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     if args.command == "db":
         return _database(args.action, settings)
+    if args.command == "users":
+        return _create_admin(args, settings)
     logging.basicConfig(level=logging.WARNING)
     mask_logs(PiiMasker(load_thresholds(settings.config_dir).guardrails.pii_score))
     configure_tracing(settings)
@@ -78,6 +83,28 @@ async def _dispatch(args: argparse.Namespace, settings: Settings) -> CaseView | 
         return str(error)
     except (DatabaseNotConfiguredError, WrongEnvironmentError) as error:  # before any request is touched
         return str(error)
+
+
+def _create_admin(args: argparse.Namespace, settings: Settings) -> int:
+    """An admin account, from the command line: how production gets its first one, since it starts
+    with none. The temporary password is printed here, once, for whoever runs the command."""
+    try:
+        engine = create_db_engine(settings)
+        try:
+            prepare_database(engine, settings.environment)
+            issued = AccountStore(engine).create(NewAccount(username=args.username, email=args.email, full_name=args.name, role=Persona.ADMIN), by="cli")
+        finally:
+            engine.dispose()
+    except (DatabaseNotConfiguredError, WrongEnvironmentError, AccountError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except ValidationError as error:
+        print("error: " + "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()), file=sys.stderr)
+        return 1
+    expires = issued.account.password_expires_at
+    print(f"admin {issued.account.username} created; temporary password (shown once): {issued.temporary_password}")
+    print(f"sign in and choose a new password before {expires:%d %B %Y}." if expires else "sign in and choose a new password.")
+    return 0
 
 
 def _database(action: str, settings: Settings) -> int:
@@ -153,6 +180,11 @@ def _parser() -> argparse.ArgumentParser:
     show.add_argument("request_id")
     database = commands.add_parser("db", help="the database: bring it up to date, or see where it is")
     database.add_argument("action", choices=["upgrade", "status"])
+    users = commands.add_parser("users", help="accounts: create an admin (production starts with none)")
+    users.add_argument("action", choices=["create-admin"])
+    users.add_argument("--username", required=True)
+    users.add_argument("--email", required=True)
+    users.add_argument("--name", required=True, help="the full name")
     return parser
 
 

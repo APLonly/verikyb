@@ -20,11 +20,11 @@ from werkzeug.datastructures import MultiDict
 from werkzeug.routing import BaseConverter
 
 from verikyb.api.schemas import Jurisdiction, ProgressEvent, RequestDetail
-from verikyb.models import WORKSPACE_TABS, DecisionOutcome, Persona, RequestStatus, RiskLevel, Tab, Workspace
+from verikyb.models import WORKSPACE_TABS, DecisionOutcome, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.web.api_client import ApiClient, ApiRejectedError, ApiUnavailableError
 from verikyb.web.blueprints.chat import chat_panel
 from verikyb.web.sse import sse
-from verikyb.web.users import DEMO_USERS, require_sign_in, user_api
+from verikyb.web.users import require_sign_in, user_api
 
 logger = logging.getLogger(__name__)
 bp = Blueprint("due_diligence", __name__, url_prefix="/due-diligence")
@@ -280,7 +280,7 @@ def _choice[E: StrEnum](kind: type[E], value: str) -> E | None:
 def _assignees(chosen: str) -> list[str]:
     """Requests are assigned to the analyst who created them. One assigned to someone else (from
     the CLI) is still filtered on when the URL names them, so the drop-down keeps that name."""
-    analysts = [user.id for user in DEMO_USERS.values() if user.persona is Persona.ANALYST]
+    analysts = user_api().analysts()
     return analysts if not chosen or chosen in analysts else [*analysts, chosen]
 
 

@@ -1,7 +1,7 @@
 """The tables, as the code queries them. Migrations (db/migrations) create and change them; a test
 checks the two agree, so a column added to one and not the other fails before it reaches a server."""
 
-from sqlalchemy import BigInteger, Column, DateTime, Identity, Index, MetaData, String, Table, Text, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, Identity, Index, Integer, MetaData, String, Table, Text, false, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
@@ -49,4 +49,47 @@ chat_messages = Table(
     Index("chat_by_thread", "request_id", "workspace", "tab", "seq"),
     Index("chat_by_user", "user_id", "created_at"),
     Index("chat_one_answer", "reply_to", unique=True, postgresql_where=text("reply_to IS NOT NULL")),
+)
+
+# The people who sign in. A deleted user keeps their row (and their name): the audit trail names
+# them. `auth_version` goes up whenever a session should end (a new password, deactivation, a new
+# role), and every session carries the version it began with.
+users = Table(
+    "users",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("username", String(64), nullable=False),
+    Column("email", String(254), nullable=False),
+    Column("full_name", String(200), nullable=False),
+    Column("role", String(16), nullable=False),
+    Column("active", Boolean, nullable=False),
+    Column("is_demo", Boolean, nullable=False, server_default=false()),
+    Column("password_hash", Text),
+    Column("must_change_password", Boolean, nullable=False),
+    Column("password_expires_at", DateTime(timezone=True)),
+    Column("password_changed_at", DateTime(timezone=True)),
+    Column("failed_logins", Integer, nullable=False, server_default="0"),
+    Column("locked_until", DateTime(timezone=True)),
+    Column("auth_version", Integer, nullable=False, server_default="1"),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("created_by", String(64), nullable=False),
+    Column("last_login_at", DateTime(timezone=True)),
+    Column("deleted_at", DateTime(timezone=True)),
+    CheckConstraint("role IN ('analyst', 'reviewer', 'admin')", name="users_known_role"),
+    Index("users_username", text("lower(username)"), unique=True),
+    Index("users_email", text("lower(email)"), unique=True, postgresql_where=text("deleted_at IS NULL")),
+)
+
+# Append-only, like the audit log: who created, changed, deactivated or deleted an account, and
+# every sign-in, successful or not.
+account_events = Table(
+    "account_events",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("action", String(64), nullable=False),
+    Column("username", String(64), nullable=False),
+    Column("details", JSONB, nullable=False),
+    Index("account_events_by_user", "username", "seq"),
 )

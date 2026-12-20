@@ -9,9 +9,9 @@ import pytest
 import yaml
 from flask import Flask, url_for
 
+from verikyb.accounts.store import DEMO_USERS
 from verikyb.models import WORKSPACE_TABS, Workspace
 from verikyb.web.app import create_app
-from verikyb.web.users import DEMO_USERS
 
 from .conftest import WEB_SETTINGS
 
@@ -95,7 +95,7 @@ def test_every_tab_has_its_own_row_with_the_label_the_page_shows(app: Flask) -> 
 
 
 def test_the_demo_users_are_those_that_can_sign_in() -> None:
-    assert [row[:2] for row in table("Demo users")] == [[user.id, user.persona.value.capitalize()] for user in DEMO_USERS.values()]
+    assert [row[:2] for row in table("Demo users")] == [[username, role.value.capitalize()] for username, role in DEMO_USERS]
 
 
 def test_the_companies_to_try_are_the_synthetic_customers_with_their_scenarios() -> None:

@@ -16,7 +16,7 @@ from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.due_diligence import MAX_DOCUMENTS
 
-from .conftest import TOKEN, WEB_SETTINGS, csrf_token, finished, sign_in
+from .conftest import TOKEN, WEB_SETTINGS, csrf_token, finished, sign_in, with_accounts
 
 LISTED = re.compile(r'<td><a href="/due-diligence/(KYB-\d+)/summary">')
 PDF = b"%PDF-1.4\n% not a real document\n"
@@ -261,7 +261,7 @@ def recorded() -> tuple[Flask, list[str]]:
         asked.append(request.url.path)
         raise httpx.ConnectError("connection refused", request=request)
 
-    return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(unreachable)))), asked
+    return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(unreachable))))), asked
 
 
 @pytest.mark.parametrize("path", ["/due-diligence/KYB-1/summary", "/due-diligence/KYB-01/audit", "/due-diligence/..%2Fhealth/summary", "/due-diligence/KYB-01%2F..%2F/summary", "/due-diligence/kyb-01/summary"])
