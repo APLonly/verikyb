@@ -1,4 +1,4 @@
-"""The admin console: users. (Spend, reports and settings join it in later phases.)
+"""The admin console: users, spend, reports and settings.
 
 Admins only: anyone else gets 403 before a page is drawn, and the API refuses each call anyway.
 Creating a user or resetting a password emails a temporary password; when the email cannot go,
@@ -6,9 +6,10 @@ the page shows the password this once, so the admin can pass it on in person. Th
 cached, and the password is never put in a URL, a flash message or a log.
 """
 
+from itertools import chain
 from typing import Any
 
-from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, flash, make_response, redirect, render_template, request, stream_with_context, url_for
 from flask.typing import ResponseReturnValue
 from flask_login import current_user
 
@@ -23,6 +24,7 @@ PAGE = 50
 ROLES = list(Persona)
 FIELDS = ("username", "email", "full_name", "role")  # a new user's form
 PERIODS = (7, 30, 90)  # days the spend page offers
+REPORT_PERIODS = (7, 30, 90, 365)  # days the reports offer
 BOUNDS = {"run_tokens": (MIN_RUN_TOKENS, MAX_RUN_TOKENS), "run_llm_calls": (MIN_RUN_CALLS, MAX_RUN_CALLS)}
 
 
@@ -138,6 +140,41 @@ def set_price() -> ResponseReturnValue:
     else:
         flash(f"Price saved for {form['model']}.", "success")
     return redirect(url_for(".spend"))
+
+
+# The overall reports
+
+
+@bp.get("/reports")
+def reports() -> str:
+    days = _report_days()
+    overview = user_api().overview(days)
+    chart = {"unit": "requests", "labels": [row.week for row in overview.by_week], "datasets": [{"label": "Created", "data": [row.created for row in overview.by_week]}, {"label": "Decided", "data": [row.submitted for row in overview.by_week]}]}
+    return render_template("admin/reports.html", overview=overview, chart=chart, periods=REPORT_PERIODS)
+
+
+@bp.get("/reports/requests.csv")
+def export_requests() -> ResponseReturnValue:
+    days = _report_days()
+    response = make_response(user_api().requests_csv(days))
+    response.headers.update({"Content-Type": "text/csv; charset=utf-8", "Content-Disposition": f'attachment; filename="verikyb-requests-{days}d.csv"', "Cache-Control": "no-store"})
+    return response
+
+
+@bp.get("/reports/chat.jsonl")
+def export_chat() -> ResponseReturnValue:
+    """Streamed through from the API. The first piece is read before answering, so a refusal or an
+    API that cannot be reached gets the usual error page, not a download that breaks off."""
+    days = _report_days()
+    pieces = user_api().chat_export(days)
+    first = next(pieces, b"")
+    headers = {"Content-Disposition": f'attachment; filename="verikyb-chat-{days}d.jsonl"', "Cache-Control": "no-store"}
+    return Response(stream_with_context(chain([first], pieces)), mimetype="application/x-ndjson", headers=headers)
+
+
+def _report_days() -> int:
+    days = request.args.get("days", 30, type=int) or 30
+    return days if days in REPORT_PERIODS else 30
 
 
 # How much one run may use

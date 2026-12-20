@@ -26,6 +26,7 @@ from verikyb.graph.profile import Profile
 from verikyb.limits import RunLimitsView
 from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.observability.spend import Price, SpendReport
+from verikyb.overview import Overview
 from verikyb.reports.render import ReportView
 from verikyb.settings import Settings
 
@@ -231,6 +232,24 @@ class ApiClient:
 
     def prices(self) -> list[Price]:
         return PRICES.validate_json(self._call("GET", "/admin/prices").content)
+
+    def overview(self, days: int = 30) -> Overview:
+        return Overview.model_validate_json(self._call("GET", "/admin/overview", params={"days": days}).content)
+
+    def requests_csv(self, days: int = 30) -> bytes:
+        return self._call("GET", "/admin/exports/requests.csv", params={"days": days}).content
+
+    def chat_export(self, days: int = 30) -> Iterator[bytes]:
+        """The export as it streams from the API: a year of conversations is never held in memory."""
+        timeout = httpx.Timeout(self._http.timeout.connect, read=None)
+        try:
+            with self._http.stream("GET", "/admin/exports/chat.jsonl", params={"days": days}, headers=self._headers, timeout=timeout) as stream:
+                if stream.is_error:
+                    stream.read()
+                _check(stream, "GET", "/admin/exports/chat.jsonl")
+                yield from stream.iter_bytes()
+        except httpx.HTTPError as exc:
+            raise ApiUnavailableError(f"GET /admin/exports/chat.jsonl failed: {exc}") from exc
 
     def run_limits(self) -> RunLimitsView:
         return RunLimitsView.model_validate_json(self._call("GET", "/admin/run-limits").content)

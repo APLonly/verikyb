@@ -145,3 +145,42 @@ settings = Table(
     Column("set_at", DateTime(timezone=True), nullable=False),
     Index("settings_by_key", "key", "seq"),
 )
+
+# One row per request, as it stands: what the admin's reports count. Written whenever a request
+# changes (overview.py); the cases themselves stay in the checkpoints, this is only their summary.
+request_summaries = Table(
+    "request_summaries",
+    metadata,
+    Column("request_id", String(16), primary_key=True),
+    Column("customer_name", String(200), nullable=False),
+    Column("company_number", String(30)),
+    Column("jurisdiction", String(2), nullable=False),
+    Column("created_by", String(64), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("suggested_risk", String(16)),
+    Column("decided_risk", String(16)),
+    Column("outcome", String(32)),
+    Column("overridden", Boolean, nullable=False),
+    Column("override_reason", Text),
+    Column("decided_by", String(64)),
+    Column("second_reviewer", String(64)),
+    Column("submitted_at", DateTime(timezone=True)),
+    Column("sent_back", Integer, nullable=False),
+    Column("flags", Integer, nullable=False),
+    Column("open_flags", Integer, nullable=False),
+    Column("failed_step", String(64)),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    Index("request_summaries_by_created", "created_at"),
+)
+
+# Append-only: what admins took out of the system (a report's rows, every chat message), by whom.
+admin_events = Table(
+    "admin_events",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("action", String(64), nullable=False),
+    Column("details", JSONB, nullable=False),
+)

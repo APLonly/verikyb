@@ -6,20 +6,23 @@ in its thread pool: a password check takes tens of milliseconds by design, and m
 every other request while it runs.
 """
 
+import asyncio
 from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import StreamingResponse
 
 from verikyb.accounts.mailer import EmailNotSentError, Mailer, password_email
 from verikyb.accounts.models import Account, AccountChange, AccountList, Issued, NewAccount, PasswordChange, SignIn
 from verikyb.accounts.store import AccountError, AccountNotFoundError, AccountStore, IssuedPassword, SignInRefusedError
 from verikyb.agents.runner import Pipeline
-from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, PipelineDep, SettingsDep, SpendDep
+from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, PipelineDep, ReportsDep, SettingsDep, SpendDep
 from verikyb.api.schemas import ErrorResponse
 from verikyb.limits import RunLimits, RunLimitStore, RunLimitsView
 from verikyb.models import Persona
 from verikyb.observability.spend import NewPrice, Price, SpendReport
+from verikyb.overview import Overview
 from verikyb.settings import Settings
 
 router = APIRouter(tags=["accounts"])  # signing in: nobody is acting yet
@@ -181,6 +184,28 @@ def run_limits(_: Admin, pipeline: PipelineDep) -> RunLimitsView:
 @admin.put("/admin/run-limits", response_model=RunLimitsView, responses=BROKEN_RULE, summary="Set the run limits: from the next run on")
 def set_run_limits(actor: Admin, limits: RunLimits, pipeline: PipelineDep) -> RunLimitsView:
     return _limits(pipeline).set(limits, by=actor.user_id)
+
+
+# The overall reports, and what admins export
+
+
+@admin.get("/admin/overview", response_model=Overview, summary="Requests by status, decision and risk, by week, by analyst and reviewer, and their spend")
+async def overview(_: Admin, pipeline: PipelineDep, reports: ReportsDep, days: Annotated[int, Query(ge=1, le=366)] = 30) -> Overview:
+    await pipeline.summarise_missing()  # requests made before the reports, once
+    return await asyncio.to_thread(reports.report, days)
+
+
+@admin.get("/admin/exports/requests.csv", summary="Every request created in the period, one row each, as CSV", response_class=Response, responses={200: {"content": {"text/csv": {}}}})
+async def export_requests(actor: Admin, pipeline: PipelineDep, reports: ReportsDep, days: Annotated[int, Query(ge=1, le=366)] = 30) -> Response:
+    await pipeline.summarise_missing()
+    body = await asyncio.to_thread(reports.requests_csv, days, by=actor.user_id)
+    return Response(body, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="verikyb-requests-{days}d.csv"', "Cache-Control": "no-store"})
+
+
+@admin.get("/admin/exports/chat.jsonl", summary="Every chat question in the period with its answer, as JSON Lines", response_class=StreamingResponse, responses={200: {"content": {"application/x-ndjson": {}}}})
+def export_chat(actor: Admin, reports: ReportsDep, days: Annotated[int, Query(ge=1, le=366)] = 30) -> StreamingResponse:
+    lines = reports.chat_jsonl(days, by=actor.user_id)
+    return StreamingResponse(lines, media_type="application/x-ndjson; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="verikyb-chat-{days}d.jsonl"', "Cache-Control": "no-store"})
 
 
 def _limits(pipeline: Pipeline) -> RunLimitStore:

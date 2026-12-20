@@ -2,16 +2,18 @@
 temporary password shown only when no email took it), changing, deactivating, resetting and
 deleting, each with the API's refusal shown when a rule says no. Only an admin gets in."""
 
+import json
 import re
 
 import pytest
 from flask.testing import FlaskClient
 from sqlalchemy import Engine
 
+from verikyb.models import Persona, Tab, Workspace
 from verikyb.observability.spend import SPEND, Call, SpendContext, SpendLedger
 from verikyb.web.api_client import ApiClient
 
-from .conftest import TOKEN, csrf_token, sign_in
+from .conftest import TOKEN, csrf_token, finished, sign_in
 
 NEW = {"full_name": "Asha Rao", "email": "asha@example.com", "username": "asha", "role": "analyst"}
 
@@ -231,3 +233,47 @@ def test_a_low_token_limit_is_warned_about(admin: FlaskClient) -> None:
 
 def test_only_an_admin_sees_the_settings(web: FlaskClient) -> None:
     assert sign_in(web, "analyst-1").get("/admin/settings").status_code == 403
+
+
+# The overall reports
+
+
+def test_the_reports_page_counts_the_requests_and_offers_both_exports(admin: FlaskClient, api: ApiClient) -> None:
+    api.acting_as("analyst-1", Persona.ANALYST).create_request("Calder & Finch Payments Ltd", "GB", "99000105")
+
+    page = admin.get("/admin/reports?days=7").text
+
+    assert '<option value="7" selected>' in page
+    assert 'data-kind="counts"' in page
+    assert 'href="/admin/reports/requests.csv?days=7"' in page
+    assert 'href="/admin/reports/chat.jsonl?days=7"' in page
+    assert '<td>analyst-1</td><td class="text-end">1</td>' in page
+
+
+def test_the_requests_csv_downloads_through_the_ui(admin: FlaskClient, api: ApiClient) -> None:
+    api.acting_as("analyst-1", Persona.ANALYST).create_request("Calder & Finch Payments Ltd", "GB", "99000105")
+
+    download = admin.get("/admin/reports/requests.csv?days=30")
+
+    assert download.status_code == 200
+    assert download.headers["Content-Disposition"] == 'attachment; filename="verikyb-requests-30d.csv"'
+    assert download.data.decode().splitlines()[1].startswith("KYB-01,")
+
+
+def test_the_chat_export_streams_through_the_ui(admin: FlaskClient, api: ApiClient) -> None:
+    analyst = api.acting_as("analyst-1", Persona.ANALYST)
+    analyst.create_request("Calder & Finch Payments Ltd", "GB", "99000105")
+    finished(analyst, "KYB-01")
+    analyst.ask("KYB-01", Workspace.CUSTOMER, Tab.PROFILE, "Who are the directors?")
+
+    download = admin.get("/admin/reports/chat.jsonl?days=30")
+
+    assert download.headers["Content-Disposition"] == 'attachment; filename="verikyb-chat-30d.jsonl"'
+    [line] = download.data.decode().splitlines()
+    assert json.loads(line)["question"] == "Who are the directors?"
+
+
+def test_only_an_admin_opens_the_reports_or_their_exports(web: FlaskClient) -> None:
+    sign_in(web, "reviewer-1")
+
+    assert {web.get(path).status_code for path in ("/admin/reports", "/admin/reports/requests.csv", "/admin/reports/chat.jsonl")} == {403}

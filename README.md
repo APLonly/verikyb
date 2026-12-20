@@ -33,6 +33,9 @@ It is a portfolio project, not legal or compliance advice. Every company, person
   emailed a temporary password), and see what the models cost: every call is recorded, by day,
   model, user and request, priced from the provider's price list. They also set how many tokens one
   run may use: each model call is checked against it before it is sent.
+- **Reports and exports.** Requests by status, decision and risk tier, turnaround, overrides,
+  each analyst's and reviewer's work, and spend per request; every request as CSV, and every chat
+  question with its answer as JSON Lines, for QA and model training.
 - **Works without a model.** With no LLM key every model step falls back to code and the page says
   so, which is how the demo runs offline.
 
@@ -209,6 +212,7 @@ flowchart LR
 | Users | GET | `/admin/users` | Every account, filtered by search, role and status, 50 to a page |
 | New user | GET | `/admin/users/new` | Full name, email, username and role; the user is emailed a temporary password |
 | Spend | GET | `/admin/spend` | What the models cost: today, this month and the last 7, 30 or 90 days, by day (a chart and its table), by model, user, request and purpose; the models with no price; each model's price |
+| Reports | GET | `/admin/reports` | Requests created in the last 7, 30, 90 or 365 days: created, decided, open and stopped; turnaround; overrides; spend per request; by week (a chart and its table), status, decision and risk tier; each analyst's and reviewer's work; the two exports |
 | Settings | GET | `/admin/settings` | The run limits (tokens and model calls one run may use), their defaults, and every change with who made it |
 | A user | GET | `/admin/users/<username>` | Edit the name, email and role; deactivate or activate; reset the password; delete; and the account's history |
 
@@ -270,6 +274,8 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 | POST | `/admin/users/<username>` | Saves the user's name, email and role (a new role signs them out) |
 | POST | `/admin/users/<username>/active` | Deactivates the user (signed out at once) or activates them |
 | POST | `/admin/users/<username>/reset-password` | Issues a new temporary password, emailed or shown once, and lifts a lock |
+| GET | `/admin/reports/requests.csv` | Every request of the period, one row each with its spend, as CSV (recorded) |
+| GET | `/admin/reports/chat.jsonl` | Every chat question of the period with its answer and citations, as JSON Lines for QA and training (recorded) |
 | POST | `/admin/settings` | Sets the run limits, from the next run on |
 | POST | `/admin/prices` | Sets a model's price per million tokens, from a day or from now |
 | POST | `/admin/users/<username>/delete` | Deletes the user, once the username is typed again; the name stays reserved |
