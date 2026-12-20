@@ -57,7 +57,7 @@ function drawHierarchy(element) {
 
 function drawChart(canvas) {
   const chart = JSON.parse(canvas.dataset.chart);
-  const figures = canvas.dataset.kind === "figures";
+  const figures = ["figures", "spend"].includes(canvas.dataset.kind); // bars in one currency: filed figures, or the admin's spend by day
   const datasets = chart.datasets.map((series) => ({
     label: series.label,
     data: series.data, // null stays null: Chart.js leaves a gap, never a zero

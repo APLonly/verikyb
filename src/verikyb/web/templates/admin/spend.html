@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, label %}
+
+{% block title %}Spend · Admin · VeriKYB{% endblock %}
+
+{# The chart library, pinned and integrity-checked, as on the customer pages. #}
+{% block head %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+          integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"
+          crossorigin="anonymous" defer></script>
+  <script src="{{ url_for('static', filename='customers.js') }}" defer></script>
+{% endblock %}
+
+{% macro usd(value) %}${{ "{:,.2f}".format(value) if value >= 0.01 or value == 0 else "{:,.4f}".format(value) }}{% endmacro %}
+{% macro unpriced(totals) %}{% if totals.unpriced_calls %} <span class="badge text-bg-warning" title="These calls have no price, so the cost shown is less than the real one">+ {{ totals.unpriced_calls }} unpriced</span>{% endif %}{% endmacro %}
+
+{% macro breakdown(title, rows, table_id, key_label) %}
+  <section class="col-lg-6" aria-labelledby="{{ table_id }}-title">
+    <h2 class="h6" id="{{ table_id }}-title">{{ title }}</h2>
+    <div class="table-responsive">
+      <table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
+        <thead><tr><th scope="col">{{ key_label }}</th><th scope="col" class="text-end">Calls</th><th scope="col" class="text-end">Tokens in / out</th><th scope="col" class="text-end">Cost</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr><td>{{ row.key }}</td><td class="text-end">{{ "{:,}".format(row.calls) }}</td><td class="text-end">{{ "{:,}".format(row.input_tokens) }} / {{ "{:,}".format(row.output_tokens) }}</td><td class="text-end">{{ usd(row.cost_usd) }}{{ unpriced(row) }}</td></tr>
+          {% else %}
+            <tr><td colspan="4" class="text-body-secondary">No model calls in this period.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endmacro %}
+
+{% block content %}
+<h1 class="h3">Admin console</h1>
+{% set section = "spend" %}{% include "admin/_nav.html" %}
+
+<form class="d-flex align-items-end gap-2 mb-3" method="get" action="{{ url_for('admin.spend') }}" aria-label="Choose the period">
+  <div>
+    <label class="form-label" for="days">Period</label>
+    <select class="form-select" id="days" name="days">
+      {% for days in periods %}<option value="{{ days }}"{{ " selected" if days == report.days }}>The last {{ days }} days</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-outline-secondary" type="submit">Show</button>
+</form>
+
+<div class="row g-3 mb-3">
+  {% for name, totals in (("Today (UTC)", report.today), ("This month", report.this_month), ("The last " ~ report.days ~ " days", report.period)) %}
+    <section class="col-md-4" aria-label="{{ name }}">
+      <div class="card h-100"><div class="card-body">
+        <p class="text-body-secondary small mb-1">{{ name }}</p>
+        <p class="fs-3 mb-1">{{ usd(totals.cost_usd) }}{{ unpriced(totals) }}</p>
+        <p class="small mb-0">{{ "{:,}".format(totals.calls) }} model call{{ "" if totals.calls == 1 else "s" }}, {{ "{:,}".format(totals.input_tokens + totals.output_tokens) }} tokens</p>
+      </div></div>
+    </section>
+  {% endfor %}
+</div>
+
+{% if report.unpriced_models %}
+  <div class="alert alert-warning" role="status">
+    These models were called but have no price, so their calls are not in the totals: {{ report.unpriced_models | join(", ") }}.
+    Set each one's price below, from the provider's price list.
+  </div>
+{% endif %}
+<p class="small text-body-secondary">Costs are the provider's own figure when it gives one, otherwise each call's tokens at the price below
+  in force on its day. The provider's bill is the final word.</p>
+
+<section class="mb-4" aria-labelledby="by-day-title">
+  <h2 class="h5" id="by-day-title">By day</h2>
+  <canvas class="mb-2" role="img" aria-label="Model cost by day in US dollars, oldest first. The table below has the same numbers." aria-describedby="by-day-table"
+          data-kind="spend" data-chart='{{ chart | tojson }}'></canvas>
+  <details>
+    <summary>The numbers, day by day</summary>
+    <div class="table-responsive">
+      <table class="table table-sm small" id="by-day-table">
+        <caption>Model calls, tokens and cost per day (UTC), oldest first.</caption>
+        <thead><tr><th scope="col">Day</th><th scope="col" class="text-end">Calls</th><th scope="col" class="text-end">Tokens in / out</th><th scope="col" class="text-end">Cost</th></tr></thead>
+        <tbody>
+          {% for row in report.by_day %}
+            <tr><td>{{ row.key }}</td><td class="text-end">{{ "{:,}".format(row.calls) }}</td><td class="text-end">{{ "{:,}".format(row.input_tokens) }} / {{ "{:,}".format(row.output_tokens) }}</td><td class="text-end">{{ usd(row.cost_usd) }}{{ unpriced(row) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<div class="row g-4 mb-4">
+  {{ breakdown("By model", report.by_model, "by-model", "Model") }}
+  {{ breakdown("By user", report.by_user, "by-user", "User") }}
+  {{ breakdown("The costliest requests", report.by_request, "by-request", "Request") }}
+  {{ breakdown("By purpose", report.by_purpose, "by-purpose", "Purpose") }}
+</div>
+
+<section aria-labelledby="prices-title">
+  <h2 class="h5" id="prices-title">Prices</h2>
+  <div class="table-responsive">
+    <table class="table table-sm small" aria-labelledby="prices-title">
+      <thead><tr><th scope="col">Model</th><th scope="col" class="text-end">Input, per million tokens</th><th scope="col" class="text-end">Output, per million tokens</th><th scope="col">From</th><th scope="col">Set by</th></tr></thead>
+      <tbody>
+        {% for price in report.prices %}
+          <tr><td>{{ price.model }}</td><td class="text-end">${{ "{:,.4f}".format(price.input_usd_per_million) }}</td><td class="text-end">${{ "{:,.4f}".format(price.output_usd_per_million) }}</td><td>{{ price.effective_from.strftime("%d %b %Y") }}</td><td>{{ price.set_by }}</td></tr>
+        {% else %}
+          <tr><td colspan="5" class="text-body-secondary">No prices set yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form class="row g-2 align-items-end col-xl-10" method="post" action="{{ url_for('admin.set_price') }}" aria-label="Set a model's price">
+    {{ csrf_field() }}
+    <div class="col-md-4">
+      <label class="form-label" for="model">Model, as the calls name it</label>
+      <input class="form-control" id="model" name="model" value="{{ form.model }}" list="known-models" required maxlength="200">
+      <datalist id="known-models">{% for name in report.unpriced_models %}<option value="{{ name }}">{% endfor %}{% for row in report.by_model %}<option value="{{ row.key }}">{% endfor %}</datalist>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="input">Input, $ per million</label>
+      <input class="form-control" id="input" name="input" type="number" min="0" step="any" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="output">Output, $ per million</label>
+      <input class="form-control" id="output" name="output" type="number" min="0" step="any" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="effective_from">From (UTC day)</label>
+      <input class="form-control" id="effective_from" name="effective_from" type="date" aria-describedby="from-help">
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit">Save price</button></div>
+    <div class="form-text col-12" id="from-help">Leave the day empty for "from now". A day in the past prices the calls made since then too.</div>
+  </form>
+</section>
+{% endblock %}

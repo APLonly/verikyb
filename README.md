@@ -29,6 +29,9 @@ It is a portfolio project, not legal or compliance advice. Every company, person
 - **Agents with guardrails.** A LangGraph pipeline whose agents reach every source through a
   read-only MCP tool server ([docs/mcp.md](docs/mcp.md)). Prompt injections in documents and chat
   are kept from the models, claims are checked against the evidence, and each run has a budget.
+- **An admin console.** Admins create, change, deactivate and delete users (each new user is
+  emailed a temporary password), and see what the models cost: every call is recorded, by day,
+  model, user and request, priced from the provider's price list.
 - **Works without a model.** With no LLM key every model step falls back to code and the page says
   so, which is how the demo runs offline.
 
@@ -204,6 +207,7 @@ flowchart LR
 | Admin console | GET | `/admin/` | Redirects to its users; admins only |
 | Users | GET | `/admin/users` | Every account, filtered by search, role and status, 50 to a page |
 | New user | GET | `/admin/users/new` | Full name, email, username and role; the user is emailed a temporary password |
+| Spend | GET | `/admin/spend` | What the models cost: today, this month and the last 7, 30 or 90 days, by day (a chart and its table), by model, user, request and purpose; the models with no price; each model's price |
 | A user | GET | `/admin/users/<username>` | Edit the name, email and role; deactivate or activate; reset the password; delete; and the account's history |
 
 Any other URL gets a "page not found" page; the header's links still lead back.
@@ -264,6 +268,7 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 | POST | `/admin/users/<username>` | Saves the user's name, email and role (a new role signs them out) |
 | POST | `/admin/users/<username>/active` | Deactivates the user (signed out at once) or activates them |
 | POST | `/admin/users/<username>/reset-password` | Issues a new temporary password, emailed or shown once, and lifts a lock |
+| POST | `/admin/prices` | Sets a model's price per million tokens, from a day or from now |
 | POST | `/admin/users/<username>/delete` | Deletes the user, once the username is typed again; the name stays reserved |
 
 ## Tests and evaluations

@@ -23,6 +23,7 @@ from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
 from verikyb.ingestion.pii import mask_logs
 from verikyb.llm.gateway import LLM, StreamingLLM
+from verikyb.observability.spend import SpendLedger
 from verikyb.observability.tracing import configure_tracing, reset_tracing
 from verikyb.services import Services
 from verikyb.settings import Environment, Settings, get_settings
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
             async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
                 history = ChatHistory(shared.engine)  # the same database as the pipeline
                 app.state.accounts, app.state.mailer = _accounts(shared, resolved), mailer_for(resolved)
+                app.state.spend = SpendLedger(shared.engine)
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)

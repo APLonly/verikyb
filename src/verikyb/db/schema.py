@@ -1,7 +1,7 @@
 """The tables, as the code queries them. Migrations (db/migrations) create and change them; a test
 checks the two agree, so a column added to one and not the other fails before it reaches a server."""
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, Identity, Index, Integer, MetaData, String, Table, Text, false, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, Float, Identity, Index, Integer, MetaData, Numeric, String, Table, Text, UniqueConstraint, false, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
@@ -92,4 +92,43 @@ account_events = Table(
     Column("username", String(64), nullable=False),
     Column("details", JSONB, nullable=False),
     Index("account_events_by_user", "username", "seq"),
+)
+
+# Every model call: who it was for, what it used, and the provider's own cost when it reports one.
+# Dollars for the rest come from `model_prices` when the spend is read (observability/spend.py).
+llm_calls = Table(
+    "llm_calls",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("request_id", String(16)),
+    Column("user_id", String(64), nullable=False),
+    Column("purpose", String(16), nullable=False),
+    Column("task", String(16), nullable=False),
+    Column("model", String(200), nullable=False),
+    Column("input_tokens", Integer),
+    Column("output_tokens", Integer),
+    Column("provider_cost_usd", Numeric(14, 6)),
+    Column("streamed", Boolean, nullable=False),
+    Column("seconds", Float, nullable=False),
+    Index("llm_calls_by_time", "at"),
+    Index("llm_calls_by_user", "user_id", "at"),
+    Index("llm_calls_by_request", "request_id"),
+)
+
+# What a model costs, from a moment on: a new price is a new row, so past calls keep the price they
+# were made at. Set by an admin, from the provider's price list.
+model_prices = Table(
+    "model_prices",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("model", String(200), nullable=False),
+    Column("input_usd_per_million", Numeric(12, 6), nullable=False),
+    Column("output_usd_per_million", Numeric(12, 6), nullable=False),
+    Column("effective_from", DateTime(timezone=True), nullable=False),
+    Column("set_by", String(64), nullable=False),
+    Column("set_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("input_usd_per_million >= 0 AND output_usd_per_million >= 0", name="model_prices_not_negative"),
+    UniqueConstraint("model", "effective_from", name="model_prices_one_per_moment"),
+    Index("model_prices_by_model", "model", "effective_from"),
 )

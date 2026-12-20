@@ -21,6 +21,7 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 PAGE = 50
 ROLES = list(Persona)
 FIELDS = ("username", "email", "full_name", "role")  # a new user's form
+PERIODS = (7, 30, 90)  # days the spend page offers
 
 
 @bp.before_request
@@ -108,6 +109,33 @@ def delete_user(username: str) -> ResponseReturnValue:
         return redirect(url_for(".user", username=username))
     flash(f"{username} was deleted. The name stays reserved, as the audit trail uses it.", "success")
     return redirect(url_for(".users"))
+
+
+# What the models cost
+
+
+@bp.get("/spend")
+def spend() -> str:
+    days = request.args.get("days", 30, type=int) or 30
+    days = days if days in PERIODS else 30
+    report = user_api().spend(days)
+    chart = {"currency": "USD", "labels": [row.key for row in report.by_day], "datasets": [{"label": "Cost (USD)", "data": [round(row.cost_usd, 4) for row in report.by_day]}]}
+    return render_template("admin/spend.html", report=report, chart=chart, periods=PERIODS, error=None, form={"model": request.args.get("model", ""), "input": "", "output": "", "effective_from": ""})
+
+
+@bp.post("/prices")
+def set_price() -> ResponseReturnValue:
+    """A model's price per million tokens, in force from a day (or from now)."""
+    form = {name: request.form.get(name, "").strip() for name in ("model", "input", "output", "effective_from")}
+    try:
+        user_api().set_price(form["model"], float(form["input"]), float(form["output"]), form["effective_from"] or None)
+    except ValueError:
+        flash("Not saved: give both prices as numbers, in US dollars per million tokens.", "danger")
+    except ApiRejectedError as error:
+        flash(f"Not saved: {error.reason}", "danger")
+    else:
+        flash(f"Price saved for {form['model']}.", "success")
+    return redirect(url_for(".spend"))
 
 
 def _act(username: str, action: Any, done: str) -> ResponseReturnValue:

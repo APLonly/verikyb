@@ -24,6 +24,7 @@ from verikyb.api.schemas import ChatThread, HealthResponse, ProgressEvent, Quest
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
 from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
+from verikyb.observability.spend import Price, SpendReport
 from verikyb.reports.render import ReportView
 from verikyb.settings import Settings
 
@@ -31,6 +32,7 @@ EXTENSION_KEY = "verikyb_api"
 QUESTIONS: TypeAdapter[list[QuestionView]] = TypeAdapter(list[QuestionView])  # a list is not a model class
 AUDIT_EVENTS: TypeAdapter[list[AuditEvent]] = TypeAdapter(list[AuditEvent])
 ACCOUNTS: TypeAdapter[list[Account]] = TypeAdapter(list[Account])
+PRICES: TypeAdapter[list[Price]] = TypeAdapter(list[Price])
 Document = tuple[str, bytes]  # file name, content
 
 
@@ -222,6 +224,16 @@ class ApiClient:
 
     def delete_account(self, username: str) -> None:
         self._call("DELETE", _path("admin", "accounts", username))
+
+    def spend(self, days: int = 30) -> SpendReport:
+        return SpendReport.model_validate_json(self._call("GET", "/admin/spend", params={"days": days}).content)
+
+    def prices(self) -> list[Price]:
+        return PRICES.validate_json(self._call("GET", "/admin/prices").content)
+
+    def set_price(self, model: str, input_usd_per_million: float, output_usd_per_million: float, effective_from: str | None = None) -> Price:
+        form = {"model": model, "input_usd_per_million": input_usd_per_million, "output_usd_per_million": output_usd_per_million, "effective_from": effective_from or None}
+        return Price.model_validate_json(self._call("POST", "/admin/prices", json=form).content)
 
     # The calls
 

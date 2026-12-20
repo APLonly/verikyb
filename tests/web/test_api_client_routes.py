@@ -44,6 +44,9 @@ ROUTES = {
     ("DELETE", "/admin/accounts/{username}"): "delete_account",
     ("GET", "/admin/accounts/{username}/events"): "account_events",
     ("POST", "/admin/accounts/{username}/reset-password"): "reset_password",
+    ("GET", "/admin/spend"): "spend",
+    ("GET", "/admin/prices"): "prices",
+    ("POST", "/admin/prices"): "set_price",
 }
 
 

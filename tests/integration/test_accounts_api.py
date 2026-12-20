@@ -8,6 +8,8 @@ from typing import Any
 import httpx
 import pytest
 
+from verikyb.observability.spend import SPEND, Call, SpendContext
+
 ADMIN = {"X-User-Id": "admin-1", "X-Persona": "admin"}
 NEW = {"username": "asha", "email": "asha@example.com", "full_name": "Asha Rao", "role": "analyst"}
 OWN_PASSWORD = "a phrase only she knows"
@@ -155,3 +157,37 @@ async def test_the_assignee_filter_lists_the_active_analysts(open_api: Callable[
         analysts = (await http.get("/accounts/analysts", headers=_as("reviewer-1", "reviewer"))).json()
 
     assert analysts == ["analyst-1", "asha"]
+
+
+# What the models cost
+
+
+@pytest.mark.anyio
+async def test_the_admin_reads_the_spend_and_sets_a_price(open_api: Callable[..., Any]) -> None:
+    api = open_api()
+    async with api as http:
+        ledger = api.app.state.spend
+        token = SPEND.set(SpendContext("analyst-1", "chat", "KYB-01"))
+        try:
+            ledger.record(Call("chat", "openai/gpt-oss-20b", 2_000_000, 1_000_000, None, streamed=True, seconds=1.0))
+        finally:
+            SPEND.reset(token)
+        before = (await http.get("/admin/spend", headers=ADMIN, params={"days": 7})).json()
+        priced = await http.post("/admin/prices", headers=ADMIN, json={"model": "openai/gpt-oss-20b", "input_usd_per_million": 0.1, "output_usd_per_million": 0.5, "effective_from": "2026-01-01"})
+        after = (await http.get("/admin/spend", headers=ADMIN, params={"days": 7})).json()
+        refused = await http.post("/admin/prices", headers=ADMIN, json={"model": "x", "input_usd_per_million": -1, "output_usd_per_million": 0})
+
+    assert (before["today"]["unpriced_calls"], before["unpriced_models"]) == (1, ["openai/gpt-oss-20b"])
+    assert priced.status_code == 201
+    assert after["today"]["cost_usd"] == pytest.approx(0.2 + 0.5)
+    assert after["by_user"][0]["key"] == "analyst-1"
+    assert refused.status_code == 422
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("method", "path"), [("GET", "/admin/spend"), ("GET", "/admin/prices"), ("POST", "/admin/prices")])
+async def test_only_an_admin_sees_or_sets_what_the_models_cost(open_api: Callable[..., Any], method: str, path: str) -> None:
+    async with open_api() as http:
+        refused = await http.request(method, path, headers=_as("reviewer-1", "reviewer"), json={"model": "m", "input_usd_per_million": 1, "output_usd_per_million": 1})
+
+    assert refused.status_code == 403

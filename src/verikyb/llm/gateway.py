@@ -16,7 +16,9 @@ import asyncio
 import json
 import logging
 import os
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol, Self, cast, runtime_checkable
@@ -33,6 +35,7 @@ from verikyb.ingestion.pii import PiiMasker, split_whole, unmask, unmask_values
 from verikyb.llm.prompts import CURRENT_PROMPT
 from verikyb.models import DomainModel
 from verikyb.observability.costs import RUN_USAGE
+from verikyb.observability.spend import Call, SpendLedger
 from verikyb.observability.tracing import record, span
 
 _PRICED_MODELS = frozenset(model_cost)
@@ -111,12 +114,13 @@ class LLM(Protocol):
 class StreamingLLM(Protocol):
     """A model whose answer arrives in pieces as it is written: what the chat depends on."""
 
-    def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]: ...
+    def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncGenerator[str]: ...
 
 
 class LLMGateway:
-    def __init__(self, config: ModelsConfig, masker: PiiMasker | None = None) -> None:
+    def __init__(self, config: ModelsConfig, masker: PiiMasker | None = None, ledger: SpendLedger | None = None) -> None:
         self._masker = masker
+        self._ledger = ledger  # records every call's use and cost (observability/spend.py)
         self._router = Router(
             model_list=[route.model_dump() for route in config.model_list],
             fallbacks=[{task: chain} for task, chain in config.fallbacks.items()],
@@ -125,8 +129,8 @@ class LLMGateway:
         )
 
     @classmethod
-    def from_file(cls, path: Path, masker: PiiMasker | None = None) -> Self:
-        return cls(load_yaml(path, ModelsConfig), masker)
+    def from_file(cls, path: Path, masker: PiiMasker | None = None, ledger: SpendLedger | None = None) -> Self:
+        return cls(load_yaml(path, ModelsConfig), masker, ledger)
 
     async def complete(
         self,
@@ -145,6 +149,7 @@ class LLMGateway:
         _within_budget(task)
         placeholders: dict[str, str] = {}
         messages = await self._masked(messages, placeholders)
+        started = time.monotonic()
         with span(f"llm {task}", "generation", _request(task)) as traced:
             try:
                 response = await self._router.acompletion(model=task.value, messages=messages, **options)
@@ -164,9 +169,12 @@ class LLMGateway:
             record(traced, {"gen_ai.response.model": result.model, "gen_ai.usage.input_tokens": result.input_tokens, "gen_ai.usage.output_tokens": result.output_tokens, "gen_ai.usage.cost": result.cost_usd})
         if run := RUN_USAGE.get():
             run.add_llm(result.input_tokens, result.output_tokens, result.cost_usd)
+        if self._ledger is not None:
+            call = Call(task.value, result.model or task.value, result.input_tokens, result.output_tokens, result.cost_usd, streamed=False, seconds=time.monotonic() - started)
+            await asyncio.to_thread(self._ledger.record, call)
         return result
 
-    async def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncIterator[str]:
+    async def stream(self, task: ModelTask, messages: list[AllMessageValues]) -> AsyncGenerator[str]:
         """The answer in pieces, as the model writes them. Fallbacks apply until the first piece;
         a failure after it is LLMUnavailableError too, and the caller decides what to keep. A
         placeholder cut between two pieces is held back until it is whole, so it can be unmasked;
@@ -177,20 +185,31 @@ class LLMGateway:
         if run := RUN_USAGE.get():
             run.add_llm(None, None, None)  # a stream reports no usage: counted as a call
         with span(f"llm {task}", "generation", _request(task), current=False):  # around a generator: not made current
-            async for piece in self._pieces(task, messages, placeholders):
-                yield piece
+            async with aclosing(self._pieces(task, messages, placeholders)) as pieces:  # a reader who leaves closes the call now, not at garbage collection
+                async for piece in pieces:
+                    yield piece
 
-    async def _pieces(self, task: ModelTask, messages: list[AllMessageValues], placeholders: dict[str, str]) -> AsyncIterator[str]:
-        pending = ""
+    async def _pieces(self, task: ModelTask, messages: list[AllMessageValues], placeholders: dict[str, str]) -> AsyncGenerator[str]:
+        """The stream asks for the provider's usage, which OpenAI-compatible providers send in the
+        last chunk. The call is recorded when the stream ends, however it ends (finished, failed
+        after it began, or closed by a reader who left): what was used is spent either way."""
+        pending, model, usage = "", "", None
+        started = time.monotonic()
         try:
-            response = await self._router.acompletion(model=task.value, messages=messages, stream=True)
+            response = await self._router.acompletion(model=task.value, messages=messages, stream=True, stream_options={"include_usage": True})
             async for chunk in response:
+                model = model or getattr(chunk, "model", "") or ""
+                usage = getattr(chunk, "usage", None) or usage
                 pending += (chunk.choices[0].delta.content if chunk.choices else None) or ""
                 ready, pending = split_whole(pending)
                 if ready:
                     yield unmask(ready, placeholders)
         except (openai.OpenAIError, RouterRateLimitError) as exc:
             raise LLMUnavailableError(f"no {task} model answered ({type(exc).__name__})") from exc
+        finally:
+            if self._ledger is not None and model:  # a model answered: something was spent
+                tokens = (getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None)) if usage else (None, None)
+                self._ledger.record(Call(task.value, model, *tokens, provider_cost_usd=None, streamed=True, seconds=time.monotonic() - started))
         if pending:
             yield unmask(pending, placeholders)
 
