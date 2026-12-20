@@ -196,3 +196,38 @@ def test_the_period_is_one_of_those_offered(admin: FlaskClient, days: str) -> No
 
 def test_only_an_admin_sees_the_spend(web: FlaskClient) -> None:
     assert sign_in(web, "reviewer-1").get("/admin/spend").status_code == 403
+
+
+# How much one run may use
+
+
+def test_the_settings_page_shows_the_limits_and_their_defaults(admin: FlaskClient) -> None:
+    page = admin.get("/admin/settings").text
+
+    assert 'id="run_tokens" name="run_tokens"' in page
+    assert "No change yet: the defaults from config/thresholds.yaml apply." in page
+
+
+def test_saving_the_limits_applies_them_and_lists_the_change(admin: FlaskClient) -> None:
+    saved = admin.post("/admin/settings", data={"run_tokens": "120,000", "run_llm_calls": "40", "csrf_token": csrf_token(admin)}, follow_redirects=True)
+
+    assert "Saved. The new limits apply from the next run" in saved.text
+    assert 'value="120000"' in saved.text
+    assert "admin-1</td><td>Run tokens</td>" in saved.text
+
+
+@pytest.mark.parametrize(("form", "message"), [({"run_tokens": "lots", "run_llm_calls": "40"}, "give both limits as whole numbers"), ({"run_tokens": "10", "run_llm_calls": "40"}, "run_tokens: ")])
+def test_limits_that_cannot_be_saved_say_why(admin: FlaskClient, form: dict[str, str], message: str) -> None:
+    refused = admin.post("/admin/settings", data=form | {"csrf_token": csrf_token(admin)}, follow_redirects=True)
+
+    assert f"Not saved: {message}" in refused.text
+
+
+def test_a_low_token_limit_is_warned_about(admin: FlaskClient) -> None:
+    page = admin.post("/admin/settings", data={"run_tokens": "20000", "run_llm_calls": "40", "csrf_token": csrf_token(admin)}, follow_redirects=True).text
+
+    assert "most runs will reach it before the" in page
+
+
+def test_only_an_admin_sees_the_settings(web: FlaskClient) -> None:
+    assert sign_in(web, "analyst-1").get("/admin/settings").status_code == 403

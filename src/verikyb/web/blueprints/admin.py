@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from flask_login import current_user
 
 from verikyb.accounts.models import Issued
+from verikyb.limits import FEW_TOKENS, MAX_RUN_CALLS, MAX_RUN_TOKENS, MIN_RUN_CALLS, MIN_RUN_TOKENS
 from verikyb.models import Persona
 from verikyb.web.api_client import ApiRejectedError
 from verikyb.web.users import require_sign_in, user_api
@@ -22,6 +23,7 @@ PAGE = 50
 ROLES = list(Persona)
 FIELDS = ("username", "email", "full_name", "role")  # a new user's form
 PERIODS = (7, 30, 90)  # days the spend page offers
+BOUNDS = {"run_tokens": (MIN_RUN_TOKENS, MAX_RUN_TOKENS), "run_llm_calls": (MIN_RUN_CALLS, MAX_RUN_CALLS)}
 
 
 @bp.before_request
@@ -136,6 +138,31 @@ def set_price() -> ResponseReturnValue:
     else:
         flash(f"Price saved for {form['model']}.", "success")
     return redirect(url_for(".spend"))
+
+
+# How much one run may use
+
+
+@bp.get("/settings")
+def settings() -> str:
+    return render_template("admin/settings.html", limits=user_api().run_limits(), few_tokens=FEW_TOKENS, bounds=BOUNDS)
+
+
+@bp.post("/settings")
+def set_settings() -> ResponseReturnValue:
+    """The run limits, from the next run on. A number the API refuses comes back with its reason."""
+    try:
+        tokens, calls = int(request.form.get("run_tokens", "").replace(",", "").strip()), int(request.form.get("run_llm_calls", "").strip())
+    except ValueError:
+        flash("Not saved: give both limits as whole numbers.", "danger")
+        return redirect(url_for(".settings"))
+    try:
+        user_api().set_run_limits(tokens, calls)
+    except ApiRejectedError as error:
+        flash(f"Not saved: {error.reason}", "danger")
+    else:
+        flash("Saved. The new limits apply from the next run; runs already going keep theirs.", "success")
+    return redirect(url_for(".settings"))
 
 
 def _act(username: str, action: Any, done: str) -> ResponseReturnValue:

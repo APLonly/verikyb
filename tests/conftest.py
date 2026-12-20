@@ -89,7 +89,7 @@ def _empty_tables(db_engine: Any) -> None:
     left by another, and the five demo accounts as development has them. (The marker of the
     database's environment stays.)"""
     present = set(inspect(db_engine).get_table_names())
-    tables = [name for name in ("audit_events", "chat_messages", "users", "account_events", "llm_calls", "model_prices", *CHECKPOINT_TABLES) if name in present]
+    tables = [name for name in ("audit_events", "chat_messages", "users", "account_events", "llm_calls", "model_prices", "settings", *CHECKPOINT_TABLES) if name in present]
     with db_engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY"))
     AccountStore(db_engine).ensure_demo_users()

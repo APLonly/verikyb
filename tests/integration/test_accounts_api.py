@@ -191,3 +191,28 @@ async def test_only_an_admin_sees_or_sets_what_the_models_cost(open_api: Callabl
         refused = await http.request(method, path, headers=_as("reviewer-1", "reviewer"), json={"model": "m", "input_usd_per_million": 1, "output_usd_per_million": 1})
 
     assert refused.status_code == 403
+
+
+# How much one run may use
+
+
+@pytest.mark.anyio
+async def test_the_admin_sets_the_run_limits_and_sees_each_change(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        before = (await http.get("/admin/run-limits", headers=ADMIN)).json()
+        changed = await http.put("/admin/run-limits", headers=ADMIN, json={"run_tokens": 150_000, "run_llm_calls": before["current"]["run_llm_calls"]})
+        refused = await http.put("/admin/run-limits", headers=ADMIN, json={"run_tokens": 10, "run_llm_calls": 5})
+
+    assert before["current"] == before["defaults"]
+    assert changed.json()["current"]["run_tokens"] == 150_000
+    assert [(c["key"], c["old_value"], c["new_value"], c["set_by"]) for c in changed.json()["history"]] == [("run_tokens", None, 150_000, "admin-1")]
+    assert refused.status_code == 422
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+async def test_only_an_admin_sees_or_sets_the_run_limits(open_api: Callable[..., Any], method: str) -> None:
+    async with open_api() as http:
+        refused = await http.request(method, "/admin/run-limits", headers=_as("analyst-1", "analyst"), json={"run_tokens": 1_000_000, "run_llm_calls": 100})
+
+    assert refused.status_code == 403

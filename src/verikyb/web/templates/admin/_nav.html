@@ -1,5 +1,6 @@
-{# The admin console's sections. Reports and settings join them in later releases. #}
+{# The admin console's sections. Reports join them in a later release. #}
 <nav class="nav nav-tabs mb-3" aria-label="Admin console">
   <a class="nav-link{{ ' active' if section == 'users' }}" href="{{ url_for('admin.users') }}"{{ ' aria-current="page"' if section == 'users' }}>Users</a>
   <a class="nav-link{{ ' active' if section == 'spend' }}" href="{{ url_for('admin.spend') }}"{{ ' aria-current="page"' if section == 'spend' }}>Spend</a>
+  <a class="nav-link{{ ' active' if section == 'settings' }}" href="{{ url_for('admin.settings') }}"{{ ' aria-current="page"' if section == 'settings' }}>Settings</a>
 </nav>

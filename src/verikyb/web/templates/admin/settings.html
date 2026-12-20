@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, label %}
+
+{% block title %}Settings · Admin · VeriKYB{% endblock %}
+
+{% macro number(value) %}{{ "{:,}".format(value) }}{% endmacro %}
+
+{% block content %}
+<h1 class="h3">Admin console</h1>
+{% set section = "settings" %}{% include "admin/_nav.html" %}
+
+<section class="col-xl-8" aria-labelledby="limits-title">
+  <h2 class="h5" id="limits-title">Run limits</h2>
+  <p class="text-body-secondary small" id="limits-help">How much one run of the agents may use: the run a new request starts, or a resumed one.
+    Before each model call the run's tokens so far and an estimate of the call's prompt are checked against the limit, so a run stops
+    calling models before it passes it, to within the estimate (about a tenth either way). Past a limit the run carries on: each
+    step that needed a model falls back to code, and the request says so. New limits apply from the next run.</p>
+  {% if limits.current.run_tokens < few_tokens %}
+    <div class="alert alert-warning" role="status">The token limit is under {{ number(few_tokens) }}: most runs will reach it before the
+      report is written, and fall back to code for the rest.</div>
+  {% endif %}
+  <form method="post" action="{{ url_for('admin.set_settings') }}" aria-describedby="limits-help">
+    {{ csrf_field() }}
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label" for="run_tokens">Tokens per run</label>
+        <input class="form-control" id="run_tokens" name="run_tokens" type="number" min="{{ bounds.run_tokens[0] }}" max="{{ bounds.run_tokens[1] }}" step="1" value="{{ limits.current.run_tokens }}" required aria-describedby="tokens-help">
+        <div class="form-text" id="tokens-help">Input and output, over every model call of the run. Default {{ number(limits.defaults.run_tokens) }};
+          from {{ number(bounds.run_tokens[0]) }} to {{ number(bounds.run_tokens[1]) }}.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="run_llm_calls">Model calls per run</label>
+        <input class="form-control" id="run_llm_calls" name="run_llm_calls" type="number" min="{{ bounds.run_llm_calls[0] }}" max="{{ bounds.run_llm_calls[1] }}" step="1" value="{{ limits.current.run_llm_calls }}" required aria-describedby="calls-help">
+        <div class="form-text" id="calls-help">The limit that still holds when a provider reports no token counts. Default {{ limits.defaults.run_llm_calls }};
+          from {{ bounds.run_llm_calls[0] }} to {{ bounds.run_llm_calls[1] }}.</div>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Save the limits</button>
+  </form>
+</section>
+
+<section class="mt-4" aria-labelledby="changes-title">
+  <h2 class="h5" id="changes-title">Changes</h2>
+  <div class="table-responsive">
+    <table class="table table-sm small" aria-labelledby="changes-title">
+      <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">Limit</th><th scope="col" class="text-end">From</th><th scope="col" class="text-end">To</th></tr></thead>
+      <tbody>
+        {% for change in limits.history %}
+          <tr>
+            <td>{{ change.set_at.strftime("%d %b %Y %H:%M") }}</td><td>{{ change.set_by }}</td><td>{{ label(change.key) }}</td>
+            <td class="text-end">{{ number(change.old_value) if change.old_value is not none else "the default" }}</td><td class="text-end">{{ number(change.new_value) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-body-secondary">No change yet: the defaults from config/thresholds.yaml apply.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

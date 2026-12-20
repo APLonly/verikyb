@@ -14,8 +14,10 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from verikyb.accounts.mailer import EmailNotSentError, Mailer, password_email
 from verikyb.accounts.models import Account, AccountChange, AccountList, Issued, NewAccount, PasswordChange, SignIn
 from verikyb.accounts.store import AccountError, AccountNotFoundError, AccountStore, IssuedPassword, SignInRefusedError
-from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, SettingsDep, SpendDep
+from verikyb.agents.runner import Pipeline
+from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, PipelineDep, SettingsDep, SpendDep
 from verikyb.api.schemas import ErrorResponse
+from verikyb.limits import RunLimits, RunLimitStore, RunLimitsView
 from verikyb.models import Persona
 from verikyb.observability.spend import NewPrice, Price, SpendReport
 from verikyb.settings import Settings
@@ -166,6 +168,25 @@ def set_price(actor: Admin, price: NewPrice, ledger: SpendDep) -> Price:
         return ledger.set_price(price, by=actor.user_id)
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+
+
+# How much one run may use
+
+
+@admin.get("/admin/run-limits", response_model=RunLimitsView, summary="The run limits now, their defaults, and who changed them")
+def run_limits(_: Admin, pipeline: PipelineDep) -> RunLimitsView:
+    return _limits(pipeline).view()
+
+
+@admin.put("/admin/run-limits", response_model=RunLimitsView, responses=BROKEN_RULE, summary="Set the run limits: from the next run on")
+def set_run_limits(actor: Admin, limits: RunLimits, pipeline: PipelineDep) -> RunLimitsView:
+    return _limits(pipeline).set(limits, by=actor.user_id)
+
+
+def _limits(pipeline: Pipeline) -> RunLimitStore:
+    if pipeline.limits is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "this API was started without run limits")
+    return pipeline.limits
 
 
 def _found[T](action: Callable[[], T]) -> T:

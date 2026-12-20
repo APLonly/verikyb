@@ -132,3 +132,16 @@ model_prices = Table(
     UniqueConstraint("model", "effective_from", name="model_prices_one_per_moment"),
     Index("model_prices_by_model", "model", "effective_from"),
 )
+
+# Settings an admin changes in the console. Append-only: a setting's value is its newest row, and
+# the rows before it are who changed it, when, and from what.
+settings = Table(
+    "settings",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("key", String(64), nullable=False),
+    Column("value", JSONB, nullable=False),
+    Column("set_by", String(64), nullable=False),
+    Column("set_at", DateTime(timezone=True), nullable=False),
+    Index("settings_by_key", "key", "seq"),
+)

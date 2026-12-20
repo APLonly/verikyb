@@ -8,7 +8,10 @@ the case's list of what could not be done. A run that outlasts its time is stopp
 again from where it stopped.
 
 The budget counts LLM calls as well as tokens: a provider that reports no usage would otherwise
-never reach the token budget. Calls outside a run, such as the chat's, are not charged here.
+never reach the token budget. Before each call the gateway estimates the prompt's tokens, and a call
+that would pass the token budget is refused, so a run does not overshoot by a whole call (a long
+document can be tens of thousands of tokens); near the budget, the answer's length is capped to
+what is left. Calls outside a run, such as the chat's, are not charged here.
 """
 
 import time
@@ -31,13 +34,18 @@ class RunUsage:
     tools: list[str] = field(default_factory=list)  # MCP tools called, in order
     started: float = field(default_factory=time.monotonic)
 
-    def llm_refusal(self) -> str | None:
-        """Why the run may make no more model calls, or None."""
-        if self.input_tokens + self.output_tokens >= self.budget.run_tokens:
+    def llm_refusal(self, estimate: int = 0) -> str | None:
+        """Why the run may not make a model call whose prompt is about `estimate` tokens, or None."""
+        if self.tokens_left() <= 0:
             return f"the run's budget of {self.budget.run_tokens:,} tokens is spent"
         if self.llm_calls >= self.budget.run_llm_calls:
             return f"the run's budget of {self.budget.run_llm_calls} model calls is spent"
+        if estimate >= self.tokens_left():
+            return f"a call of about {estimate:,} tokens would pass the run's budget of {self.budget.run_tokens:,} tokens ({self.tokens_left():,} left)"
         return None
+
+    def tokens_left(self) -> int:
+        return self.budget.run_tokens - self.input_tokens - self.output_tokens
 
     def tool_refusal(self) -> str | None:
         if len(self.tools) >= self.budget.run_tool_calls:

@@ -47,6 +47,8 @@ ROUTES = {
     ("GET", "/admin/spend"): "spend",
     ("GET", "/admin/prices"): "prices",
     ("POST", "/admin/prices"): "set_price",
+    ("GET", "/admin/run-limits"): "run_limits",
+    ("PUT", "/admin/run-limits"): "set_run_limits",
 }
 
 

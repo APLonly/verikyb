@@ -27,6 +27,7 @@ from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
 from verikyb.case import CaseState, CaseView, ConfirmEntityPause, RunFailure
 from verikyb.config import Question, load_demo_set, load_high_risk_countries, load_questionnaire
 from verikyb.db.checkpoints import open_checkpointer
+from verikyb.limits import RunLimitStore
 from verikyb.llm.gateway import LLM, LLMGateway
 from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
 from verikyb.observability.costs import RUN_USAGE, RunUsage
@@ -56,9 +57,10 @@ class WrongStepError(Exception):
 
 
 class Pipeline:
-    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps) -> None:
+    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps, limits: RunLimitStore | None = None) -> None:
         self.graph = graph
         self.deps = deps
+        self.limits = limits  # the run limits an admin sets; without them, config/thresholds.yaml's
 
     def create(self, customer_name: str, jurisdiction: str, company_number: str | None, analyst: str) -> KYBRequest:
         """A new request under the next free ID, recorded in the audit log as `request_created`."""
@@ -204,7 +206,7 @@ class Pipeline:
         ID as the trace's session. Past its time it stops, as a failed step does. What it used goes
         to the audit log, also when it fails; `recorded=False` for the re-pause after an edit,
         which only reaches the review step again."""
-        budget = self.deps.thresholds.budgets
+        budget = self.limits.budgets(self.deps.thresholds.budgets) if self.limits else self.deps.thresholds.budgets  # as they are now: a later change waits for the next run
         usage = RunUsage(budget)
         token = RUN_USAGE.set(usage)
         created = self.deps.audit.created_request(request_id)
@@ -266,7 +268,7 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             today=today or date.today(),
             injection=services.injection,
         )
-        yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps)
+        yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps, RunLimitStore(services.engine, services.thresholds.budgets))
 
 
 def check_entity_choice(view: CaseView, company_number: str | None) -> None:
