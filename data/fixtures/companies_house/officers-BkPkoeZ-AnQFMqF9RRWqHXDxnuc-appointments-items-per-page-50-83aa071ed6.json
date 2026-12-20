@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/officers/BkPkoeZ_AnQFMqF9RRWqHXDxnuc/appointments?items_per_page=50",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:39.596805Z",
+  "recorded_at": "2026-12-20T06:57:50.608585Z",
   "synthetic": false,
   "body": {
     "active_count": 14,
@@ -1197,38 +1197,6 @@
       {
         "address": {
           "address_line_1": "Western Road",
-          "care_of": "C/O Jacqui Gregory, Company Secretary",
-          "country": "England",
-          "locality": "Bracknell",
-          "postal_code": "RG12 1TL",
-          "premises": "Towry House",
-          "region": "Berkshire"
-        },
-        "appointed_on": "2015-05-07",
-        "appointed_to": {
-          "company_name": "TILNEY ASSET MANAGEMENT SERVICES LIMITED",
-          "company_number": "03691998",
-          "company_status": "liquidation"
-        },
-        "name": "Robert Alan DEVEY",
-        "country_of_residence": "United Kingdom",
-        "is_pre_1992_appointment": false,
-        "links": {
-          "company": "/company/03691998"
-        },
-        "name_elements": {
-          "forename": "Robert",
-          "title": "Mr",
-          "other_forenames": "Alan",
-          "surname": "DEVEY"
-        },
-        "nationality": "British",
-        "officer_role": "director",
-        "resigned_on": "2016-07-29"
-      },
-      {
-        "address": {
-          "address_line_1": "Western Road",
           "care_of": "C/O: Jacqui Gregory, Company Secretary",
           "country": "England",
           "locality": "Bracknell",
@@ -1407,6 +1375,38 @@
         "is_pre_1992_appointment": false,
         "links": {
           "company": "/company/04499238"
+        },
+        "name_elements": {
+          "forename": "Robert",
+          "title": "Mr",
+          "other_forenames": "Alan",
+          "surname": "DEVEY"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "resigned_on": "2016-07-29"
+      },
+      {
+        "address": {
+          "address_line_1": "Western Road",
+          "care_of": "C/O Jacqui Gregory, Company Secretary",
+          "country": "England",
+          "locality": "Bracknell",
+          "postal_code": "RG12 1TL",
+          "premises": "Towry House",
+          "region": "Berkshire"
+        },
+        "appointed_on": "2015-05-07",
+        "appointed_to": {
+          "company_name": "TILNEY ASSET MANAGEMENT SERVICES LIMITED",
+          "company_number": "03691998",
+          "company_status": "dissolved"
+        },
+        "name": "Robert Alan DEVEY",
+        "country_of_residence": "United Kingdom",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/03691998"
         },
         "name_elements": {
           "forename": "Robert",

@@ -4,7 +4,8 @@ Candidates are ranked by registration number (exact) or company-name similarity.
 taken only when it is clearly ahead; a borderline one goes to the LLM adjudicator, which must be
 confident; anything else goes to the analyst through an interrupt. A number that belongs to a
 company with another name is also confirmed by the analyst, never taken on trust. The FCA record
-is linked only if its Companies House number agrees, and the LEI through the registration number.
+is linked only if its Companies House number agrees (or it gives none), the strongest status of
+several speaking for the company, and the LEI through the registration number.
 
 A company that cannot be found leaves no registry record and cites the search that found nothing;
 the risk rules treat that as high risk, never as a clean result.
@@ -26,7 +27,7 @@ from verikyb.mcp_server.schemas import FcaFirmDetails, GleifParents, OfficerReco
 from verikyb.models import Customer, Evidence, KYBRequest, Source
 from verikyb.resolution.adjudicator import MatchDecision, confirmed_by_adjudicator, match_decision
 from verikyb.resolution.matcher import company_similarity
-from verikyb.sources.fca import FcaSearchHit
+from verikyb.sources.fca import FcaSearchHit, standing
 from verikyb.sources.registry import RegistryCompany
 
 COMPANIES = TypeAdapter(list[RegistryCompany])
@@ -35,6 +36,7 @@ FCA_HITS = TypeAdapter(list[FcaSearchHit])
 FCA_FIRM: TypeAdapter[FcaFirmDetails | None] = TypeAdapter(FcaFirmDetails | None)
 PARENTS = TypeAdapter(GleifParents)
 CANDIDATES_SHOWN = 5
+FCA_CANDIDATES = 3  # FCA records read per company: enough for one listed under several FRNs, within the tool budget
 NONE_OF_THESE = "none"  # the analyst's answer when no candidate is the customer
 
 
@@ -145,25 +147,38 @@ def _score(request: KYBRequest, candidate: RegistryCompany) -> float:
     return company_similarity(request.customer_name, candidate.name)
 
 
+def fca_candidates(hits: list[FcaSearchHit], name: str, limit: float) -> list[FcaSearchHit]:
+    """The register's firms that may be this company: names at least `limit` alike, the closest
+    first and, among names alike, the strongest status first; at most FCA_CANDIDATES. `make record`
+    records exactly these, so the demo replays what a live run would look up."""
+    close = [hit for hit in hits if company_similarity(hit.name, name) >= limit]
+    return sorted(close, key=lambda hit: (-company_similarity(hit.name, name), standing(hit.status)))[:FCA_CANDIDATES]
+
+
 async def _fca(company: RegistryCompany, rid: str, deps: Deps) -> tuple[FcaFirmDetails | None, list[Evidence], list[str]]:
+    """The firm the register holds for this company. One company can be listed under several FRNs
+    with the same name, so each candidate's record is read: those that give this company's number
+    are kept (those that give no number only when none does, and those that give another never),
+    the strongest status speaks for the company, and the others are named in its evidence."""
     try:
         hits = await deps.tools.call(Tool.SEARCH_FCA_FIRM, {"name": company.name}, FCA_HITS)
-        limit = deps.thresholds.entity_matching.auto_accept
-        close = [hit for hit in hits if company_similarity(hit.name, company.name) >= limit]
-        best = max(close, key=lambda hit: company_similarity(hit.name, company.name), default=None)
-        details = await deps.tools.call(Tool.GET_FCA_FIRM, {"frn": best.frn}, FCA_FIRM) if best else None
+        found = [details for hit in fca_candidates(hits, company.name, deps.thresholds.entity_matching.auto_accept) if (details := await deps.tools.call(Tool.GET_FCA_FIRM, {"frn": hit.frn}, FCA_FIRM))]
     except ToolUnavailableError as error:
         return None, [], [f"FCA register: {error}"]
-    linked_number = details.firm.companies_house_number if details else None
-    if details is None or (linked_number and linked_number != company.number):
+    same = [details for details in found if details.firm.companies_house_number == company.number]
+    pool = same or [details for details in found if not details.firm.companies_house_number]
+    if not pool:
         # A fact, not a failure: the register was searched and holds no firm for this company.
         return None, [evidence(rid, Source.FCA, search_key(company.name), f"No firm on the FCA register matches {company.name} ({company.number})")], []
+    details = min(pool, key=lambda candidate: standing(candidate.firm.status))  # the first of equals: the closest name
     firm = details.firm
-    linked = f"Companies House number {firm.companies_house_number}" if linked_number else "linked by name only: the register gives no Companies House number"
+    linked = f"Companies House number {firm.companies_house_number}" if same else "linked by name only: the register gives no Companies House number"
+    others = ", ".join(f"FRN {other.firm.frn} ({other.firm.status})" for other in pool if other is not details)
+    also = f"; also on the register as {others}" if others else ""
     return (
         details,
         [
-            evidence(rid, Source.FCA, f"{firm.frn}:firm", f"{firm.name}, FRN {firm.frn}: {firm.status} since {firm.status_effective_date}; {linked}"),
+            evidence(rid, Source.FCA, f"{firm.frn}:firm", f"{firm.name}, FRN {firm.frn}: {firm.status} since {firm.status_effective_date}; {linked}{also}"),
             evidence(rid, Source.FCA, f"{firm.frn}:permissions", "; ".join(details.permissions) or "No permissions listed"),
         ],
         [],

@@ -1,0 +1,31 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/996405/Requirements",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:43.258344Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-06-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "2",
+      "total_count": "2"
+    },
+    "Message": "Ok. Firm Requirements found",
+    "Data": [
+      {
+        "Effective Date": "31/10/2023",
+        "Not permitted to canvass off trade premises": "The firm is not permitted to canvass regulated borrower-lender-supplier agreements or regulated consumer hire agreements off trade premises",
+        "Requirement Reference": "OR-0210885",
+        "Financial Promotions Requirement": "FALSE"
+      },
+      {
+        "Effective Date": "09/01/2025",
+        "Financial Promotion for other unauthorised clients": "This firm can: (1) approve its own financial promotions as well as those of members of its wider group and, in certain circumstances, those of its appointed representatives; and (2) approve financial promotions for other unauthorised persons for the following types of investment:",
+        "Requirement Reference": "OR-0263428",
+        "Financial Promotions Requirement": "TRUE",
+        "Financial Promotions Investment Types": "https://register.fca.org.uk/services/V0.1/Firm/996405/Requirements/OR-0263428/InvestmentTypes"
+      }
+    ]
+  }
+}

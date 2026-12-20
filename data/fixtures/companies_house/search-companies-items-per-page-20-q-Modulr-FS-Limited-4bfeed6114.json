@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/search/companies?q=Modulr+FS+Limited&items_per_page=20",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:36.199466Z",
+  "recorded_at": "2026-12-20T06:57:48.811825Z",
   "synthetic": false,
   "body": {
     "items": [
@@ -561,6 +561,6 @@
     "kind": "search#companies",
     "page_number": 1,
     "start_index": 0,
-    "total_results": 5488
+    "total_results": 5506
   }
 }

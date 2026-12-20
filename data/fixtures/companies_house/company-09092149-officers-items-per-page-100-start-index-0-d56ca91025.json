@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/09092149/officers?items_per_page=100&start_index=0",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:09:51.683052Z",
+  "recorded_at": "2026-12-20T06:57:11.533755Z",
   "synthetic": false,
   "body": {
     "active_count": 8,

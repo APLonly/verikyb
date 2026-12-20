@@ -1,0 +1,90 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/14254435/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:42.821448Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "370643554b9ff5c519e1403e220b719b41ec4cd0",
+        "notified_on": "2022-11-02",
+        "ceased_on": "2022-11-15",
+        "country_of_residence": "Canada",
+        "date_of_birth": {
+          "month": 4,
+          "year": 1948
+        },
+        "name": "John Risley",
+        "name_elements": {
+          "surname": "Risley",
+          "forename": "John"
+        },
+        "links": {
+          "self": "/company/14254435/persons-with-significant-control/individual/NRyWWi9Nzfrfpxj-j2dcyUdQfXo",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/fbq1RgFPZ4H9etVxMITPh0CB7mM/notifications"
+          }
+        },
+        "nationality": "Canadian",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "Dowell House",
+          "address_line_2": "Cr. Roebuck & Palmetto Streets",
+          "country": "Barbados",
+          "locality": "Brisdgetown",
+          "premises": "Suite 205-207"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-25-to-50-percent"
+        ]
+      },
+      {
+        "etag": "24bdc45785fcd57dec44f869fdbf10e10e9303a4",
+        "notified_on": "2022-07-25",
+        "ceased_on": "2022-11-02",
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 11,
+          "year": 1986
+        },
+        "name": "Mr Philip Matthew House",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "House",
+          "forename": "Philip",
+          "middle_name": "Matthew"
+        },
+        "links": {
+          "self": "/company/14254435/persons-with-significant-control/individual/h0dK3ZTFJKMZ3WF6EwiYDi2Fqug",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/L_tPiWheB_KU92P4ZnQPuL5CaNk/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "25 Marsh Street",
+          "locality": "Bristol",
+          "postal_code": "BS1 4AX",
+          "premises": "4th Floor, Prologue Works"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 2,
+    "active_count": 0,
+    "ceased_count": 2,
+    "links": {
+      "self": "/company/14254435/persons-with-significant-control"
+    }
+  }
+}

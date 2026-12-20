@@ -1,0 +1,42 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/1000741/Names",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:55.280617Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-04-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "10",
+      "total_count": "3"
+    },
+    "Message": "Ok. Found Trading Names or Brand Names",
+    "Data": [
+      {
+        "Current Names": [
+          {
+            "Effective From": "01/12/2025",
+            "Status": "Trading",
+            "Name": "PayPal UK"
+          },
+          {
+            "Effective From": "20/11/2023",
+            "Status": "Registered",
+            "Name": "Paypal UK Ltd"
+          }
+        ]
+      },
+      {
+        "Previous Names": [
+          {
+            "Effective To": "20/11/2023",
+            "Effective From": "31/10/2023",
+            "Status": "Registered",
+            "Name": "Paypal UK Limited"
+          }
+        ]
+      }
+    ]
+  }
+}

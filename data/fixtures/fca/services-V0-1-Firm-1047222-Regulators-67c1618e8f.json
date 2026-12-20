@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/1047222/Regulators",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:09:48.533544Z",
+  "recorded_at": "2026-12-20T06:57:08.315935Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-02-09-00",

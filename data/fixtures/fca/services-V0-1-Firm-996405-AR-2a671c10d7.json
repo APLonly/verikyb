@@ -1,0 +1,33 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/996405/AR",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:41.523251Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-05-04-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "10",
+      "total_count": "1"
+    },
+    "Message": "Ok. Appointed Representative Found",
+    "Data": {
+      "PreviousAppointedRepresentatives": null,
+      "CurrentAppointedRepresentatives": [
+        {
+          "URL": "https://register.fca.org.uk/services/V0.1/Firm/742277",
+          "RecordSubType": "Full",
+          "Principal FRN": "996405",
+          "Principal Firm Name": "PayPal UK Ltd",
+          "Effective Date": "31/10/2023",
+          "EEA Tied Agent": "false",
+          "Tied Agent": "false",
+          "[NotinUse] Insurance Distribution": "false",
+          "FRN": "742277",
+          "Name": "PayPal Europe Services Limited"
+        }
+      ]
+    }
+  }
+}

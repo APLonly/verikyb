@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/search/companies?q=Wise+Payments+Limited&items_per_page=20",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:06.216112Z",
+  "recorded_at": "2026-12-20T06:57:17.010077Z",
   "synthetic": false,
   "body": {
     "items": [
@@ -564,6 +564,6 @@
     "kind": "search#companies",
     "page_number": 1,
     "start_index": 0,
-    "total_results": 7842
+    "total_results": 7876
   }
 }

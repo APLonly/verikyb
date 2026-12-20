@@ -2,10 +2,10 @@
   "url": "https://api.company-information.service.gov.uk/company/14741686/insolvency",
   "status": 404,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:09:37.443714Z",
+  "recorded_at": "2026-12-20T06:56:32.117092Z",
   "synthetic": false,
   "body": {
-    "timestamp": "2026-11-25T07:09:36.402Z",
+    "timestamp": "2026-12-20T06:56:32.040Z",
     "status": 404,
     "error": "Not Found",
     "path": "/company/14741686/insolvency"

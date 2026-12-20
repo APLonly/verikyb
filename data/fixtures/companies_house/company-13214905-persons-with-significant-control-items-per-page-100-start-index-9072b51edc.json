@@ -1,0 +1,86 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/13214905/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:17.885883Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "82333703323c1ce363f4cf22c2c6c0aa0c13ca54",
+        "notified_on": "2021-06-22",
+        "name": "Wise Limited",
+        "links": {
+          "self": "/company/13214905/persons-with-significant-control/corporate-entity/ULQ-mWUToSaqkgzzQIBdpj-Sc6c",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/ZSXfDaj66TfBCDc8X9aEVXIlv4k/notifications"
+          }
+        },
+        "identification": {
+          "legal_form": "Private Limited Company",
+          "legal_authority": "United Kingdom (England And Wales)",
+          "country_registered": "England",
+          "place_registered": "Companies House",
+          "registration_number": "13211214"
+        },
+        "ceased": false,
+        "kind": "corporate-entity-person-with-significant-control",
+        "address": {
+          "address_line_1": "Worship Square",
+          "address_line_2": "65 Clifton Street",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "EC2A 4JE",
+          "premises": "1st Floor"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      },
+      {
+        "etag": "84b3a051fcb04be67236a51b3dfaf14a4b2b5316",
+        "notified_on": "2021-02-22",
+        "ceased_on": "2021-06-22",
+        "name": "Transferwise Limited",
+        "links": {
+          "self": "/company/13214905/persons-with-significant-control/corporate-entity/WH8-QkfQMzo0nlvZTbrvOvzUteI",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/eSggtMG3caZmtbrhVhtXz0USQ6I/notifications"
+          }
+        },
+        "identification": {
+          "legal_form": "Private Limited By Shares",
+          "legal_authority": "United Kingdom (England & Wales)",
+          "country_registered": "United Kingdom",
+          "place_registered": "Companies House",
+          "registration_number": "07209813"
+        },
+        "ceased": true,
+        "kind": "corporate-entity-person-with-significant-control",
+        "address": {
+          "address_line_1": "Tea Building",
+          "address_line_2": "56 Shoreditch High Street",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "E1 6JJ",
+          "premises": "6th Floor"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 2,
+    "active_count": 1,
+    "ceased_count": 1,
+    "links": {
+      "self": "/company/13214905/persons-with-significant-control"
+    }
+  }
+}

@@ -2,12 +2,12 @@
   "url": "https://api.gleif.org/api/v1/lei-records/213800AE5VSF3V1PAV23",
   "status": 200,
   "content_type": "application/vnd.api+json",
-  "recorded_at": "2026-11-25T07:09:49.558308Z",
+  "recorded_at": "2026-12-20T06:57:09.163424Z",
   "synthetic": false,
   "body": {
     "meta": {
       "goldenCopy": {
-        "publishDate": "2026-11-25T00:00:00Z"
+        "publishDate": "2026-12-20T00:00:00Z"
       }
     },
     "data": {
@@ -139,6 +139,8 @@
         "ocid": "gb/09092149",
         "qcc": "QGBNU0QPVE",
         "gem": null,
+        "permid": "5046659524",
+        "openSupplyHub": null,
         "spglobal": [
           "322482665"
         ],

@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/09736376/persons-with-significant-control?items_per_page=100&start_index=0",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:13.827715Z",
+  "recorded_at": "2026-12-20T06:57:42.478878Z",
   "synthetic": false,
   "body": {
     "items_per_page": 100,

@@ -1,0 +1,122 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/13211214/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:18.223672Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "8cf7f0193e11effa3c6357db8c67b5031d409367",
+        "notified_on": "2026-05-08",
+        "name": "Wise Group Plc",
+        "links": {
+          "self": "/company/13211214/persons-with-significant-control/corporate-entity/ASLZ8WCRQ18VL4LMvwbbZIW_4Ko",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/kmqmXlP3FAFegkeavOQIvjIQJpE/notifications"
+          }
+        },
+        "identification": {
+          "legal_form": "Limited Company",
+          "legal_authority": "Companies (Jersey) Law 1991"
+        },
+        "ceased": false,
+        "kind": "corporate-entity-person-with-significant-control",
+        "address": {
+          "address_line_1": "3rd Floor, 44 Esplanade",
+          "country": "Jersey",
+          "locality": "St Helier",
+          "postal_code": "JE4 9WG",
+          "premises": "Ogier House"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      },
+      {
+        "etag": "c4c25af77a4337b4fc74fc5268ce646ab2431e82",
+        "notified_on": "2021-04-28",
+        "ceased_on": "2021-04-28",
+        "country_of_residence": "England",
+        "date_of_birth": {
+          "month": 8,
+          "year": 1980
+        },
+        "name": "Mr Kristo Kaarmann",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Kaarmann",
+          "forename": "Kristo"
+        },
+        "links": {
+          "self": "/company/13211214/persons-with-significant-control/individual/GAhOg7k_ZARnssMUMDXHKx9PWCU",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/DGPx-epA0sWo0Kyd28SUaZ6CIug/notifications"
+          }
+        },
+        "nationality": "Estonian",
+        "identity_verification_details": {
+          "appointment_verification_statement_date": "2026-05-06",
+          "appointment_verification_statement_due_on": "2026-05-19"
+        },
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "Worship Square",
+          "address_line_2": "65 Clifton Street",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "EC2A 4JE",
+          "premises": "1st Floor"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-25-to-50-percent",
+          "voting-rights-25-to-50-percent"
+        ]
+      },
+      {
+        "etag": "01dbbe784a1cf2355de7360015666b6719bdeac2",
+        "notified_on": "2021-02-18",
+        "ceased_on": "2021-04-28",
+        "name": "Hackwood Secretaries Limited",
+        "links": {
+          "self": "/company/13211214/persons-with-significant-control/corporate-entity/oWI_JpmxqqgSvn4gWhDVOFquac8",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/hSRtzh-oxX-_Il0MWUH4M4Be7Y4/notifications"
+          }
+        },
+        "identification": {
+          "legal_form": "Limited By Shares",
+          "legal_authority": "United Kingdom",
+          "country_registered": "United Kingdom",
+          "place_registered": "Companies House",
+          "registration_number": "2600095"
+        },
+        "ceased": true,
+        "kind": "corporate-entity-person-with-significant-control",
+        "address": {
+          "address_line_1": "One Silk Street",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "EC2Y 8HQ",
+          "premises": "C/O Hackwood Secretaries Limited"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 3,
+    "active_count": 1,
+    "ceased_count": 2,
+    "links": {
+      "self": "/company/13211214/persons-with-significant-control"
+    }
+  }
+}

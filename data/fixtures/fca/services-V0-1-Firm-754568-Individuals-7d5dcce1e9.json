@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/754568/Individuals",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:10:28.807246Z",
+  "recorded_at": "2026-12-20T06:57:47.174475Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-02-05-00",
@@ -10,7 +10,7 @@
       "Next": "https://register.fca.org.uk/services/V0.1/Firm/754568/Individuals?pgnp=2",
       "page": "1",
       "per_page": "20",
-      "total_count": "113"
+      "total_count": "111"
     },
     "Message": "Ok. Firm Individuals found",
     "Data": [
@@ -58,15 +58,9 @@
       },
       {
         "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/MXF00401",
-        "IRN": "MXF00401",
-        "Name": "Mark Fairless"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JXM03257",
-        "IRN": "JXM03257",
-        "Name": "Joseph McCaughran"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SXR00254",
+        "IRN": "SXR00254",
+        "Name": "Stuart Munro Ross"
       },
       {
         "Status": "Approved by regulator",
@@ -82,24 +76,6 @@
       },
       {
         "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/EXW01206",
-        "IRN": "EXW01206",
-        "Name": "Emma Wallace"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SXR00254",
-        "IRN": "SXR00254",
-        "Name": "Stuart Munro Ross"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/EXM01791",
-        "IRN": "EXM01791",
-        "Name": "Emile Mandelstam"
-      },
-      {
-        "Status": "Approved by regulator",
         "URL": "https://register.fca.org.uk/services/V0.1/Individuals/VXR00024",
         "IRN": "VXR00024",
         "Name": "Valerie Romanovskaya"
@@ -111,16 +87,28 @@
         "Name": "Martin Garrett Cronin"
       },
       {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/EXM01791",
+        "IRN": "EXM01791",
+        "Name": "Emile Mandelstam"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/MXF00401",
+        "IRN": "MXF00401",
+        "Name": "Mark Fairless"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JXM03257",
+        "IRN": "JXM03257",
+        "Name": "Joseph McCaughran"
+      },
+      {
         "Status": "Approved by regulator;Certified / assessed by firm",
         "URL": "https://register.fca.org.uk/services/V0.1/Individuals/AFN01022",
         "IRN": "AFN01022",
         "Name": "Andrew Frederick John Neden"
-      },
-      {
-        "Status": "Approved by regulator;Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SCJ01048",
-        "IRN": "SCJ01048",
-        "Name": "Shonaid Christina Ross Jemmett-Page"
       },
       {
         "Status": "Certified / assessed by firm",
@@ -133,6 +121,18 @@
         "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JXA00433",
         "IRN": "JXA00433",
         "Name": "Joanne Ager"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/AXS01272",
+        "IRN": "AXS01272",
+        "Name": "Andrew Henry Smith"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/KJB01082",
+        "IRN": "KJB01082",
+        "Name": "Kelly John Bateman"
       }
     ]
   }

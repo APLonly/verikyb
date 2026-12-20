@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/900573/AR",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:10:51.979488Z",
+  "recorded_at": "2026-12-20T06:57:54.463236Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-05-04-00",
@@ -15,6 +15,18 @@
     "Message": "Ok. Appointed Representative Found",
     "Data": {
       "PreviousAppointedRepresentatives": [
+        {
+          "URL": "https://register.fca.org.uk/services/V0.1/Firm/902807",
+          "Termination Date": "10/12/2026",
+          "Principal FRN": "900573",
+          "Principal Firm Name": "Modulr FS Limited",
+          "Effective Date": "08/04/2020",
+          "EEA Tied Agent": "false",
+          "Tied Agent": "false",
+          "[NotinUse] Insurance Distribution": "false",
+          "FRN": "902807",
+          "Name": "Pento Services Limited"
+        },
         {
           "URL": "https://register.fca.org.uk/services/V0.1/Firm/902840",
           "Termination Date": "03/07/2026",
@@ -122,18 +134,6 @@
           "[NotinUse] Insurance Distribution": "false",
           "FRN": "902986",
           "Name": "Coinmode Limited"
-        },
-        {
-          "URL": "https://register.fca.org.uk/services/V0.1/Firm/902826",
-          "Termination Date": "11/10/2024",
-          "Principal FRN": "900573",
-          "Principal Firm Name": "Modulr FS Limited",
-          "Effective Date": "12/06/2020",
-          "EEA Tied Agent": "false",
-          "Tied Agent": "false",
-          "[NotinUse] Insurance Distribution": "false",
-          "FRN": "902826",
-          "Name": "Lerex Technology Limited"
         }
       ],
       "CurrentAppointedRepresentatives": [

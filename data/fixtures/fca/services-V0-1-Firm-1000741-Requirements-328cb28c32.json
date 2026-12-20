@@ -1,0 +1,24 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/1000741/Requirements",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:59.253119Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-06-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "1",
+      "total_count": "1"
+    },
+    "Message": "Ok. Firm Requirements found",
+    "Data": [
+      {
+        "Effective Date": "11/11/2025",
+        "The Firm must comply with the following restriction relating to activities listed in the Direction below.": "The Firm must not allow the exchange, or arrangement for exchange, of its customers’ cryptoassets with any other customers or third parties.",
+        "Requirement Reference": "OR-0266691",
+        "Financial Promotions Requirement": "FALSE"
+      }
+    ]
+  }
+}

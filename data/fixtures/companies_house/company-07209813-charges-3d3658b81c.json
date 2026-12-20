@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/07209813/charges",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:06.814988Z",
+  "recorded_at": "2026-12-20T06:57:18.397135Z",
   "synthetic": false,
   "body": {
     "etag": "432debd60464d93e86617249758fc904b91c00b0",

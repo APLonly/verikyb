@@ -1,0 +1,72 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/13871603",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:10.853137Z",
+  "synthetic": false,
+  "body": {
+    "accounts": {
+      "accounting_reference_date": {
+        "day": "31",
+        "month": "03"
+      },
+      "last_accounts": {
+        "made_up_to": "2026-03-31",
+        "period_end_on": "2026-03-31",
+        "period_start_on": "2025-04-01",
+        "type": "group"
+      },
+      "next_accounts": {
+        "due_on": "2027-09-30",
+        "overdue": false,
+        "period_end_on": "2027-03-31",
+        "period_start_on": "2026-04-01"
+      },
+      "next_due": "2027-09-30",
+      "next_made_up_to": "2027-03-31",
+      "overdue": false
+    },
+    "can_file": true,
+    "company_name": "STARLING GROUP HOLDINGS PLC",
+    "company_number": "13871603",
+    "company_status": "active",
+    "confirmation_statement": {
+      "last_made_up_to": "2026-01-24",
+      "next_due": "2027-02-07",
+      "next_made_up_to": "2027-01-24",
+      "overdue": false
+    },
+    "date_of_creation": "2022-01-25",
+    "etag": "8b38d36c98856b317450de743bdb45522c81aa87",
+    "has_charges": false,
+    "has_insolvency_history": false,
+    "has_super_secure_pscs": false,
+    "jurisdiction": "england-wales",
+    "links": {
+      "filing_history": "/company/13871603/filing-history",
+      "officers": "/company/13871603/officers",
+      "persons_with_significant_control": "/company/13871603/persons-with-significant-control",
+      "self": "/company/13871603"
+    },
+    "previous_company_names": [
+      {
+        "ceased_on": "2026-11-18",
+        "effective_from": "2022-01-25",
+        "name": "STARLING GROUP HOLDINGS LIMITED"
+      }
+    ],
+    "registered_office_address": {
+      "address_line_1": "5th Floor London Fruit And Wool Exchange",
+      "address_line_2": "1 Duval Square",
+      "country": "England",
+      "locality": "London",
+      "postal_code": "E1 6PW"
+    },
+    "registered_office_is_in_dispute": false,
+    "sic_codes": [
+      "64205"
+    ],
+    "type": "plc",
+    "undeliverable_registered_office_address": false
+  }
+}

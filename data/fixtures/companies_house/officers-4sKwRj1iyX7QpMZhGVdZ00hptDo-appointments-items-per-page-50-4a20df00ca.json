@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/officers/4sKwRj1iyX7QpMZhGVdZ00hptDo/appointments?items_per_page=50",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:09:44.967903Z",
+  "recorded_at": "2026-12-20T06:57:04.841769Z",
   "synthetic": false,
   "body": {
     "active_count": 1,

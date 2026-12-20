@@ -1,0 +1,13 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/975773/Regulators",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:57:38.250359Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-09-11",
+    "ResultInfo": null,
+    "Message": "Regulators not found",
+    "Data": null
+  }
+}

@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/09736376/officers?items_per_page=100&start_index=0",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:16.028541Z",
+  "recorded_at": "2026-12-20T06:57:43.339940Z",
   "synthetic": false,
   "body": {
     "active_count": 7,
@@ -28,6 +28,37 @@
         "name": "WOODS, Sian",
         "officer_role": "secretary",
         "person_number": "330816900001"
+      },
+      {
+        "etag": "b9e97b49dca5e65798ed0ed5b83c4277a2152dbb",
+        "address": {
+          "address_line_1": "20 Primrose Street",
+          "country": "England",
+          "locality": "London",
+          "postal_code": "EC2A 2EW",
+          "premises": "Level 27, The Broadgate Tower"
+        },
+        "appointed_on": "2026-11-25",
+        "is_pre_1992_appointment": false,
+        "country_of_residence": "England",
+        "date_of_birth": {
+          "month": 4,
+          "year": 1980
+        },
+        "links": {
+          "self": "/company/09736376/appointments/Fn0SGEiffeG4aDaZxbKVUVGS-NQ",
+          "officer": {
+            "appointments": "/officers/JuA1ltRafb5RfUzztyDNCCeAmPc/appointments"
+          }
+        },
+        "name": "CROCOMBE, Andrew Keith",
+        "nationality": "British",
+        "officer_role": "director",
+        "person_number": "354970700001",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-12-01"
+        }
       },
       {
         "etag": "3b399b855221cdad077925e86f4846a3668a7cec",
@@ -89,37 +120,6 @@
         "identity_verification_details": {
           "appointment_verification_end_on": "9999-12-31",
           "appointment_verification_start_on": "2026-04-14"
-        }
-      },
-      {
-        "etag": "86cb44c056e29049fe332d461611271fbb795d10",
-        "address": {
-          "address_line_1": "20 Primrose Street",
-          "country": "England",
-          "locality": "London",
-          "postal_code": "EC2A 2EW",
-          "premises": "Level 27, The Broadgate Tower"
-        },
-        "appointed_on": "2016-07-28",
-        "is_pre_1992_appointment": false,
-        "country_of_residence": "United Kingdom",
-        "date_of_birth": {
-          "month": 3,
-          "year": 1960
-        },
-        "links": {
-          "self": "/company/09736376/appointments/M9WbiO8DVatxTZg3rLHmgAbom64",
-          "officer": {
-            "appointments": "/officers/AL1a69d-Nc8yH39oGN41yIFTpPA/appointments"
-          }
-        },
-        "name": "JEMMETT-PAGE, Shonaid Christina Ross",
-        "nationality": "British",
-        "officer_role": "director",
-        "person_number": "133875880001",
-        "identity_verification_details": {
-          "appointment_verification_end_on": "9999-12-31",
-          "appointment_verification_start_on": "2026-09-20"
         }
       },
       {
@@ -185,7 +185,7 @@
         }
       },
       {
-        "etag": "bbf05506ff76c85d47498b48c8e72ce2d5262d68",
+        "etag": "a7336fd499042c0ce24ebf56ba1332b66d924f09",
         "address": {
           "address_line_1": "20 Primrose Street",
           "country": "England",
@@ -193,31 +193,26 @@
           "postal_code": "EC2A 2EW",
           "premises": "Level 27, The Broadgate Tower"
         },
-        "appointed_on": "2024-09-25",
+        "appointed_on": "2026-12-01",
         "is_pre_1992_appointment": false,
-        "country_of_residence": "United Kingdom",
+        "country_of_residence": "Scotland",
         "date_of_birth": {
-          "month": 4,
-          "year": 1983
+          "month": 12,
+          "year": 1970
         },
         "links": {
-          "self": "/company/09736376/appointments/SlJiBwa9zhCzhJZiPh3Bkn0eLPw",
+          "self": "/company/09736376/appointments/eixREkYOEeMaErjBBcbjvGnDelM",
           "officer": {
-            "appointments": "/officers/d9rt_VUcVtEJSv5MptrlMHx6ljc/appointments"
+            "appointments": "/officers/Ty0tCo2VaYTl6OVcEWupKcAfACo/appointments"
           }
         },
-        "name": "WALLACE, Emma Louise",
+        "name": "WALLACE, Aileen",
         "nationality": "British",
         "officer_role": "director",
-        "former_names": [
-          {
-            "surname": "EMMA HAGAN"
-          }
-        ],
-        "person_number": "327916680001",
+        "person_number": "201422060001",
         "identity_verification_details": {
           "appointment_verification_end_on": "9999-12-31",
-          "appointment_verification_start_on": "2026-09-20"
+          "appointment_verification_start_on": "2026-12-03"
         }
       },
       {
@@ -382,6 +377,38 @@
         "officer_role": "director",
         "resigned_on": "2022-06-30",
         "person_number": "270611460001"
+      },
+      {
+        "etag": "047d617b2d57a256a03a7d045b7b803f1e70128c",
+        "address": {
+          "address_line_1": "20 Primrose Street",
+          "country": "England",
+          "locality": "London",
+          "postal_code": "EC2A 2EW",
+          "premises": "Level 27, The Broadgate Tower"
+        },
+        "appointed_on": "2016-07-28",
+        "is_pre_1992_appointment": false,
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 3,
+          "year": 1960
+        },
+        "links": {
+          "self": "/company/09736376/appointments/M9WbiO8DVatxTZg3rLHmgAbom64",
+          "officer": {
+            "appointments": "/officers/AL1a69d-Nc8yH39oGN41yIFTpPA/appointments"
+          }
+        },
+        "name": "JEMMETT-PAGE, Shonaid Christina Ross",
+        "nationality": "British",
+        "officer_role": "director",
+        "resigned_on": "2026-11-25",
+        "person_number": "133875880001",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-09-20"
+        }
       },
       {
         "etag": "784430cef63e4e48efd6dc1ad460cabdb144dc8e",
@@ -637,6 +664,43 @@
         "officer_role": "director",
         "resigned_on": "2022-11-24",
         "person_number": "152259060001"
+      },
+      {
+        "etag": "f19794930ab2f68d9b43f814ce81efe9fcc300f4",
+        "address": {
+          "address_line_1": "20 Primrose Street",
+          "country": "England",
+          "locality": "London",
+          "postal_code": "EC2A 2EW",
+          "premises": "Level 27, The Broadgate Tower"
+        },
+        "appointed_on": "2024-09-25",
+        "is_pre_1992_appointment": false,
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 4,
+          "year": 1983
+        },
+        "links": {
+          "self": "/company/09736376/appointments/SlJiBwa9zhCzhJZiPh3Bkn0eLPw",
+          "officer": {
+            "appointments": "/officers/d9rt_VUcVtEJSv5MptrlMHx6ljc/appointments"
+          }
+        },
+        "name": "WALLACE, Emma Louise",
+        "nationality": "British",
+        "officer_role": "director",
+        "resigned_on": "2026-11-25",
+        "former_names": [
+          {
+            "surname": "EMMA HAGAN"
+          }
+        ],
+        "person_number": "327916680001",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-09-20"
+        }
       }
     ],
     "items_per_page": 100,
@@ -644,9 +708,9 @@
     "links": {
       "self": "/company/09736376/officers"
     },
-    "resigned_count": 15,
+    "resigned_count": 17,
     "inactive_count": 0,
     "start_index": 0,
-    "total_results": 22
+    "total_results": 24
   }
 }
