@@ -1,0 +1,68 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/14254435",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:42.643864Z",
+  "synthetic": false,
+  "body": {
+    "accounts": {
+      "accounting_reference_date": {
+        "day": "31",
+        "month": "12"
+      },
+      "last_accounts": {
+        "made_up_to": "2025-12-31",
+        "period_end_on": "2025-12-31",
+        "period_start_on": "2025-01-01",
+        "type": "group"
+      },
+      "next_accounts": {
+        "due_on": "2027-09-30",
+        "overdue": false,
+        "period_end_on": "2026-12-31",
+        "period_start_on": "2026-01-01"
+      },
+      "next_due": "2027-09-30",
+      "next_made_up_to": "2026-12-31",
+      "overdue": false
+    },
+    "can_file": true,
+    "company_name": "CLEARBANK GROUP HOLDINGS LIMITED",
+    "company_number": "14254435",
+    "company_status": "active",
+    "confirmation_statement": {
+      "last_made_up_to": "2026-06-26",
+      "next_due": "2027-07-10",
+      "next_made_up_to": "2027-06-26",
+      "overdue": false
+    },
+    "date_of_creation": "2022-07-25",
+    "etag": "411ae4b1ee82fd422ccc43a5be22c2ed5fa5f61f",
+    "has_charges": false,
+    "has_insolvency_history": false,
+    "has_super_secure_pscs": false,
+    "jurisdiction": "england-wales",
+    "links": {
+      "filing_history": "/company/14254435/filing-history",
+      "officers": "/company/14254435/officers",
+      "persons_with_significant_control": "/company/14254435/persons-with-significant-control",
+      "persons_with_significant_control_statements": "/company/14254435/persons-with-significant-control-statements",
+      "self": "/company/14254435"
+    },
+    "registered_office_address": {
+      "address_line_1": "Level 27, Broadgate Tower",
+      "address_line_2": "Primrose Street",
+      "country": "England",
+      "locality": "London",
+      "postal_code": "EC2A 2EW"
+    },
+    "registered_office_is_in_dispute": false,
+    "sic_codes": [
+      "62090",
+      "64205",
+      "70100"
+    ],
+    "type": "ltd",
+    "undeliverable_registered_office_address": false
+  }
+}

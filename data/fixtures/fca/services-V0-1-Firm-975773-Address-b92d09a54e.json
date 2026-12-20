@@ -1,0 +1,47 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/975773/Address",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:57:34.679078Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-02-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "2",
+      "total_count": "2"
+    },
+    "Message": "Ok. Firm Address Found",
+    "Data": [
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/975773/Address?Type=PPOB",
+        "Website Address": "https://wise.com/",
+        "Phone Number": "+442036950999",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "E1 6JJ",
+        "County": "",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "56 Shoreditch High Street",
+        "Address Line 2": "TEA Building",
+        "Address Line 1": "6th Floor",
+        "Address Type": "Principal Place of Business"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/975773/Address?Type=Complaint",
+        "Website Address": "",
+        "Phone Number": "+448081751506",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "E1 6JJ",
+        "County": "",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "",
+        "Address Line 2": "56 Shoreditch High Street",
+        "Address Line 1": "The Tea Building",
+        "Individual": "",
+        "Address Type": "Complaints Contact"
+      }
+    ]
+  }
+}

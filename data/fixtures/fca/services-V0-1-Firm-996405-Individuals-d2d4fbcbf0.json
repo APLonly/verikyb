@@ -1,0 +1,120 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/996405/Individuals",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:40.482170Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-05-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "20",
+      "total_count": "17"
+    },
+    "Message": "Ok. Firm Individuals found",
+    "Data": [
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SXB00161",
+        "IRN": "SXB00161",
+        "Name": "Simon Bladon"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXB01159",
+        "IRN": "CXB01159",
+        "Name": "Cara Bloomfield"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DXB00912",
+        "IRN": "DXB00912",
+        "Name": "David Bennett"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/KXH01904",
+        "IRN": "KXH01904",
+        "Name": "KATARINA HELDE COOK"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/RXJ00288",
+        "IRN": "RXJ00288",
+        "Name": "Rhodri Jones"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/AXL00658",
+        "IRN": "AXL00658",
+        "Name": "Aldo Ledesma"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXM01022",
+        "IRN": "CXM01022",
+        "Name": "Cristobal Moreno de Leon"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/PXM00666",
+        "IRN": "PXM00666",
+        "Name": "Pegah Manteghi"
+      },
+      {
+        "Status": "Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/GXJ00150",
+        "IRN": "GXJ00150",
+        "Name": "Gareth Hywel Vavasor Jones"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/LXM00588",
+        "IRN": "LXM00588",
+        "Name": "Liam Murray"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/TBM01022",
+        "IRN": "TBM01022",
+        "Name": "Timothy Brian Minall"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SXB01236",
+        "IRN": "SXB01236",
+        "Name": "Sean Byrne"
+      },
+      {
+        "Status": "Approved by regulator;Certified / assessed by firm",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/RXG00479",
+        "IRN": "RXG00479",
+        "Name": "Rohit Ghai"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/KXH00433",
+        "IRN": "KXH00433",
+        "Name": "Kelly Joanne Hick"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/EXF00165",
+        "IRN": "EXF00165",
+        "Name": "Emma Freeman"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/MXS01349",
+        "IRN": "MXS01349",
+        "Name": "Maria Teresa Shaughnessy"
+      },
+      {
+        "Status": "Regulatory approval no longer required",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/EXG00220",
+        "IRN": "EXG00220",
+        "Name": "Emma Gibson"
+      }
+    ]
+  }
+}

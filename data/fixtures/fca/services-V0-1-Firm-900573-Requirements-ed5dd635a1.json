@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/900573/Requirements",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:10:53.583023Z",
+  "recorded_at": "2026-12-20T06:57:54.588971Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-02-06-11",

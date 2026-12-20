@@ -1,0 +1,32 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/994790/Address",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:48.270555Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-02-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "2",
+      "total_count": "1"
+    },
+    "Message": "Ok. Firm Address Found",
+    "Data": [
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/994790/Address?Type=PPOB",
+        "Website Address": "",
+        "Phone Number": "",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "SE1 9PZ",
+        "County": "",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "",
+        "Address Line 2": "",
+        "Address Line 1": "76 UPPER GROUND",
+        "Address Type": "Principal Place of Business"
+      }
+    ]
+  }
+}

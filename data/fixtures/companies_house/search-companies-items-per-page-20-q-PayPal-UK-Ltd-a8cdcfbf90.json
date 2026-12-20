@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/search/companies?q=PayPal+UK+Ltd&items_per_page=20",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:09:36.680032Z",
+  "recorded_at": "2026-12-20T06:56:31.090431Z",
   "synthetic": false,
   "body": {
     "items": [
@@ -220,6 +220,33 @@
         },
         "snippet": "",
         "title": "PAYPALA LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": "Unit 7 Wilsons Business Park",
+          "country": "United Kingdom",
+          "locality": "Manchester",
+          "postal_code": "M40 8WN",
+          "premises": "Office 1313"
+        },
+        "address_snippet": "Office 1313 Unit 7 Wilsons Business Park, Manchester, United Kingdom, M40 8WN",
+        "company_number": "17632827",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2026-12-11",
+        "description": "17632827 - Incorporated on 11 December 2026",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/17632827"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "PAYPAL PAYMENTS PTE LTD"
       },
       {
         "address": {
@@ -529,35 +556,6 @@
         },
         "snippet": "",
         "title": "AAA ACCELERATORS GROUP UK LTD"
-      },
-      {
-        "address": {
-          "address_line_1": "Clews Road",
-          "address_line_2": "United Kingdom",
-          "country": "United Kingdom",
-          "locality": "Redditch",
-          "postal_code": "B98 7ST",
-          "premises": "4",
-          "region": "Worcestershire"
-        },
-        "address_snippet": "4 Clews Road, United Kingdom, Redditch, Worcestershire, United Kingdom, B98 7ST",
-        "company_number": "12854836",
-        "company_status": "active",
-        "company_type": "ltd",
-        "date_of_creation": "2020-09-03",
-        "description": "12854836 - Incorporated on 3 September 2020",
-        "description_identifier": [
-          "incorporated-on"
-        ],
-        "kind": "searchresults#company",
-        "links": {
-          "self": "/company/12854836"
-        },
-        "matches": {
-          "snippet": []
-        },
-        "snippet": "",
-        "title": "AAA ADVANCED DRIVERS UK LTD"
       }
     ],
     "items_per_page": 20,

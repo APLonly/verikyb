@@ -1,0 +1,52 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/16240204/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:10.692273Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "5bfcb621d0eebc03ee23bdade1f0a79f58652551",
+        "notified_on": "2025-02-10",
+        "name": "Starling Group Holdings Plc",
+        "links": {
+          "self": "/company/16240204/persons-with-significant-control/corporate-entity/hFsR8h4nf_k8FWLeKbnCojNNFFo",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/FUJNYo6bmDOgQktQDh5of7xw_LY/notifications"
+          }
+        },
+        "identification": {
+          "legal_form": "Public Company Limited By Shares",
+          "legal_authority": "Companies Act 2006",
+          "country_registered": "United Kingdom",
+          "place_registered": "Uk Register Of Companies",
+          "registration_number": "13871603"
+        },
+        "ceased": false,
+        "kind": "corporate-entity-person-with-significant-control",
+        "address": {
+          "address_line_1": "London Fruit And Wool Exchange",
+          "address_line_2": "1 Duval Square",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "E1 6PW",
+          "premises": "5th Floor"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent",
+          "voting-rights-75-to-100-percent",
+          "right-to-appoint-and-remove-directors"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 1,
+    "active_count": 1,
+    "ceased_count": 0,
+    "links": {
+      "self": "/company/16240204/persons-with-significant-control"
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/search/companies?q=Starling+Bank+Limited&items_per_page=20",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:09:50.732677Z",
+  "recorded_at": "2026-12-20T06:57:09.781684Z",
   "synthetic": false,
   "body": {
     "items": [
@@ -558,6 +558,6 @@
     "kind": "search#companies",
     "page_number": 1,
     "start_index": 0,
-    "total_results": 6252
+    "total_results": 6268
   }
 }

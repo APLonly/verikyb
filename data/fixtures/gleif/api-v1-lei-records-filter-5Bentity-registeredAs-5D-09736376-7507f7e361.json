@@ -2,12 +2,12 @@
   "url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.registeredAs%5D=09736376",
   "status": 200,
   "content_type": "application/vnd.api+json",
-  "recorded_at": "2026-11-25T07:10:11.482738Z",
+  "recorded_at": "2026-12-20T06:57:40.666466Z",
   "synthetic": false,
   "body": {
     "meta": {
       "goldenCopy": {
-        "publishDate": "2026-11-25T00:00:00Z"
+        "publishDate": "2026-12-20T00:00:00Z"
       },
       "pagination": {
         "currentPage": 1,
@@ -820,6 +820,8 @@
           "ocid": "gb/09736376",
           "qcc": "QGBW3272AV",
           "gem": null,
+          "permid": "5052529024",
+          "openSupplyHub": null,
           "spglobal": [
             "421916014"
           ],

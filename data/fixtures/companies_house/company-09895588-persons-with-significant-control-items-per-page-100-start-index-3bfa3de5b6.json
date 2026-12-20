@@ -1,0 +1,204 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/09895588/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:49.674188Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "4b1fe888697c6de111ac73b56219db8b42f35791",
+        "notified_on": "2016-05-11",
+        "ceased_on": "2021-01-27",
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 5,
+          "year": 1971
+        },
+        "name": "Mr Charles Stuart Mindenhall",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Mindenhall",
+          "forename": "Charles",
+          "middle_name": "Stuart"
+        },
+        "links": {
+          "self": "/company/09895588/persons-with-significant-control/individual/Z0UqTRPdtF1XPEcnMBOHHbxd6YM",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/Z5GUUjYlfJ8Qjxc3QpSHHqYRt84/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "27 New Dover Road",
+          "country": "United Kingdom",
+          "locality": "Canterbury",
+          "postal_code": "CT1 3DN",
+          "premises": "Camburgh House",
+          "region": "Kent"
+        },
+        "natures_of_control": [
+          "significant-influence-or-control"
+        ]
+      },
+      {
+        "etag": "d294761fe850dd183bda9a03b2fc99a001ce9821",
+        "notified_on": "2016-05-11",
+        "ceased_on": "2017-06-02",
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 10,
+          "year": 1966
+        },
+        "name": "Ms Katie Louise Yirrell",
+        "name_elements": {
+          "title": "Ms",
+          "surname": "Yirrell",
+          "forename": "Katie",
+          "middle_name": "Louise"
+        },
+        "links": {
+          "self": "/company/09895588/persons-with-significant-control/individual/0H0jMLw90sDfp4xvoC28SKcWRMI",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/U1TtsSXxnllESSrWO1wU-km22YU/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "27 New Dover Road",
+          "country": "United Kingdom",
+          "locality": "Canterbury",
+          "postal_code": "CT1 3DN",
+          "premises": "Camburgh House",
+          "region": "Kent"
+        },
+        "natures_of_control": [
+          "voting-rights-25-to-50-percent"
+        ]
+      },
+      {
+        "etag": "24925189c7cb721cf5cf2f1fa04061173ecc8977",
+        "notified_on": "2016-04-06",
+        "ceased_on": "2021-01-27",
+        "country_of_residence": "Scotland",
+        "date_of_birth": {
+          "month": 12,
+          "year": 1971
+        },
+        "name": "Mr Myles Christian Stephenson",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Stephenson",
+          "forename": "Myles",
+          "middle_name": "Christian"
+        },
+        "links": {
+          "self": "/company/09895588/persons-with-significant-control/individual/wDa3hm1g79Eve6kXLr5UNc0ll2o",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/1VJe6QsnIN9K0y-t5xs7Qx1jFe8/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "27 New Dover Road",
+          "country": "United Kingdom",
+          "locality": "Canterbury",
+          "postal_code": "CT1 3DN",
+          "premises": "Camburgh House",
+          "region": "Kent"
+        },
+        "natures_of_control": [
+          "significant-influence-or-control"
+        ]
+      },
+      {
+        "etag": "83a88f65e3276c9b64744c5dd9a3b12242b955bf",
+        "notified_on": "2016-04-06",
+        "ceased_on": "2021-01-27",
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 12,
+          "year": 1967
+        },
+        "name": "Mr Manoj Kumar Badale",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Badale",
+          "forename": "Manoj",
+          "middle_name": "Kumar"
+        },
+        "links": {
+          "self": "/company/09895588/persons-with-significant-control/individual/Yq3wlKrCqH2-ZVfr_Yoa7DGxKSg",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/1OIdQvndxQqliiUkU-zeBqKfc-A/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "27 New Dover Road",
+          "country": "United Kingdom",
+          "locality": "Canterbury",
+          "postal_code": "CT1 3DN",
+          "premises": "Camburgh House",
+          "region": "Kent"
+        },
+        "natures_of_control": [
+          "significant-influence-or-control"
+        ]
+      },
+      {
+        "etag": "43e24f4201c288205d6eb86b0068dfb316693bbd",
+        "notified_on": "2016-04-06",
+        "ceased_on": "2016-05-11",
+        "country_of_residence": "England",
+        "date_of_birth": {
+          "month": 9,
+          "year": 1971
+        },
+        "name": "Mr Manoj Kumar Bithal",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Bithal",
+          "forename": "Manoj",
+          "middle_name": "Kumar"
+        },
+        "links": {
+          "self": "/company/09895588/persons-with-significant-control/individual/PgSMJj6EBNPqs9rshYqQ1lhV_Sk",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/d6l1niV6N-DAuXAXTOLJpdSTgIU/notifications"
+          }
+        },
+        "nationality": "British",
+        "ceased": true,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "27 New Dover Road",
+          "country": "United Kingdom",
+          "locality": "Canterbury",
+          "postal_code": "CT1 3DN",
+          "premises": "Camburgh House",
+          "region": "Kent"
+        },
+        "natures_of_control": [
+          "voting-rights-25-to-50-percent"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 5,
+    "active_count": 0,
+    "ceased_count": 5,
+    "links": {
+      "self": "/company/09895588/persons-with-significant-control"
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Search?q=ClearBank+Limited&type=firm",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:10:23.736480Z",
+  "recorded_at": "2026-12-20T06:49:38.368914Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-04-01-00",

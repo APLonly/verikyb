@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/07209813",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:06.404377Z",
+  "recorded_at": "2026-12-20T06:57:17.358429Z",
   "synthetic": false,
   "body": {
     "accounts": {

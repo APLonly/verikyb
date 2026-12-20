@@ -1,0 +1,52 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/994790/Names",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:47.019121Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-04-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "10",
+      "total_count": "6"
+    },
+    "Message": "Ok. Found Trading Names or Brand Names",
+    "Data": [
+      {
+        "Current Names": [
+          {
+            "Effective From": "13/04/2023",
+            "Status": "Trading",
+            "Name": "Zettle by PayPal"
+          },
+          {
+            "Effective From": "13/04/2023",
+            "Status": "Trading",
+            "Name": "Xoom a PayPal Service"
+          },
+          {
+            "Effective From": "13/04/2023",
+            "Status": "Trading",
+            "Name": "PayPal"
+          },
+          {
+            "Effective From": "13/04/2023",
+            "Status": "Trading",
+            "Name": "Hyperwallet a PayPal Service"
+          },
+          {
+            "Effective From": "13/04/2023",
+            "Status": "Trading",
+            "Name": "Braintree a PayPal service"
+          },
+          {
+            "Effective From": "14/04/2023",
+            "Status": "Registered",
+            "Name": "PayPal UK Ltd"
+          }
+        ]
+      }
+    ]
+  }
+}

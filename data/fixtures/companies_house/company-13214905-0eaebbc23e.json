@@ -1,0 +1,73 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/13214905",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:17.711598Z",
+  "synthetic": false,
+  "body": {
+    "accounts": {
+      "accounting_reference_date": {
+        "day": "31",
+        "month": "03"
+      },
+      "last_accounts": {
+        "made_up_to": "2026-03-31",
+        "period_end_on": "2026-03-31",
+        "period_start_on": "2025-04-01",
+        "type": "audit-exemption-subsidiary"
+      },
+      "next_accounts": {
+        "due_on": "2027-12-31",
+        "overdue": false,
+        "period_end_on": "2027-03-31",
+        "period_start_on": "2026-04-01"
+      },
+      "next_due": "2027-12-31",
+      "next_made_up_to": "2027-03-31",
+      "overdue": false
+    },
+    "can_file": true,
+    "company_name": "WISE FINANCIAL HOLDINGS LTD",
+    "company_number": "13214905",
+    "company_status": "active",
+    "confirmation_statement": {
+      "last_made_up_to": "2026-02-21",
+      "next_due": "2027-03-07",
+      "next_made_up_to": "2027-02-21",
+      "overdue": false
+    },
+    "date_of_creation": "2021-02-22",
+    "etag": "75632dda82a87b3bd606a6520306eb2a7c2006dd",
+    "has_charges": false,
+    "has_insolvency_history": false,
+    "has_super_secure_pscs": false,
+    "jurisdiction": "england-wales",
+    "links": {
+      "charges": "/company/13214905/charges",
+      "filing_history": "/company/13214905/filing-history",
+      "officers": "/company/13214905/officers",
+      "persons_with_significant_control": "/company/13214905/persons-with-significant-control",
+      "self": "/company/13214905"
+    },
+    "previous_company_names": [
+      {
+        "ceased_on": "2021-06-17",
+        "effective_from": "2021-02-22",
+        "name": "456 HOLDCO LIMITED"
+      }
+    ],
+    "registered_office_address": {
+      "address_line_1": "1st Floor Worship Square",
+      "address_line_2": "65 Clifton Street",
+      "country": "United Kingdom",
+      "locality": "London",
+      "postal_code": "EC2A 4JE"
+    },
+    "registered_office_is_in_dispute": false,
+    "sic_codes": [
+      "64205"
+    ],
+    "type": "ltd",
+    "undeliverable_registered_office_address": false
+  }
+}

@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/900573",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:47.678124Z",
+  "recorded_at": "2026-12-20T06:57:54.108382Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-02-01-00",
@@ -25,7 +25,7 @@
         "Waivers": "https://register.fca.org.uk/services/V0.1/Firm/900573/Waivers",
         "Exclusions": "https://register.fca.org.uk/services/V0.1/Firm/900573/Exclusions",
         "DisciplinaryHistory": "https://register.fca.org.uk/services/V0.1/Firm/900573/DisciplinaryHistory",
-        "System Timestamp": "25/11/2026 07:10",
+        "System Timestamp": "20/12/2026 06:49",
         "Exceptional Info Details": [],
         "Status Effective Date": "22/06/2018",
         "E-Money Agent Status": "",

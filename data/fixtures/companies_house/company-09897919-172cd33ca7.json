@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/09897919",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:36.380964Z",
+  "recorded_at": "2026-12-20T06:57:49.149532Z",
   "synthetic": false,
   "body": {
     "accounts": {
@@ -31,13 +31,13 @@
     "company_number": "09897919",
     "company_status": "active",
     "confirmation_statement": {
-      "last_made_up_to": "2025-12-01",
-      "next_due": "2026-12-15",
-      "next_made_up_to": "2026-12-01",
+      "last_made_up_to": "2026-12-01",
+      "next_due": "2027-12-15",
+      "next_made_up_to": "2027-12-01",
       "overdue": false
     },
     "date_of_creation": "2015-12-02",
-    "etag": "82362c1f6227d2ffdb47f1fcf60fb5b1d5441f3b",
+    "etag": "c01d37c9f68c4c0573b5854b82f19c0633482763",
     "has_charges": false,
     "has_insolvency_history": false,
     "has_super_secure_pscs": false,

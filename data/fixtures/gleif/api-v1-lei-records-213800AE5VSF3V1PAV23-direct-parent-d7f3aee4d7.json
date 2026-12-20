@@ -2,7 +2,7 @@
   "url": "https://api.gleif.org/api/v1/lei-records/213800AE5VSF3V1PAV23/direct-parent",
   "status": 404,
   "content_type": "application/vnd.api+json",
-  "recorded_at": "2026-11-25T07:09:49.822914Z",
+  "recorded_at": "2026-12-20T06:57:09.376400Z",
   "synthetic": false,
   "body": {
     "errors": [

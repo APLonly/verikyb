@@ -1,0 +1,47 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/996405/Address",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:39.572721Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-02-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "2",
+      "total_count": "2"
+    },
+    "Message": "Ok. Firm Address Found",
+    "Data": [
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/996405/Address?Type=PPOB",
+        "Website Address": "https://www.paypal.com/uk/home",
+        "Phone Number": "+4408003587911",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "SE1 9PZ",
+        "County": "City Of London",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "",
+        "Address Line 2": "76 Upper Ground",
+        "Address Line 1": "PayPal UK Ltd",
+        "Address Type": "Principal Place of Business"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/996405/Address?Type=Complaint",
+        "Website Address": "",
+        "Phone Number": "+4402039017000",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "SE1 9PZ",
+        "County": "City Of London",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "",
+        "Address Line 2": "76 Upper Ground",
+        "Address Line 1": "PayPal UK Ltd",
+        "Individual": "Cara Bloomfield",
+        "Address Type": "Complaints Contact"
+      }
+    ]
+  }
+}

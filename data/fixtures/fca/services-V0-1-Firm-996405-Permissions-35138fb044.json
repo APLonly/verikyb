@@ -1,0 +1,53 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/996405/Permissions",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:56:37.699319Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-03-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "20",
+      "total_count": "5"
+    },
+    "Message": "Ok. Firm permission found",
+    "Data": {
+      "Agreeing to carry on a regulated activity": [
+        {
+          "Limitation": [
+            "The firm can only agree to carry on the regulated activities specified in this Notice."
+          ]
+        }
+      ],
+      "Exercising/having right to exercise lender's rights and duties under a regulated credit agreement (excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)": [
+        {
+          "Limitation Not Found": [
+            "Valid limitation not present"
+          ]
+        }
+      ],
+      "Entering into regulated credit agreement as Lender (Excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)": [
+        {
+          "Limitation Not Found": [
+            "Valid limitation not present"
+          ]
+        }
+      ],
+      "Debt-collecting": [
+        {
+          "Limitation": [
+            "Debt Collecting: Solely for the purposes of PayPal UK Ltd’s appointment of appointed representatives to collect debt due under: \r\n(1) credit agreements that PayPal UK Ltd enters into as lender; and \r\n(2) credit agreements that PayPal (Europe) S.à r.l et Cie, S.C.A. entered into as lender and which were assigned to PayPal UK Ltd in November 2023."
+          ]
+        }
+      ],
+      "Debt Administration": [
+        {
+          "Limitation": [
+            "Debt Administration: Solely for the purposes of PayPal UK Ltd’s appointment of appointed representatives to carry on debt administration with respect to: \r\n(1) credit agreements that PayPal UK Ltd enters into as lender; and \r\n(2) credit agreements that PayPal (Europe) S.à r.l et Cie, S.C.A. entered into as lender and which were assigned to PayPal UK Ltd in November 2023."
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -2,12 +2,12 @@
   "url": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.registeredAs%5D=09897919",
   "status": 200,
   "content_type": "application/vnd.api+json",
-  "recorded_at": "2026-11-25T07:10:32.837899Z",
+  "recorded_at": "2026-12-20T06:57:47.903760Z",
   "synthetic": false,
   "body": {
     "meta": {
       "goldenCopy": {
-        "publishDate": "2026-11-25T00:00:00Z"
+        "publishDate": "2026-12-20T00:00:00Z"
       },
       "pagination": {
         "currentPage": 1,
@@ -117,6 +117,8 @@
           "ocid": "gb/09897919",
           "qcc": "QGB11Y4N6X",
           "gem": null,
+          "permid": "5065977514",
+          "openSupplyHub": null,
           "spglobal": [
             "637562889"
           ],

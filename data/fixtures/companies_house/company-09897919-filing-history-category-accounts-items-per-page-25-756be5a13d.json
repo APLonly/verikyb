@@ -2,7 +2,7 @@
   "url": "https://api.company-information.service.gov.uk/company/09897919/filing-history?category=accounts&items_per_page=25",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:40.963262Z",
+  "recorded_at": "2026-12-20T06:57:51.356125Z",
   "synthetic": false,
   "body": {
     "filing_history_status": "filing-history-available",

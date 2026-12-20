@@ -2,7 +2,7 @@
   "url": "https://register.fca.org.uk/services/V0.1/Firm/730166/Individuals",
   "status": 200,
   "content_type": "application/json;charset=UTF-8",
-  "recorded_at": "2026-11-25T07:09:59.917463Z",
+  "recorded_at": "2026-12-20T06:57:15.376887Z",
   "synthetic": false,
   "body": {
     "Status": "FSR-API-02-05-00",
@@ -10,7 +10,7 @@
       "Next": "https://register.fca.org.uk/services/V0.1/Firm/730166/Individuals?pgnp=2",
       "page": "1",
       "per_page": "20",
-      "total_count": "138"
+      "total_count": "137"
     },
     "Message": "Ok. Firm Individuals found",
     "Data": [
@@ -22,21 +22,9 @@
       },
       {
         "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DXF71007",
-        "IRN": "DXF71007",
-        "Name": "Declan Ferguson"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CML01124",
-        "IRN": "CML01124",
-        "Name": "Christina Marie Lewis"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/HXR00187",
-        "IRN": "HXR00187",
-        "Name": "Harriet Rees"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JXG31560",
+        "IRN": "JXG31560",
+        "Name": "Joseph Gordon"
       },
       {
         "Status": "Approved by regulator",
@@ -46,27 +34,9 @@
       },
       {
         "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DSD01037",
-        "IRN": "DSD01037",
-        "Name": "Darren Scott Pope"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/IXC01129",
-        "IRN": "IXC01129",
-        "Name": "Ian Barry Cox"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JXG31560",
-        "IRN": "JXG31560",
-        "Name": "Joseph Gordon"
-      },
-      {
-        "Status": "Approved by regulator",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXA00253",
-        "IRN": "CXA00253",
-        "Name": "Catarina Abrantes"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DXF71007",
+        "IRN": "DXF71007",
+        "Name": "Declan Ferguson"
       },
       {
         "Status": "Approved by regulator",
@@ -82,9 +52,39 @@
       },
       {
         "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CML01124",
+        "IRN": "CML01124",
+        "Name": "Christina Marie Lewis"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/IXC01129",
+        "IRN": "IXC01129",
+        "Name": "Ian Barry Cox"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXA00253",
+        "IRN": "CXA00253",
+        "Name": "Catarina Abrantes"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DSD01037",
+        "IRN": "DSD01037",
+        "Name": "Darren Scott Pope"
+      },
+      {
+        "Status": "Approved by regulator",
         "URL": "https://register.fca.org.uk/services/V0.1/Individuals/JKH01063",
         "IRN": "JKH01063",
         "Name": "Jessie Kathleen Harrington Broome"
+      },
+      {
+        "Status": "Approved by regulator",
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/HXR00187",
+        "IRN": "HXR00187",
+        "Name": "Harriet Rees"
       },
       {
         "Status": "Approved by regulator;Certified / assessed by firm",
@@ -94,45 +94,45 @@
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/WXM00194",
-        "IRN": "WXM00194",
-        "Name": "William Edward Patrick McSheehy"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/MXR01012",
+        "IRN": "MXR01012",
+        "Name": "Michele Rousseau"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXR35087",
-        "IRN": "CXR35087",
-        "Name": "Carol Ann Roberts"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/RXB01047",
+        "IRN": "RXB01047",
+        "Name": "Rudi Byrne"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/FXO00062",
-        "IRN": "FXO00062",
-        "Name": "Felim O'Donnell"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/MXR01037",
+        "IRN": "MXR01037",
+        "Name": "Monica Risam"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/AXH03369",
-        "IRN": "AXH03369",
-        "Name": "Alexander William Heathcote"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/PXW00486",
+        "IRN": "PXW00486",
+        "Name": "Philip Alexander Way"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/CXM02464",
-        "IRN": "CXM02464",
-        "Name": "Carl George Membery"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/TXL00340",
+        "IRN": "TXL00340",
+        "Name": "Thanh Binh Le Nguyen"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/DXH00214",
-        "IRN": "DXH00214",
-        "Name": "Damian Leigh Harland"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/SXG00928",
+        "IRN": "SXG00928",
+        "Name": "Sam Edward Gater-Dawe"
       },
       {
         "Status": "Certified / assessed by firm",
-        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/HXK00285",
-        "IRN": "HXK00285",
-        "Name": "Harjinder Kooner"
+        "URL": "https://register.fca.org.uk/services/V0.1/Individuals/KXH00543",
+        "IRN": "KXH00543",
+        "Name": "Kristy Louise Hudson-Marshall"
       }
     ]
   }

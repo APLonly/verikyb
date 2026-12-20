@@ -2,10 +2,10 @@
   "url": "https://api.company-information.service.gov.uk/company/09897919/insolvency",
   "status": 404,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:36.945515Z",
+  "recorded_at": "2026-12-20T06:57:50.010780Z",
   "synthetic": false,
   "body": {
-    "timestamp": "2026-11-25T07:10:35.908Z",
+    "timestamp": "2026-12-20T06:57:49.934Z",
     "status": 404,
     "error": "Not Found",
     "path": "/company/09897919/insolvency"

@@ -1,0 +1,47 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Firm/900507/Address",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-20T06:57:26.725450Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-02-02-00",
+    "ResultInfo": {
+      "page": "1",
+      "per_page": "2",
+      "total_count": "2"
+    },
+    "Message": "Ok. Firm Address Found",
+    "Data": [
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/900507/Address?Type=PPOB",
+        "Website Address": "https://wise.com",
+        "Phone Number": "+442039741320",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "EC2A 4JE",
+        "County": "",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "65 Clifton Street",
+        "Address Line 2": "Worship Square",
+        "Address Line 1": "1st Floor",
+        "Address Type": "Principal Place of Business"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/900507/Address?Type=Complaint",
+        "Website Address": "",
+        "Phone Number": "+442039741320",
+        "Country": "UNITED KINGDOM",
+        "Postcode": "EC2A 4JE",
+        "County": "",
+        "Town": "London",
+        "Address Line 4": "",
+        "Address LIne 3": "65 Clifton Street",
+        "Address Line 2": "Worship Square",
+        "Address Line 1": "1st Floor",
+        "Individual": "",
+        "Address Type": "Complaints Contact"
+      }
+    ]
+  }
+}

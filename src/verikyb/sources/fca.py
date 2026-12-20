@@ -22,6 +22,20 @@ class FirmResource(StrEnum):
     DISCIPLINARY_HISTORY = "DisciplinaryHistory"
 
 
+def standing(status: str) -> int:
+    """How much a register status says about the firm, lowest first. One company can be listed
+    under several FRNs (authorised for one activity, registered for another, an appointed
+    representative of someone else's), and the one that speaks for it is the strongest: authorised,
+    then registered, then any other current status, then an appointed representative, and a record
+    that has ended last."""
+    status = status.strip().casefold()
+    if status.startswith("no longer") or status in {"cancelled", "unauthorised", "revoked"}:
+        return 4
+    if "appointed representative" in status:
+        return 3
+    return {"authorised": 0, "registered": 1}.get(status, 2)
+
+
 class FcaSearchHit(DomainModel):
     frn: str
     name: str

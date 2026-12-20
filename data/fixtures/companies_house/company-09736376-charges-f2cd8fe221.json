@@ -2,10 +2,10 @@
   "url": "https://api.company-information.service.gov.uk/company/09736376/charges",
   "status": 200,
   "content_type": "application/json",
-  "recorded_at": "2026-11-25T07:10:14.218826Z",
+  "recorded_at": "2026-12-20T06:57:42.993909Z",
   "synthetic": false,
   "body": {
-    "etag": "27603e9b834603b0d0d0a80c8f0a411f61952669",
+    "etag": "005bbeba1ea40785a00cd4bc912b654f82a625f2",
     "items": [
       {
         "charge_code": "097363760007",

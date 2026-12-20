@@ -1,0 +1,12 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/5684361",
+  "status": 404,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:56:31.779542Z",
+  "synthetic": false,
+  "body": {
+    "timestamp": "2026-12-20T06:56:31.701808009",
+    "message": "404 NOT_FOUND \"Resource not found for company profile 5684361\"",
+    "request_id": "aVfbJ0x51JmtW3nD9wMpFi1yGjxe"
+  }
+}

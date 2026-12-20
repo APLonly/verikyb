@@ -1,0 +1,12 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/7085413",
+  "status": 404,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-20T06:57:04.084237Z",
+  "synthetic": false,
+  "body": {
+    "timestamp": "2026-12-20T06:57:04.009587824",
+    "message": "404 NOT_FOUND \"Resource not found for company profile 7085413\"",
+    "request_id": "TtEMW38jdDXq847A_jvd_avxbP38"
+  }
+}
