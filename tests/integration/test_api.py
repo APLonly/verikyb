@@ -338,7 +338,7 @@ async def test_every_route_is_documented_with_its_persona_and_errors(open_api: C
     for path, operations in paths.items():
         for operation in operations.values():
             assert operation["summary"], path
-            if path == "/health":
+            if path == "/health" or path.startswith("/auth/"):  # nobody is signed in yet: see test_personas
                 continue
             persona = next(p for p in operation["parameters"] if p["name"] == "x-persona")
             assert persona["description"].startswith("Allowed here: "), path

@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from verikyb.api.app import create_app
 from verikyb.models import Persona
 
-PUBLIC = {"/health"}  # the only routes anyone may call without saying who they are
+# The only routes anyone may call without saying who they are: the health check, and signing in,
+# where nobody is signed in yet (behind the UI's token, as every route is).
+PUBLIC = {"/health", "/auth/sign-in", "/auth/password", "/auth/accounts/KYB-99", "/auth/demo-accounts", "/auth/demo-sign-in/KYB-99"}
 UNKNOWN = "auditor"  # a persona the API does not know is refused like a wrong one
 Route = tuple[str, str, frozenset[str]]  # method, path with a request ID, personas allowed
 

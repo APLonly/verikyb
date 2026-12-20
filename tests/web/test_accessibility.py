@@ -19,10 +19,9 @@ from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.chat import ChatPanel
 from verikyb.web.blueprints.due_diligence import TABS
-from verikyb.web.users import DEMO_USERS
 
 from .accessibility import fragment_problems, page_problems, parse
-from .conftest import TOKEN, WEB_SETTINGS, finished, sign_in
+from .conftest import DEMO_USERS, TOKEN, WEB_SETTINGS, csrf_token, finished, sign_in
 from .export_cases import SCENARIOS
 from .test_customers import _case, ask_through_ui
 from .test_customers import _render as customer_page
@@ -62,6 +61,18 @@ def test_every_page_a_person_can_open_is_usable_by_keyboard_and_screen_reader(we
     ask_through_ui(web, "due-diligence", "KYB-01", "summary", "Should we approve this customer?")  # and a refusal
 
     problems = {path: page_problems(web.get(path).text) for path in _pages(["KYB-01", "KYB-02"], DEMO_USERS[user_id].persona)}
+
+    assert {path: found for path, found in problems.items() if found} == {}
+
+
+def test_the_admin_console_and_the_password_page_are_usable(web: FlaskClient) -> None:
+    sign_in(web, "admin-1")
+    form = {"full_name": "Asha Rao", "email": "asha@example.com", "username": "asha", "role": "analyst"}
+    issued = web.post("/admin/users", data=form | {"csrf_token": csrf_token(web)}).text  # the temporary password, shown once
+    refused = web.post("/admin/users", data=form | {"csrf_token": csrf_token(web)}).text  # the form again, with the reason
+
+    pages = {path: web.get(path).text for path in ("/admin/users", "/admin/users?role=reviewer&q=nobody", "/admin/users/new", "/admin/users/asha", "/account/password")}
+    problems = {path: page_problems(html) for path, html in pages.items() | {"issued": issued, "refused": refused}.items()}
 
     assert {path: found for path, found in problems.items() if found} == {}
 

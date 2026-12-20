@@ -1,8 +1,16 @@
-"""Demo sign-in and the persona switcher, CSRF on every form and HTMX request, and the sign-in
-redirect that follows only paths on this site."""
+"""Signing in with a username and password, the temporary password that must be changed first,
+sessions that end when the account changes, demo sign-in and the persona switcher, CSRF on every
+form and HTMX request, and the sign-in redirect that follows only paths on this site.
 
+The UI runs against a small fake API here, holding its accounts in memory, so each rule of the UI
+is tested alone; the API's own rules are tested against the real one (tests/Unit/test_accounts.py,
+tests/integration/test_accounts_api.py)."""
+
+import json
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 import pytest
@@ -11,19 +19,82 @@ from flask.testing import FlaskClient
 from flask.typing import ResponseReturnValue
 from pydantic import SecretStr
 
+from verikyb.accounts.store import DEMO_USERS
 from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
-from verikyb.web.users import DEMO_USERS, require_sign_in, user_api
+from verikyb.web.users import require_sign_in, user_api
 
 SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
 
 
-def _app(settings: Settings = SETTINGS) -> Flask:
-    """The web app, its API answering every health check, with one page that needs a signed-in
-    user and says who it would tell the API is acting."""
-    api = ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"status": "ok", "version": "1"}))))
+PASSWORD = "a long and memorable phrase"
+
+
+def _account(username: str, role: str, **changes: Any) -> dict[str, Any]:
+    account = {
+        "username": username,
+        "email": f"{username}@example.com",
+        "full_name": username.title(),
+        "role": role,
+        "active": True,
+        "is_demo": False,
+        "must_change_password": False,
+        "locked": False,
+        "auth_version": 1,
+        "created_at": datetime(2026, 12, 1, tzinfo=UTC).isoformat(),
+        "created_by": "system",
+        "last_login_at": None,
+        "password_expires_at": None,
+    }
+    return account | changes
+
+
+class FakeApi:
+    """The routes the UI's sign-in uses, on accounts in memory: the demo ones, `asha` (an analyst
+    with PASSWORD) and `admin` (an admin with PASSWORD). `down` makes every call fail to connect."""
+
+    def __init__(self) -> None:
+        self.accounts = {username: _account(username, role, is_demo=True) for username, role in DEMO_USERS}
+        self.accounts |= {"asha": _account("asha", "analyst", full_name="Asha Rao"), "admin": _account("admin", "admin", full_name="Ada Admin")}
+        self.passwords = {"asha": PASSWORD, "admin": PASSWORD}
+        self.down = False
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("refused", request=request)
+        path, body = request.url.path, json.loads(request.content or b"{}")
+        if "username" in body:
+            body["username"] = body["username"].strip().lower()  # as the API reads it
+        if path == "/auth/demo-accounts":
+            return httpx.Response(200, json=[a for a in self.accounts.values() if a["is_demo"]])
+        if path.startswith("/auth/demo-sign-in/"):
+            account = self.accounts.get(path.rsplit("/", 1)[1])
+            return httpx.Response(200, json=account) if account and account["is_demo"] else httpx.Response(404, json={"detail": "no demo account"})
+        if path.startswith("/auth/accounts/"):
+            account = self.accounts.get(path.rsplit("/", 1)[1])
+            return httpx.Response(200, json=account) if account else httpx.Response(404, json={"detail": "no account"})
+        if path == "/auth/sign-in":
+            if self.passwords.get(body["username"]) != body["password"] or not self.accounts[body["username"]]["active"]:
+                return httpx.Response(401, json={"detail": "the username or password is wrong"})
+            return httpx.Response(200, json=self.accounts[body["username"]])
+        if path == "/auth/password":
+            if self.passwords.get(body["username"]) != body["current_password"]:
+                return httpx.Response(401, json={"detail": "the username or password is wrong"})
+            if len(body["new_password"]) < 12:
+                return httpx.Response(422, json={"detail": "use at least 12 characters"})
+            self.passwords[body["username"]] = body["new_password"]
+            account = self.accounts[body["username"]]
+            account.update(must_change_password=False, auth_version=account["auth_version"] + 1)
+            return httpx.Response(200, json=account)
+        return httpx.Response(200, json={"status": "ok", "version": "1"})
+
+
+def _app(settings: Settings = SETTINGS, fake: FakeApi | None = None) -> Flask:
+    """The web app on a fake API, with one page that needs a signed-in user and says who it would
+    tell the API is acting."""
+    api = ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(fake or FakeApi())))
     app = create_app(settings, api_client=api)
 
     @app.route("/acting", methods=["GET", "POST"])
@@ -58,10 +129,10 @@ def _sign_in(web: FlaskClient, user_id: str, next_path: str = "") -> FlaskClient
 def test_the_sign_in_page_offers_every_persona(web: FlaskClient) -> None:
     page = web.get("/login").text
 
-    for user in DEMO_USERS.values():
-        assert f'value="{user.id}"' in page
-    assert {user.persona for user in DEMO_USERS.values()} == {"analyst", "reviewer", "admin"}
-    assert sum(user.persona == "reviewer" for user in DEMO_USERS.values()) >= 2  # for the second review
+    for username, _ in DEMO_USERS:
+        assert f'value="{username}"' in page
+    assert {role for _, role in DEMO_USERS} == {"analyst", "reviewer", "admin"}
+    assert sum(role == "reviewer" for _, role in DEMO_USERS) >= 2  # for the second review
 
 
 def test_a_demo_user_signs_in_and_the_header_switches_persona(web: FlaskClient) -> None:
@@ -221,3 +292,117 @@ def test_without_a_secret_key_each_process_signs_with_its_own(caplog: pytest.Log
     assert len(keys) == 2
     assert "VERIKYB_WEB_SECRET_KEY is not set" in caplog.text
     assert _app().config["SECRET_KEY"] == "test-secret"
+
+
+# Signing in with a username and password
+
+
+def _password_sign_in(web: FlaskClient, username: str, password: str, next_path: str = "") -> Any:
+    return web.post("/login", data={"username": username, "password": password, "next": next_path, "csrf_token": _token(web)})
+
+
+def test_a_username_and_password_sign_in_and_act_as_that_account(web: FlaskClient) -> None:
+    signed_in = _password_sign_in(web, "  Asha ", PASSWORD, "/acting")
+
+    assert (signed_in.status_code, signed_in.location) == (302, "/acting")
+    assert web.get("/acting").json == {"X-User-Id": "asha", "X-Persona": "analyst"}
+
+
+def test_a_wrong_password_is_refused_with_the_apis_reason_and_the_name_kept(web: FlaskClient) -> None:
+    refused = _password_sign_in(web, "asha", "not it at all, sorry")
+
+    assert refused.status_code == 401
+    assert "The username or password is wrong." in refused.text
+    assert 'name="username" value="asha"' in refused.text  # not typed again
+    assert "not it at all" not in refused.text  # the password never comes back
+    assert web.get("/acting").status_code == 302
+
+
+def test_a_real_account_sees_its_name_and_the_password_link_not_the_switcher(web: FlaskClient) -> None:
+    _password_sign_in(web, "asha", PASSWORD)
+
+    page = web.get("/").text
+
+    assert "Signed in as Asha Rao (analyst)" in page
+    assert 'href="/account/password"' in page
+    assert 'aria-label="Switch persona"' not in page
+
+
+def test_only_an_admin_sees_the_admin_console_link() -> None:
+    fake = FakeApi()
+    analyst, admin = _app(fake=fake).test_client(), _app(fake=fake).test_client()
+    _password_sign_in(analyst, "asha", PASSWORD)
+    _password_sign_in(admin, "admin", PASSWORD)
+
+    assert 'href="/admin/"' not in analyst.get("/").text
+    assert 'href="/admin/"' in admin.get("/").text
+    assert analyst.get("/admin/users").status_code == 403
+
+
+# A temporary password comes first
+
+
+def test_a_temporary_password_must_be_changed_before_any_other_page() -> None:
+    fake = FakeApi()
+    fake.accounts["asha"]["must_change_password"] = True
+    web = _app(fake=fake).test_client()
+
+    signed_in = _password_sign_in(web, "asha", PASSWORD, "/acting")
+    assert signed_in.location == "/account/password?next=/acting"
+    assert web.get("/acting").location == "/account/password?next=/acting"  # every page sends it back
+    assert "You signed in with a temporary password." in web.get("/account/password").text
+
+    changed = web.post("/account/password", data={"current_password": PASSWORD, "new_password": "my own long phrase", "confirm_password": "my own long phrase", "next": "/acting", "csrf_token": _token(web, "/account/password")})
+
+    assert (changed.status_code, changed.location) == (302, "/acting")
+    assert web.get("/acting").json == {"X-User-Id": "asha", "X-Persona": "analyst"}  # the session carried on, at the new version
+
+
+@pytest.mark.parametrize(
+    ("form", "status", "message"),
+    [
+        ({"current_password": PASSWORD, "new_password": "my own long phrase", "confirm_password": "another phrase"}, 422, "The two new passwords differ."),
+        ({"current_password": "wrong", "new_password": "my own long phrase", "confirm_password": "my own long phrase"}, 401, "The current password is wrong."),
+        ({"current_password": PASSWORD, "new_password": "short", "confirm_password": "short"}, 422, "Use at least 12 characters."),
+    ],
+)
+def test_a_password_change_that_cannot_be_made_says_why(web: FlaskClient, form: dict[str, str], status: int, message: str) -> None:
+    _password_sign_in(web, "asha", PASSWORD)
+
+    refused = web.post("/account/password", data=form | {"csrf_token": _token(web, "/account/password")})
+
+    assert refused.status_code == status
+    assert message in refused.text
+
+
+def test_the_password_page_needs_someone_signed_in(web: FlaskClient) -> None:
+    assert web.get("/account/password").location == "/login?next=/account/password"
+
+
+# Sessions end when the account changes
+
+
+@pytest.mark.parametrize("change", [{"active": False}, {"auth_version": 2}, None], ids=["deactivated", "new password elsewhere", "deleted"])
+def test_a_session_ends_on_the_next_page_once_its_account_changes(change: dict[str, Any] | None) -> None:
+    fake = FakeApi()
+    web = _app(fake=fake).test_client()
+    _password_sign_in(web, "asha", PASSWORD)
+    assert web.get("/acting").status_code == 200
+
+    if change is None:
+        del fake.accounts["asha"]
+    else:
+        fake.accounts["asha"].update(change)
+
+    assert web.get("/acting").status_code == 302  # back to sign in
+    assert "Signed in as" not in web.get("/").text
+
+
+def test_while_the_api_is_down_a_session_carries_on_from_what_it_remembers() -> None:
+    fake = FakeApi()
+    web = _app(fake=fake).test_client()
+    _password_sign_in(web, "asha", PASSWORD)
+
+    fake.down = True
+
+    assert web.get("/acting").json == {"X-User-Id": "asha", "X-Persona": "analyst"}  # still asha; the API refuses what it must

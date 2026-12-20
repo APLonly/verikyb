@@ -17,7 +17,7 @@ from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.sse import sse
 
-from .conftest import WEB_SETTINGS, finished, sign_in
+from .conftest import WEB_SETTINGS, finished, sign_in, with_accounts
 
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")  # runs to the reviewer's decision
 STEP = 'event: step\ndata: {"kind":"step","label":"Request accepted","at":"2026-12-16T09:00:00Z","step":"intake"}\n\n'
@@ -36,7 +36,7 @@ def _events(body: str) -> list[tuple[str, str]]:
 
 
 def _on(transport: httpx.MockTransport) -> Flask:
-    return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=transport)))
+    return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(transport.handler)))))
 
 
 def _follow(app: Flask, request_id: str = "KYB-01") -> list[tuple[str, str]]:

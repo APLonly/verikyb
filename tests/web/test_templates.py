@@ -17,8 +17,8 @@ from verikyb.reports.render import report_view
 from verikyb.settings import Settings
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.due_diligence import TABS
-from verikyb.web.users import DEMO_USERS
 
+from .conftest import DEMO_USERS
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -4,6 +4,10 @@ The web UI signs people in and passes the user and persona on every call, as the
 `X-Persona` headers. Each route states which personas may use it, so the API decides who may do
 what even if a check in the UI is missed: the UI only hides what the API would refuse anyway.
 
+Each call's user must be an active account in the database, with the role the header names; one
+still on a temporary password may do nothing until it chooses its own. A deactivated, demoted or
+deleted account is refused on its very next call, whatever its session in the UI says.
+
 The API believes those headers because only the UI sends them. With `VERIKYB_API_TOKEN` set, every
 call must first carry the token the UI shares (`Authorization: Bearer <token>`), so nothing else
 that can reach the API can act as a user. It is checked in front of the whole app, before routing:
@@ -16,7 +20,7 @@ import hmac
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Header, HTTPException, Request, status
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -38,6 +42,7 @@ def acting_as(*allowed: Persona) -> Callable[..., Actor]:
     names = ", ".join(allowed)
 
     def actor(
+        request: Request,
         x_user_id: Annotated[str | None, Header(description="The signed-in user")] = None,
         x_persona: Annotated[str | None, Header(description=f"Allowed here: {names}", json_schema_extra={"enum": list(allowed)})] = None,
     ) -> Actor:
@@ -46,7 +51,14 @@ def acting_as(*allowed: Persona) -> Callable[..., Actor]:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "the X-User-Id and X-Persona headers are needed")
         if persona not in allowed:
             raise HTTPException(status.HTTP_403_FORBIDDEN, f"a {persona} cannot do this; it needs: {names}")
-        return Actor(user_id=user_id, persona=Persona(persona))
+        account = request.app.state.accounts.find(user_id)
+        if account is None or not account.active:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"{user_id} is not an active account")
+        if account.role != persona:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"{user_id}'s role is now {account.role}, not {persona}: sign in again")
+        if account.must_change_password:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"{user_id} must choose a new password first")
+        return Actor(user_id=account.username, persona=account.role)
 
     return actor
 

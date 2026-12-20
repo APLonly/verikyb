@@ -17,7 +17,7 @@ from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 
 from ..integration.conftest import TODAY, InScope, NoGuidance, NoModel
-from .conftest import WEB_SETTINGS, csrf_token, sign_in
+from .conftest import WEB_SETTINGS, csrf_token, sign_in, with_accounts
 
 
 @pytest.fixture
@@ -30,9 +30,9 @@ def secured_api(api_settings: Settings) -> Iterator[TestClient]:
 
 
 def test_a_ui_with_the_token_works_and_one_without_it_says_it_is_not_connected(secured_api: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    unshared = sign_in(create_app(WEB_SETTINGS, api_client=ApiClient(secured_api)).test_client(), "analyst-1")
+    unshared = create_app(WEB_SETTINGS, api_client=ApiClient(secured_api)).test_client()
 
-    refused = unshared.get("/due-diligence/")
+    refused = unshared.post("/login", data={"user_id": "analyst-1", "csrf_token": csrf_token(unshared)})  # signing in already asks the API
 
     assert refused.status_code == 502
     assert "API not connected" in refused.text
@@ -47,7 +47,7 @@ def test_a_ui_with_the_token_works_and_one_without_it_says_it_is_not_connected(s
 
 @pytest.mark.parametrize("secure", [True, False])
 def test_the_session_cookie_is_sent_over_https_only_when_configured(secure: bool) -> None:
-    unused = ApiClient(httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(500))))  # signing in never asks the API
+    unused = ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(lambda _: httpx.Response(500)))))  # only signing in asks the API
     web = create_app(WEB_SETTINGS.model_copy(update={"web_secure_cookies": secure}), api_client=unused).test_client()
 
     signed_in = web.post("/login", data={"user_id": "analyst-1", "csrf_token": csrf_token(web)}, base_url="https://localhost")

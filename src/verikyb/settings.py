@@ -3,8 +3,9 @@
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field, HttpUrl, NonNegativeFloat, PositiveFloat, SecretStr, field_validator
+from pydantic import Field, HttpUrl, NonNegativeFloat, PositiveFloat, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +41,19 @@ class Settings(BaseSettings):
     # A Postgres server for throwaway databases (tests and evaluations), never the real one: each run
     # creates its own database there and drops it afterwards.
     test_database_url: SecretStr | None = None
+    # The five demo accounts and their sign-in buttons: on in development unless turned off, and
+    # refused in production, which starts with no account but the admin made by `verikyb users
+    # create-admin`.
+    demo_mode: bool | None = None
+    # Email for temporary passwords. Without a host, development writes the emails to the log, and
+    # production shows the admin the password once instead.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_sender: str | None = None  # "VeriKYB <no-reply@example.com>"
+    public_url: HttpUrl | None = None  # the UI's address, for the link in those emails
     web_secret_key: SecretStr | None = None
     web_secure_cookies: bool = True  # the session cookie over HTTPS only; False for the UI on plain http://
     companies_house_api_key: SecretStr | None = None
@@ -61,6 +75,17 @@ class Settings(BaseSettings):
     # The public demo never shows sanctions or adverse-media signals for real firms.
     screen_real_firms: bool = False
     cache_ttl_hours: NonNegativeFloat = 24.0
+
+    @property
+    def demo(self) -> bool:
+        """Whether the demo accounts exist: development's default, never production's."""
+        return self.environment is Environment.DEVELOPMENT if self.demo_mode is None else self.demo_mode
+
+    @model_validator(mode="after")
+    def _no_demo_in_production(self) -> Self:
+        if self.demo_mode and self.environment is Environment.PRODUCTION:
+            raise ValueError("VERIKYB_DEMO_MODE cannot be on in production: production starts clean")
+        return self
 
     @field_validator("database_url", "test_database_url")
     @classmethod

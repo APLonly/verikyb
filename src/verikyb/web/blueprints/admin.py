@@ -1,0 +1,127 @@
+"""The admin console: users. (Spend, reports and settings join it in later phases.)
+
+Admins only: anyone else gets 403 before a page is drawn, and the API refuses each call anyway.
+Creating a user or resetting a password emails a temporary password; when the email cannot go,
+the page shows the password this once, so the admin can pass it on in person. That page is never
+cached, and the password is never put in a URL, a flash message or a log.
+"""
+
+from typing import Any
+
+from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, url_for
+from flask.typing import ResponseReturnValue
+from flask_login import current_user
+
+from verikyb.accounts.models import Issued
+from verikyb.models import Persona
+from verikyb.web.api_client import ApiRejectedError
+from verikyb.web.users import require_sign_in, user_api
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+PAGE = 50
+ROLES = list(Persona)
+FIELDS = ("username", "email", "full_name", "role")  # a new user's form
+
+
+@bp.before_request
+def _admins_only() -> ResponseReturnValue | None:
+    if (refused := require_sign_in()) is not None:
+        return refused
+    if current_user.persona != Persona.ADMIN:
+        abort(403)
+    return None
+
+
+@bp.get("/")
+def index() -> ResponseReturnValue:
+    return redirect(url_for(".users"))
+
+
+@bp.get("/users")
+def users() -> str:
+    """Every account, a page at a time; the filters stay in the URL."""
+    q = request.args.get("q", "").strip()
+    role = request.args.get("role", "")
+    status = request.args.get("status", "")
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    chosen = Persona(role) if role in Persona else None
+    active = {"active": True, "inactive": False}.get(status)
+    found = user_api().accounts(q=q or None, role=chosen, active=active, offset=(page - 1) * PAGE, limit=PAGE)
+    pages = max((found.total + PAGE - 1) // PAGE, 1)
+    filters = {"q": q, "role": role if chosen else "", "status": status if active is not None else ""}
+    return render_template("admin/users.html", found=found, filters=filters, page=page, pages=pages, roles=ROLES)
+
+
+@bp.get("/users/new")
+def new_user() -> str:
+    return render_template("admin/new_user.html", form=dict.fromkeys(FIELDS, ""), error=None, roles=ROLES)
+
+
+@bp.post("/users")
+def create_user() -> ResponseReturnValue:
+    form = {name: request.form.get(name, "").strip() for name in FIELDS}
+    try:
+        issued = user_api().create_account(**form)
+    except ApiRejectedError as error:
+        return render_template("admin/new_user.html", form=form, error=error.reason, roles=ROLES), error.status_code
+    return _issued(issued, new=True)
+
+
+@bp.get("/users/<username>")
+def user(username: str) -> str:
+    api = user_api()
+    return render_template("admin/user.html", account=api.admin_account(username), events=api.account_events(username), roles=ROLES, error=None)
+
+
+@bp.post("/users/<username>")
+def change_user(username: str) -> ResponseReturnValue:
+    change = {name: request.form.get(name, "").strip() for name in ("full_name", "email", "role")}
+    return _act(username, lambda api: api.change_account(username, **change), "Saved.")
+
+
+@bp.post("/users/<username>/active")
+def set_active(username: str) -> ResponseReturnValue:
+    active = request.form.get("active") == "yes"
+    return _act(username, lambda api: api.change_account(username, active=active), "Activated: the user can sign in." if active else "Deactivated: the user is signed out and cannot sign in.")
+
+
+@bp.post("/users/<username>/reset-password")
+def reset_password(username: str) -> ResponseReturnValue:
+    try:
+        issued = user_api().reset_password(username)
+    except ApiRejectedError as error:
+        flash(f"Not done: {error.reason}", "danger")
+        return redirect(url_for(".user", username=username))
+    return _issued(issued, new=False)
+
+
+@bp.post("/users/<username>/delete")
+def delete_user(username: str) -> ResponseReturnValue:
+    """Needs the username typed again: deleting cannot be undone from the console."""
+    if request.form.get("confirm", "").strip().lower() != username.lower():
+        flash("Not deleted: type the username to confirm.", "danger")
+        return redirect(url_for(".user", username=username))
+    try:
+        user_api().delete_account(username)
+    except ApiRejectedError as error:
+        flash(f"Not deleted: {error.reason}", "danger")
+        return redirect(url_for(".user", username=username))
+    flash(f"{username} was deleted. The name stays reserved, as the audit trail uses it.", "success")
+    return redirect(url_for(".users"))
+
+
+def _act(username: str, action: Any, done: str) -> ResponseReturnValue:
+    try:
+        action(user_api())
+    except ApiRejectedError as error:
+        flash(f"Not done: {error.reason}", "danger")
+    else:
+        flash(done, "success")
+    return redirect(url_for(".user", username=username))
+
+
+def _issued(issued: Issued, *, new: bool) -> ResponseReturnValue:
+    """The outcome of a new account or a reset, with the temporary password only if no email took it."""
+    response = make_response(render_template("admin/issued.html", issued=issued, new=new))
+    response.headers["Cache-Control"] = "no-store"  # the page may hold a password
+    return response

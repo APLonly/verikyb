@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "User created" if new else "Password reset" }} · Admin · VeriKYB{% endblock %}
+
+{% block content %}
+<h1 class="h3">{{ "User created" if new else "Password reset" }}</h1>
+{% set section = "users" %}{% include "admin/_nav.html" %}
+{% set account = issued.account %}
+{% if issued.emailed %}
+  <div class="alert alert-success" role="status">
+    {{ account.full_name }} ({{ account.username }}) has been sent an email at {{ account.email }} with a temporary password.
+    They choose their own when they first sign in.
+  </div>
+{% else %}
+  <div class="alert alert-warning" role="alert">
+    <p>The email could not be sent: {{ issued.email_error }}.</p>
+    <p class="mb-2">Give {{ account.full_name }} this temporary password yourself, in person or by phone. It is shown only now,
+      and stops working on {{ account.password_expires_at.strftime("%d %B %Y") if account.password_expires_at else "its expiry date" }}.</p>
+    <p class="mb-1">Username: <code>{{ account.username }}</code></p>
+    <p class="mb-0">Temporary password: <code class="fs-5" aria-label="Temporary password">{{ issued.temporary_password }}</code></p>
+  </div>
+{% endif %}
+<a class="btn btn-outline-secondary" href="{{ url_for('admin.user', username=account.username) }}">Open {{ account.username }}</a>
+<a class="btn btn-link" href="{{ url_for('admin.users') }}">All users</a>
+{% endblock %}

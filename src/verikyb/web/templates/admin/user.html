@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, label %}
+
+{% block title %}{{ account.username }} · Admin · VeriKYB{% endblock %}
+
+{% block content %}
+<h1 class="h3">{{ account.full_name }} <span class="text-body-secondary fs-5">{{ account.username }}</span></h1>
+{% set section = "users" %}{% include "admin/_nav.html" %}
+
+<div class="row g-4">
+  <section class="col-lg-6" aria-labelledby="details-title">
+    <h2 id="details-title" class="h5">Details</h2>
+    <form method="post" action="{{ url_for('admin.change_user', username=account.username) }}">
+      {{ csrf_field() }}
+      <div class="mb-3">
+        <label class="form-label" for="full_name">Full name</label>
+        <input class="form-control" id="full_name" name="full_name" value="{{ account.full_name }}" required maxlength="200">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="email">Email</label>
+        <input class="form-control" id="email" name="email" type="email" value="{{ account.email }}" required maxlength="254">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="role">Role</label>
+        <select class="form-select" id="role" name="role" aria-describedby="role-help">
+          {% for role in roles %}<option value="{{ role }}"{{ " selected" if account.role == role }}>{{ label(role) }}</option>{% endfor %}
+        </select>
+        <div class="form-text" id="role-help">A new role signs the user out, so they start again with it.</div>
+      </div>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+  </section>
+
+  <section class="col-lg-6" aria-labelledby="access-title">
+    <h2 id="access-title" class="h5">Access</h2>
+    <dl class="row small">
+      <dt class="col-5">Status</dt>
+      <dd class="col-7">{{ "Active" if account.active else "Deactivated" }}{% if account.locked %}, locked after too many wrong passwords{% endif %}{% if account.must_change_password %}, on a temporary password{% endif %}</dd>
+      <dt class="col-5">Created</dt><dd class="col-7">{{ account.created_at.strftime("%d %b %Y") }} by {{ account.created_by }}</dd>
+      <dt class="col-5">Last sign-in</dt><dd class="col-7">{{ account.last_login_at.strftime("%d %b %Y %H:%M") ~ " UTC" if account.last_login_at else "Never" }}</dd>
+    </dl>
+    <form method="post" action="{{ url_for('admin.set_active', username=account.username) }}" class="mb-2">
+      {{ csrf_field() }}
+      {% if account.active %}
+        <input type="hidden" name="active" value="no">
+        <button type="submit" class="btn btn-outline-warning">Deactivate</button>
+        <span class="small text-body-secondary">Signs them out; they cannot sign in until activated again.</span>
+      {% else %}
+        <input type="hidden" name="active" value="yes">
+        <button type="submit" class="btn btn-outline-success">Activate</button>
+      {% endif %}
+    </form>
+    <form method="post" action="{{ url_for('admin.reset_password', username=account.username) }}" class="mb-4">
+      {{ csrf_field() }}
+      <button type="submit" class="btn btn-outline-secondary">Reset password</button>
+      <span class="small text-body-secondary">Emails a new temporary password, and lifts a lock.</span>
+    </form>
+    <details>
+      <summary class="text-danger">Delete this user</summary>
+      <form method="post" action="{{ url_for('admin.delete_user', username=account.username) }}" class="mt-2">
+        {{ csrf_field() }}
+        <label class="form-label small" for="confirm">Type <code>{{ account.username }}</code> to confirm. The name stays reserved, as the audit trail uses it.</label>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm" id="confirm" name="confirm" required autocomplete="off">
+          <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+        </div>
+      </form>
+    </details>
+  </section>
+</div>
+
+<section class="mt-4" aria-labelledby="history-title">
+  <h2 id="history-title" class="h5">History</h2>
+  <div class="table-responsive">
+    <table class="table table-sm" aria-labelledby="history-title">
+      <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">What</th><th scope="col">Details</th></tr></thead>
+      <tbody>
+        {% for event in events|reverse %}
+          <tr><td>{{ event.at[:16]|replace("T", " ") }}</td><td>{{ event.actor }}</td><td>{{ label(event.action) }}</td><td>{% for name, value in event.details.items() %}{{ label(name) }}: {{ value }}{{ "; " if not loop.last }}{% endfor %}</td></tr>
+        {% else %}
+          <tr><td colspan="4" class="text-body-secondary">Nothing recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -3,23 +3,29 @@ no model, the same answers every run. `web` is a browser on the UI; `sign_in` ma
 
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from flask.testing import FlaskClient
 from pydantic import SecretStr
 
+from verikyb.accounts.store import DEMO_USERS as DEMO_ACCOUNTS
 from verikyb.api.app import create_app as create_api
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.services import Services
 from verikyb.settings import Settings, SourceMode
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
+from verikyb.web.users import User
 
 from ..integration.conftest import ROOT, TODAY, InScope, NoGuidance, NoModel
 
+# The demo accounts as the UI holds them once signed in, for tests that render a template as one.
+DEMO_USERS = {username: User(username, role, username, is_demo=True) for username, role in DEMO_ACCOUNTS}
 WEB_SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)  # the test client speaks plain HTTP
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
 
@@ -55,6 +61,42 @@ def web(api: ApiClient) -> Iterator[FlaskClient]:
     """A browser on the UI, which talks to the real API; no one signed in."""
     with create_app(WEB_SETTINGS, api_client=api).test_client() as client:
         yield client
+
+
+def demo_account(username: str) -> dict[str, Any]:
+    """A demo account as the API answers it."""
+    role = dict(DEMO_ACCOUNTS)[username]
+    return {
+        "username": username,
+        "email": f"{username}@demo.invalid",
+        "full_name": username,
+        "role": role,
+        "active": True,
+        "is_demo": True,
+        "must_change_password": False,
+        "locked": False,
+        "auth_version": 1,
+        "created_at": "2026-12-01T00:00:00+00:00",
+        "created_by": "system",
+        "last_login_at": None,
+        "password_expires_at": None,
+    }
+
+
+def with_accounts(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[httpx.Request], httpx.Response]:
+    """A stub API's handler, with the demo accounts answered as the real API answers them: signing in
+    and the check of the session on each page. Everything else goes to `handler`."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/auth/demo-accounts":
+            return httpx.Response(200, json=[demo_account(name) for name, _ in DEMO_ACCOUNTS])
+        if path.startswith(("/auth/accounts/", "/auth/demo-sign-in/")):
+            name = path.rsplit("/", 1)[1]
+            return httpx.Response(200, json=demo_account(name)) if name in dict(DEMO_ACCOUNTS) else httpx.Response(404, json={"detail": "no account"})
+        return handler(request)
+
+    return answer
 
 
 def csrf_token(web: FlaskClient) -> str:

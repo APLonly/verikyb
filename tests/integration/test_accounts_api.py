@@ -1,0 +1,157 @@
+"""Accounts through the real API: an admin creates a user, who signs in with the emailed temporary
+password, is held to changing it, and can then work; a change to the account takes effect on its
+very next call. The API, not the UI, enforces all of it."""
+
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+
+ADMIN = {"X-User-Id": "admin-1", "X-Persona": "admin"}
+NEW = {"username": "asha", "email": "asha@example.com", "full_name": "Asha Rao", "role": "analyst"}
+OWN_PASSWORD = "a phrase only she knows"
+
+
+class Outbox:
+    """A mailer that keeps what it is asked to send."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str, str]] = []
+
+    def send(self, to: str, subject: str, body: str) -> None:
+        self.sent.append((to, subject, body))
+
+
+def _as(username: str, role: str) -> dict[str, str]:
+    return {"X-User-Id": username, "X-Persona": role}
+
+
+async def _create(http: httpx.AsyncClient, **changes: str) -> dict[str, Any]:
+    created = await http.post("/admin/accounts", headers=ADMIN, json=NEW | changes)
+    assert created.status_code == 201, created.text
+    issued: dict[str, Any] = created.json()
+    return issued
+
+
+@pytest.mark.anyio
+async def test_a_new_user_signs_in_changes_the_temporary_password_then_works(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        issued = await _create(http)
+        temporary = issued["temporary_password"]  # no email server here: the admin is given it
+        assert (issued["emailed"], issued["account"]["must_change_password"]) == (False, True)
+        assert "VERIKYB_SMTP_HOST" in issued["email_error"]
+
+        signed_in = await http.post("/auth/sign-in", json={"username": "Asha", "password": temporary})
+        held = await http.get("/requests", headers=_as("asha", "analyst"))
+        changed = await http.post("/auth/password", json={"username": "asha", "current_password": temporary, "new_password": OWN_PASSWORD})
+        working = await http.get("/requests", headers=_as("asha", "analyst"))
+
+    assert signed_in.status_code == 200
+    assert (held.status_code, held.json()["detail"]) == (403, "asha must choose a new password first")
+    assert changed.json()["must_change_password"] is False
+    assert working.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_with_an_email_server_the_password_goes_by_email_and_never_back_to_the_admin(open_api: Callable[..., Any]) -> None:
+    outbox = Outbox()
+    api = open_api(public_url="https://kyb.example.com")
+    async with api as http:
+        api.app.state.mailer = outbox
+        issued = await _create(http)
+        reset = (await http.post("/admin/accounts/asha/reset-password", headers=ADMIN)).json()
+
+    assert (issued["emailed"], issued["temporary_password"], reset["emailed"], reset["temporary_password"]) == (True, None, True, None)
+    [(to, subject, body), (_, reset_subject, reset_body)] = outbox.sent
+    assert (to, subject, reset_subject) == ("asha@example.com", "Your VeriKYB account", "Your VeriKYB password was reset")
+    assert "Sign in at https://kyb.example.com/login with:" in body
+    assert "Username: asha" in body
+    temporary = body.split("Temporary password: ")[1].split()[0]
+    assert len(temporary) == 16
+    assert temporary not in reset_body  # a reset issues a new one
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("change", "status", "detail"),
+    [
+        ({"active": False}, 401, "asha is not an active account"),
+        ({"role": "reviewer"}, 403, "asha's role is now reviewer, not analyst: sign in again"),
+    ],
+)
+async def test_a_change_to_the_account_takes_effect_on_its_next_call(open_api: Callable[..., Any], change: dict[str, Any], status: int, detail: str) -> None:
+    async with open_api() as http:
+        issued = await _create(http)
+        await http.post("/auth/password", json={"username": "asha", "current_password": issued["temporary_password"], "new_password": OWN_PASSWORD})
+        assert (await http.get("/requests", headers=_as("asha", "analyst"))).status_code == 200
+
+        await http.patch("/admin/accounts/asha", headers=ADMIN, json=change)
+        refused = await http.get("/requests", headers=_as("asha", "analyst"))
+
+    assert (refused.status_code, refused.json()["detail"]) == (status, detail)
+
+
+@pytest.mark.anyio
+async def test_a_deleted_account_is_refused_and_its_name_stays_taken(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        await _create(http)
+        deleted = await http.delete("/admin/accounts/asha", headers=ADMIN)
+        refused = await http.get("/requests", headers=_as("asha", "analyst"))
+        again = await http.post("/admin/accounts", headers=ADMIN, json=NEW | {"email": "other@example.com"})
+        listed = (await http.get("/admin/accounts", headers=ADMIN, params={"q": "asha"})).json()
+
+    assert deleted.status_code == 204
+    assert refused.status_code == 401
+    assert (again.status_code, again.json()["detail"]) == (422, "the username asha is taken (by a current or a deleted account)")
+    assert listed["total"] == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("role", ["analyst", "reviewer"])
+async def test_only_an_admin_manages_accounts(open_api: Callable[..., Any], role: str) -> None:
+    username = f"{role}-1"
+    async with open_api() as http:
+        listing = await http.get("/admin/accounts", headers=_as(username, role))
+        creating = await http.post("/admin/accounts", headers=_as(username, role), json=NEW)
+
+    assert (listing.status_code, creating.status_code) == (403, 403)
+
+
+@pytest.mark.anyio
+async def test_a_header_naming_another_role_than_the_accounts_is_refused(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        posing = await http.get("/admin/accounts", headers=_as("analyst-1", "admin"))  # an analyst claiming to be an admin
+
+    assert (posing.status_code, posing.json()["detail"]) == (403, "analyst-1's role is now analyst, not admin: sign in again")
+
+
+@pytest.mark.anyio
+async def test_the_admin_sees_each_accounts_history(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        await _create(http)
+        await http.post("/auth/sign-in", json={"username": "asha", "password": "wrong, very wrong"})
+        await http.patch("/admin/accounts/asha", headers=ADMIN, json={"full_name": "Asha R."})
+        events = (await http.get("/admin/accounts/asha/events", headers=ADMIN)).json()
+
+    assert [(e["actor"], e["action"]) for e in events] == [("admin-1", "account_created"), ("system", "sign_in_refused"), ("admin-1", "account_changed")]
+
+
+@pytest.mark.anyio
+async def test_without_demo_mode_no_demo_account_is_offered_or_signed_in(open_api: Callable[..., Any]) -> None:
+    async with open_api(demo_mode=False) as http:
+        offered = await http.get("/auth/demo-accounts")
+        refused = await http.post("/auth/demo-sign-in/analyst-1")
+
+    assert offered.json() == []
+    assert refused.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_the_assignee_filter_lists_the_active_analysts(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        await _create(http)
+        await http.patch("/admin/accounts/analyst-2", headers=ADMIN, json={"active": False})
+        analysts = (await http.get("/accounts/analysts", headers=_as("reviewer-1", "reviewer"))).json()
+
+    assert analysts == ["analyst-1", "asha"]

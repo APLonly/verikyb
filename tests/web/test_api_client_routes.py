@@ -31,6 +31,19 @@ ROUTES = {
     ("GET", "/requests/{request_id}/chat/{workspace}/{tab}"): "chat_thread",
     ("POST", "/requests/{request_id}/chat/{workspace}/{tab}"): "ask",
     ("GET", "/requests/{request_id}/chat/{workspace}/{tab}/{message_id}/answer"): "answer",
+    ("POST", "/auth/sign-in"): "sign_in",
+    ("POST", "/auth/password"): "change_password",
+    ("GET", "/auth/accounts/{username}"): "account",
+    ("GET", "/auth/demo-accounts"): "demo_accounts",
+    ("POST", "/auth/demo-sign-in/{username}"): "demo_sign_in",
+    ("GET", "/accounts/analysts"): "analysts",
+    ("GET", "/admin/accounts"): "accounts",
+    ("POST", "/admin/accounts"): "create_account",
+    ("GET", "/admin/accounts/{username}"): "admin_account",
+    ("PATCH", "/admin/accounts/{username}"): "change_account",
+    ("DELETE", "/admin/accounts/{username}"): "delete_account",
+    ("GET", "/admin/accounts/{username}/events"): "account_events",
+    ("POST", "/admin/accounts/{username}/reset-password"): "reset_password",
 }
 
 

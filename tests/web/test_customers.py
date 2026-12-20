@@ -29,10 +29,9 @@ from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.charts import figures_chart, ratios_chart
-from verikyb.web.users import DEMO_USERS
 
 from ..integration.conftest import TODAY, InScope, NoGuidance, NoModel
-from .conftest import TOKEN, WEB_SETTINGS, finished, sign_in
+from .conftest import DEMO_USERS, TOKEN, WEB_SETTINGS, finished, sign_in, with_accounts
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -325,7 +324,7 @@ def jumbled() -> FlaskClient:
             return httpx.Response(404, json={"detail": "not in this stub"})
         return httpx.Response(200, content=detail.model_dump_json(), headers={"content-type": "application/json"})
 
-    client = create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(serve)))).test_client()
+    client = create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(serve))))).test_client()
     return sign_in(client, "reviewer-1")
 
 

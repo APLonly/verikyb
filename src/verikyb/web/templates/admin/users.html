@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import label %}
+
+{% block title %}Users · Admin · VeriKYB{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h3 mb-0">Admin console</h1>
+  <a class="btn btn-primary" href="{{ url_for('admin.new_user') }}">New user</a>
+</div>
+{% set section = "users" %}{% include "admin/_nav.html" %}
+
+<form class="row g-2 align-items-end mb-3" method="get" action="{{ url_for('admin.users') }}" role="search" aria-label="Filter users">
+  <div class="col-sm-5">
+    <label class="form-label" for="q">Search</label>
+    <input class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="Username, name or email" maxlength="200">
+  </div>
+  <div class="col-sm-3">
+    <label class="form-label" for="role">Role</label>
+    <select class="form-select" id="role" name="role">
+      <option value="">Any role</option>
+      {% for role in roles %}<option value="{{ role }}"{{ " selected" if filters.role == role }}>{{ label(role) }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-2">
+    <label class="form-label" for="status">Status</label>
+    <select class="form-select" id="status" name="status">
+      <option value="">Any</option>
+      <option value="active"{{ " selected" if filters.status == "active" }}>Active</option>
+      <option value="inactive"{{ " selected" if filters.status == "inactive" }}>Deactivated</option>
+    </select>
+  </div>
+  <div class="col-sm-2 d-grid"><button class="btn btn-outline-secondary" type="submit">Filter</button></div>
+</form>
+
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <caption>{{ found.total }} user{{ "" if found.total == 1 else "s" }}{% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}</caption>
+    <thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th></tr></thead>
+    <tbody>
+      {% for account in found.accounts %}
+        <tr>
+          <td><a href="{{ url_for('admin.user', username=account.username) }}">{{ account.username }}</a>{% if account.is_demo %} <span class="badge text-bg-secondary">demo</span>{% endif %}</td>
+          <td>{{ account.full_name }}</td>
+          <td>{{ account.email }}</td>
+          <td>{{ label(account.role) }}</td>
+          <td>
+            {% if not account.active %}<span class="badge text-bg-secondary">Deactivated</span>
+            {% elif account.locked %}<span class="badge text-bg-warning">Locked</span>
+            {% elif account.must_change_password %}<span class="badge text-bg-info">Temporary password</span>
+            {% else %}<span class="badge text-bg-success">Active</span>{% endif %}
+          </td>
+          <td>{{ account.last_login_at.strftime("%d %b %Y %H:%M") ~ " UTC" if account.last_login_at else "Never" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No user matches these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+  <nav aria-label="Pages of users">
+    <ul class="pagination">
+      {% for number in range(1, pages + 1) %}
+        <li class="page-item{{ ' active' if number == page }}"><a class="page-link" href="{{ url_for('admin.users', page=number, **filters) }}"{{ ' aria-current="page"' if number == page }}>{{ number }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+{% endif %}
+{% endblock %}

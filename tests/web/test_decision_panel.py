@@ -18,9 +18,8 @@ from verikyb.reports.render import report_view
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.due_diligence import TABS
-from verikyb.web.users import DEMO_USERS
 
-from .conftest import WEB_SETTINGS, csrf_token, finished, sign_in
+from .conftest import DEMO_USERS, WEB_SETTINGS, csrf_token, finished, sign_in
 from .export_cases import CASES, ExportedCase
 
 QUESTIONNAIRE = load_questionnaire(CASES.parents[2] / "config")

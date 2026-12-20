@@ -19,6 +19,7 @@ import httpx
 from flask import current_app
 from pydantic import TypeAdapter
 
+from verikyb.accounts.models import Account, AccountList, Issued
 from verikyb.api.schemas import ChatThread, HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
@@ -29,6 +30,7 @@ from verikyb.settings import Settings
 EXTENSION_KEY = "verikyb_api"
 QUESTIONS: TypeAdapter[list[QuestionView]] = TypeAdapter(list[QuestionView])  # a list is not a model class
 AUDIT_EVENTS: TypeAdapter[list[AuditEvent]] = TypeAdapter(list[AuditEvent])
+ACCOUNTS: TypeAdapter[list[Account]] = TypeAdapter(list[Account])
 Document = tuple[str, bytes]  # file name, content
 
 
@@ -166,6 +168,60 @@ class ApiClient:
 
     def retry(self, request_id: str) -> RequestDetail:
         return self._detail("POST", _path("requests", request_id, "retry"))
+
+    # Accounts: signing in (nobody is acting yet), then the admin's console
+
+    def sign_in(self, username: str, password: str) -> Account:
+        return Account.model_validate_json(self._call("POST", "/auth/sign-in", json={"username": username, "password": password}).content)
+
+    def change_password(self, username: str, current_password: str, new_password: str) -> Account:
+        form = {"username": username, "current_password": current_password, "new_password": new_password}
+        return Account.model_validate_json(self._call("POST", "/auth/password", json=form).content)
+
+    def account(self, username: str) -> Account | None:
+        """The account as it is now, or None if there is none (deleted, or never was)."""
+        try:
+            return Account.model_validate_json(self._call("GET", _path("auth", "accounts", username)).content)
+        except ApiRejectedError as error:
+            if error.status_code == 404:
+                return None
+            raise
+
+    def analysts(self) -> list[str]:
+        names: list[str] = self._call("GET", "/accounts/analysts").json()
+        return names
+
+    def demo_accounts(self) -> list[Account]:
+        return ACCOUNTS.validate_json(self._call("GET", "/auth/demo-accounts").content)
+
+    def demo_sign_in(self, username: str) -> Account:
+        return Account.model_validate_json(self._call("POST", _path("auth", "demo-sign-in", username)).content)
+
+    def accounts(self, *, q: str | None = None, role: Persona | None = None, active: bool | None = None, offset: int = 0, limit: int = 50) -> AccountList:
+        params: dict[str, str | int] = {"offset": offset, "limit": limit} | {name: value for name, value in (("q", q), ("role", role)) if value}
+        if active is not None:
+            params["active"] = "true" if active else "false"
+        return AccountList.model_validate_json(self._call("GET", "/admin/accounts", params=params).content)
+
+    def create_account(self, username: str, email: str, full_name: str, role: Persona | str) -> Issued:
+        form = {"username": username, "email": email, "full_name": full_name, "role": role}
+        return Issued.model_validate_json(self._call("POST", "/admin/accounts", json=form).content)
+
+    def admin_account(self, username: str) -> Account:
+        return Account.model_validate_json(self._call("GET", _path("admin", "accounts", username)).content)
+
+    def account_events(self, username: str) -> list[dict[str, Any]]:
+        events: list[dict[str, Any]] = self._call("GET", _path("admin", "accounts", username, "events")).json()
+        return events
+
+    def change_account(self, username: str, **change: Any) -> Account:
+        return Account.model_validate_json(self._call("PATCH", _path("admin", "accounts", username), json=change).content)
+
+    def reset_password(self, username: str) -> Issued:
+        return Issued.model_validate_json(self._call("POST", _path("admin", "accounts", username, "reset-password")).content)
+
+    def delete_account(self, username: str) -> None:
+        self._call("DELETE", _path("admin", "accounts", username))
 
     # The calls
 

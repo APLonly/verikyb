@@ -7,18 +7,36 @@
 <section class="card mx-auto login" aria-labelledby="login-title">
   <div class="card-body">
     <h1 id="login-title" class="h4">Sign in</h1>
-    <p class="text-body-secondary">Demo mode: pick a user to act as. Analysts create requests and correct the
-      questionnaire; reviewers clear flags and decide. The API checks every action, whatever this page shows.</p>
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" action="{{ url_for('auth.sign_in') }}" class="d-grid gap-2">
+    <form method="post" action="{{ url_for('auth.sign_in') }}">
       {{ csrf_field() }}
       <input type="hidden" name="next" value="{{ next }}">
-      {% for user in demo_users %}
-        <button type="submit" class="btn btn-outline-primary text-start" name="user_id" value="{{ user.id }}">
-          {{ user.id }} <span class="text-body-secondary">({{ user.persona }})</span>
-        </button>
-      {% endfor %}
+      <div class="mb-3">
+        <label class="form-label" for="username">Username</label>
+        <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Sign in</button>
     </form>
+    <p class="small text-body-secondary mt-3 mb-0">No account, or locked out? Ask your VeriKYB admin: they create accounts and send new passwords.</p>
+    {% if demo_accounts %}
+      <hr>
+      <h2 class="h6">Demo mode</h2>
+      <p class="small text-body-secondary">Or act as a demo user. Analysts create requests and correct the questionnaire;
+        reviewers clear flags and decide. The API checks every action, whatever this page shows.</p>
+      <form method="post" action="{{ url_for('auth.sign_in') }}" class="d-grid gap-2">
+        {{ csrf_field() }}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for account in demo_accounts %}
+          <button type="submit" class="btn btn-outline-primary text-start" name="user_id" value="{{ account.username }}">
+            {{ account.username }} <span class="text-body-secondary">({{ account.role }})</span>
+          </button>
+        {% endfor %}
+      </form>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

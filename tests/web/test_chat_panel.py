@@ -24,7 +24,7 @@ from verikyb.web.app import create_app
 
 from ..integration.conftest import TODAY, InScope, NoGuidance
 from ..integration.test_chat_api import Streaming
-from .conftest import WEB_SETTINGS, csrf_token, finished, sign_in
+from .conftest import WEB_SETTINGS, csrf_token, finished, sign_in, with_accounts
 from .test_customers import _case
 
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")
@@ -184,7 +184,7 @@ def test_without_the_chat_the_tab_still_shows() -> None:
             return httpx.Response(200, content=detail.model_dump_json(), headers={"content-type": "application/json"})
         raise httpx.ConnectError("refused", request=request)
 
-    stubbed = create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(serve)))).test_client()
+    stubbed = create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(serve))))).test_client()
     page = sign_in(stubbed, "reviewer-1").get("/customers/KYB-01/risks")
 
     assert page.status_code == 200

@@ -10,12 +10,12 @@ from flask import Flask, current_app, render_template
 from flask.typing import ResponseReturnValue
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from jinja2 import ChoiceLoader, PackageLoader, PrefixLoader, StrictUndefined
-from werkzeug.exceptions import NotFound, RequestEntityTooLarge
+from werkzeug.exceptions import Forbidden, NotFound, RequestEntityTooLarge
 
 from verikyb.api.auth import TOKEN_NEEDED
 from verikyb.settings import Settings, get_settings
 from verikyb.web.api_client import EXTENSION_KEY, ApiClient, ApiRejectedError, ApiUnavailableError
-from verikyb.web.blueprints import auth, chat, customers, due_diligence, home
+from verikyb.web.blueprints import admin, auth, chat, customers, due_diligence, home
 from verikyb.web.users import login_manager
 
 SETTINGS_KEY = "verikyb_settings"
@@ -47,13 +47,14 @@ def create_app(settings: Settings | None = None, *, api_client: ApiClient | None
     app.extensions[EXTENSION_KEY] = api_client or ApiClient.from_settings(settings)
     CSRFProtect(app)  # every POST, PUT, PATCH and DELETE needs the token, as a form field or the X-CSRFToken header
     login_manager.init_app(app)
-    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp, chat.bp):
+    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp, chat.bp, admin.bp):
         app.register_blueprint(blueprint)
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(ApiUnavailableError, _api_unavailable)
     app.register_error_handler(ApiRejectedError, _api_rejected)
     app.register_error_handler(RequestEntityTooLarge, _too_large)
     app.register_error_handler(NotFound, _not_found)
+    app.register_error_handler(Forbidden, _forbidden)
     return app
 
 
@@ -93,6 +94,10 @@ def _api_rejected(error: ApiRejectedError) -> ResponseReturnValue:
 def _too_large(_: RequestEntityTooLarge) -> ResponseReturnValue:
     limit = current_app.config
     return _error("Upload too large", f"Send up to {limit['MAX_DOCUMENTS']} documents of up to {limit['MAX_UPLOAD_MB']:g} MB each. Go back and choose fewer or smaller files.", 413)
+
+
+def _forbidden(_: Forbidden) -> ResponseReturnValue:
+    return _error("Not allowed", "Your role does not open this page. Ask an admin if you need it.", 403)
 
 
 def _not_found(_: NotFound) -> ResponseReturnValue:
