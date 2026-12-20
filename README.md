@@ -46,9 +46,15 @@ It is a portfolio project, not legal or compliance advice. Every company, person
 - [uv](https://docs.astral.sh/uv/). It downloads Python 3.14 and creates the virtual environment.
 - GNU make. On Windows: `winget install ezwinports.make`, then run make from Git Bash. No make? See
   [Without make](#without-make).
-- Postgres 16 or later, with the pgvector extension available: a server on your machine for
-  development and the tests, and any hosted one (Supabase, Azure, Neon) for production. A user
-  that may create databases: the tests make a throwaway one on each run.
+- Postgres 16 or later, with the pgvector extension, version 0.8 or later: a server on your machine
+  for development and the tests, and any hosted one (Supabase, Azure, Neon) for production. A user
+  that may create databases: the tests make a throwaway one on each run. Hosted Postgres usually
+  has pgvector; on Linux and macOS it is a package (`postgresql-16-pgvector`, `brew install
+  pgvector`). The Windows installer lacks it: build it once with Visual Studio Build Tools (the
+  "Desktop development with C++" workload), in an "x64 Native Tools Command Prompt" run as
+  administrator, with `set "PGROOT=C:\Program Files\PostgreSQL\18"`, then
+  `nmake /F Makefile.win` and `nmake /F Makefile.win install` in a clone of
+  [pgvector](https://github.com/pgvector/pgvector).
 - About 1.5 GB of disk and a network connection the first time. The first run downloads about
   870 MB of local models (search, reranking and the prompt-injection classifier) into
   `data/models/`.

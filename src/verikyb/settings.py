@@ -23,6 +23,7 @@ class Environment(StrEnum):
 
 
 POSTGRES_SCHEMES = ("postgresql", "postgres", "postgresql+psycopg")
+ENVIRONMENT_NAMES = {"dev": Environment.DEVELOPMENT, "prod": Environment.PRODUCTION}  # short forms accepted
 
 
 class Settings(BaseSettings):
@@ -86,6 +87,16 @@ class Settings(BaseSettings):
         if self.demo_mode and self.environment is Environment.PRODUCTION:
             raise ValueError("VERIKYB_DEMO_MODE cannot be on in production: production starts clean")
         return self
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def _environment_names(cls, value: object) -> object:
+        """The short forms people write too: "dev" and "prod", in any case. Anything else is
+        refused, naming the values allowed."""
+        if isinstance(value, str):
+            name = value.strip().lower()
+            return ENVIRONMENT_NAMES.get(name, name)
+        return value
 
     @field_validator("database_url", "test_database_url")
     @classmethod

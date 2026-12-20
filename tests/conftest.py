@@ -17,7 +17,7 @@ import pytest
 import tldextract
 from dotenv import dotenv_values
 from pydantic import SecretStr
-from sqlalchemy import inspect, text
+from sqlalchemy import text
 
 from verikyb.accounts import passwords
 from verikyb.accounts.store import AccountStore
@@ -83,16 +83,36 @@ def db_engine() -> Any:
     engine.dispose()
 
 
+EMPTIED = ("audit_events", "chat_messages", "account_events", "llm_calls", "model_prices", "settings", "request_summaries", "admin_events", "policy_chunks", "evidence_vectors", *CHECKPOINT_TABLES)
+_demo_users: dict[str, str] = {}  # the users table's checksum just after the demo accounts were made
+
+
 @pytest.fixture(autouse=True)
 def _empty_tables(db_engine: Any) -> None:
-    """Every test starts on empty tables: no request, audit event, message, checkpoint or account
-    left by another, and the five demo accounts as development has them. (The marker of the
-    database's environment stays.)"""
-    present = set(inspect(db_engine).get_table_names())
-    tables = [name for name in ("audit_events", "chat_messages", "users", "account_events", "llm_calls", "model_prices", "settings", "request_summaries", "admin_events", *CHECKPOINT_TABLES) if name in present]
-    with db_engine.begin() as connection:
-        connection.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY"))
-    AccountStore(db_engine).ensure_demo_users()
+    """Every test starts on empty tables: no request, audit event, message, checkpoint, price or
+    passage left by another, and exactly the five demo accounts as development has them. (The
+    marker of the database's environment stays.)
+
+    Only what a test changed is put back, as most tests write no table at all: one query finds the
+    tables that have rows (and which exist yet: LangGraph makes its own on first use), and compares
+    the users table with its checksum after seeding. Emptying every table before every test cost
+    about 0.2 seconds a test, minutes over the suite."""
+    with db_engine.connect() as connection:
+        present = set(connection.execute(text("SELECT name FROM unnest(CAST(:names AS text[])) AS name WHERE to_regclass(name) IS NOT NULL"), {"names": list(EMPTIED)}).scalars())
+        checks = [f"SELECT '{name}' WHERE EXISTS (SELECT 1 FROM {name})" for name in EMPTIED if name in present]
+        written = set(connection.execute(text(" UNION ALL ".join(checks))).scalars()) if checks else set()
+        users = connection.execute(text(USERS_CHECKSUM)).scalar_one()
+    users_changed = users != _demo_users.get("checksum")
+    if written or users_changed:
+        with db_engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE {', '.join(sorted(written | ({'users'} if users_changed else set())))} RESTART IDENTITY"))
+    if users_changed:
+        AccountStore(db_engine).ensure_demo_users()
+        with db_engine.connect() as connection:
+            _demo_users["checksum"] = connection.execute(text(USERS_CHECKSUM)).scalar_one()
+
+
+USERS_CHECKSUM = "SELECT md5(coalesce(string_agg(u::text, '|' ORDER BY u.id), '')) FROM users u"
 
 
 def _refuse_beyond_loopback(host: Any, action: str) -> None:

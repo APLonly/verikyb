@@ -134,3 +134,13 @@ def test_the_db_command_refuses_a_database_of_another_environment(fresh: Engine,
 
     assert cli.main(["db", "upgrade"]) == 1
     assert "belongs to production" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("written", "environment"), [("dev", DEV), ("Development", DEV), (" prod ", PROD), ("PRODUCTION", PROD)])
+def test_the_environment_takes_its_short_forms_in_any_case(written: str, environment: Environment) -> None:
+    assert Settings(environment=written).environment is environment  # type: ignore[arg-type]
+
+
+def test_an_unknown_environment_is_refused_naming_the_allowed_values() -> None:
+    with pytest.raises(ValidationError, match="'development' or 'production'"):
+        Settings(environment="staging")  # type: ignore[arg-type]

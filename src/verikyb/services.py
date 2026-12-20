@@ -98,7 +98,7 @@ class Services:
         first search."""
         if self.policy_search is None:
             chunks = load_policy_chunks(load_policy_corpus(self.settings.config_dir), root=Path())
-            self.policy_search = PolicyIndex(chunks, self.encoders)
+            self.policy_search = PolicyIndex(chunks, self.encoders, self.engine)
         return self.policy_search
 
     @property
@@ -106,7 +106,7 @@ class Services:
         """The chat's search over each request's evidence, within the open tab's scope; records are
         embedded as searches first need them."""
         if self.evidence_search is None:
-            self.evidence_search = EvidenceIndex(self.encoders)
+            self.evidence_search = EvidenceIndex(self.encoders, self.engine)
         return self.evidence_search
 
     @property
