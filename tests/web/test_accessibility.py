@@ -71,7 +71,7 @@ def test_the_admin_console_and_the_password_page_are_usable(web: FlaskClient) ->
     issued = web.post("/admin/users", data=form | {"csrf_token": csrf_token(web)}).text  # the temporary password, shown once
     refused = web.post("/admin/users", data=form | {"csrf_token": csrf_token(web)}).text  # the form again, with the reason
 
-    pages = {path: web.get(path).text for path in ("/admin/users", "/admin/users?role=reviewer&q=nobody", "/admin/users/new", "/admin/users/asha", "/account/password")}
+    pages = {path: web.get(path).text for path in ("/admin/users", "/admin/users?role=reviewer&q=nobody", "/admin/users/new", "/admin/users/asha", "/admin/spend", "/account/password")}
     problems = {path: page_problems(html) for path, html in pages.items() | {"issued": issued, "refused": refused}.items()}
 
     assert {path: found for path, found in problems.items() if found} == {}

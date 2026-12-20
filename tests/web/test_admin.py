@@ -6,7 +6,9 @@ import re
 
 import pytest
 from flask.testing import FlaskClient
+from sqlalchemy import Engine
 
+from verikyb.observability.spend import SPEND, Call, SpendContext, SpendLedger
 from verikyb.web.api_client import ApiClient
 
 from .conftest import TOKEN, csrf_token, sign_in
@@ -142,3 +144,55 @@ def test_every_admin_form_carries_a_csrf_token(admin: FlaskClient) -> None:
 
     assert len(forms) >= 5
     assert all(TOKEN.search(form) for form in forms)
+
+
+# What the models cost
+
+
+def _spent(db_engine: Engine, user: str = "analyst-1", tokens: tuple[int | None, int | None] = (2_000_000, 1_000_000)) -> None:
+    token = SPEND.set(SpendContext(user, "pipeline", "KYB-01"))
+    try:
+        SpendLedger(db_engine).record(Call("extraction", "openai/gpt-oss-20b", tokens[0], tokens[1], None, streamed=False, seconds=1.0))
+    finally:
+        SPEND.reset(token)
+
+
+def test_the_spend_page_shows_tokens_and_says_which_models_need_a_price(admin: FlaskClient, db_engine: Engine) -> None:
+    _spent(db_engine)
+
+    page = admin.get("/admin/spend").text
+
+    assert "1 model call, 3,000,000 tokens" in page
+    assert "+ 1 unpriced" in page
+    assert "These models were called but have no price" in page
+    assert "openai/gpt-oss-20b" in page
+    assert 'data-kind="spend"' in page
+
+
+def test_a_price_set_on_the_page_prices_the_calls_made_since_its_day(admin: FlaskClient, db_engine: Engine) -> None:
+    _spent(db_engine)
+
+    saved = admin.post("/admin/prices", data={"model": "openai/gpt-oss-20b", "input": "0.10", "output": "0.50", "effective_from": "2026-01-01", "csrf_token": csrf_token(admin)}, follow_redirects=True)
+
+    assert "Price saved for openai/gpt-oss-20b." in saved.text
+    assert "$0.70" in saved.text  # 2M in at $0.10, 1M out at $0.50
+    assert "These models were called but have no price" not in saved.text
+
+
+@pytest.mark.parametrize(("form", "message"), [({"input": "cheap", "output": "1"}, "give both prices as numbers"), ({"input": "-1", "output": "1"}, "a price cannot be negative")])
+def test_a_price_that_cannot_be_saved_says_why(admin: FlaskClient, form: dict[str, str], message: str) -> None:
+    refused = admin.post("/admin/prices", data={"model": "m", "effective_from": "", **form, "csrf_token": csrf_token(admin)}, follow_redirects=True)
+
+    assert f"Not saved: {message}" in refused.text
+
+
+@pytest.mark.parametrize("days", ["7", "90", "12345"])
+def test_the_period_is_one_of_those_offered(admin: FlaskClient, days: str) -> None:
+    page = admin.get(f"/admin/spend?days={days}").text
+
+    shown = days if days in ("7", "90") else "30"
+    assert f'<option value="{shown}" selected>' in page
+
+
+def test_only_an_admin_sees_the_spend(web: FlaskClient) -> None:
+    assert sign_in(web, "reviewer-1").get("/admin/spend").status_code == 403

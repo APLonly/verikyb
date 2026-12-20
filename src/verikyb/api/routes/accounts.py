@@ -14,9 +14,10 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from verikyb.accounts.mailer import EmailNotSentError, Mailer, password_email
 from verikyb.accounts.models import Account, AccountChange, AccountList, Issued, NewAccount, PasswordChange, SignIn
 from verikyb.accounts.store import AccountError, AccountNotFoundError, AccountStore, IssuedPassword, SignInRefusedError
-from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, SettingsDep
+from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, SettingsDep, SpendDep
 from verikyb.api.schemas import ErrorResponse
 from verikyb.models import Persona
+from verikyb.observability.spend import NewPrice, Price, SpendReport
 from verikyb.settings import Settings
 
 router = APIRouter(tags=["accounts"])  # signing in: nobody is acting yet
@@ -144,6 +145,27 @@ def reset_password(actor: Admin, username: str, accounts: AccountsDep, mailer: M
 def delete_account(actor: Admin, username: str, accounts: AccountsDep) -> Response:
     _found(lambda: accounts.delete(username, by=actor.user_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# What the models cost
+
+
+@admin.get("/admin/spend", response_model=SpendReport, summary="Model spend: today, this month, the period, and by day, model, user, request and purpose")
+def spend(_: Admin, ledger: SpendDep, days: Annotated[int, Query(ge=1, le=366)] = 30) -> SpendReport:
+    return ledger.report(days)
+
+
+@admin.get("/admin/prices", response_model=list[Price], summary="Each model's price in force now")
+def prices(_: Admin, ledger: SpendDep) -> list[Price]:
+    return ledger.prices()
+
+
+@admin.post("/admin/prices", response_model=Price, status_code=status.HTTP_201_CREATED, responses=BROKEN_RULE, summary="Set a model's price, from a day or from now")
+def set_price(actor: Admin, price: NewPrice, ledger: SpendDep) -> Price:
+    try:
+        return ledger.set_price(price, by=actor.user_id)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
 
 
 def _found[T](action: Callable[[], T]) -> T:

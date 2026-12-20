@@ -24,6 +24,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import aclosing, suppress
 from datetime import UTC, datetime
 from typing import Any
 
@@ -38,6 +39,7 @@ from verikyb.guardrails.output_checks import cited_ids
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask, StreamingLLM
 from verikyb.llm.prompts import load_prompt
 from verikyb.models import ChatMessage, ChatRole, Evidence
+from verikyb.observability.spend import SPEND, SpendContext
 from verikyb.rag.evidence_index import EvidenceSearch, EvidenceSearchUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -98,15 +100,20 @@ class ChatAssistant:
             found = await self._found(question.content, scope) if scope else []
             text = ""
             if found:
+                spend = SPEND.set(SpendContext(question.user_id, "chat", question.request_id))  # the answer is charged to whoever asked
                 try:
                     if self._llm is None:
                         raise LLMUnavailableError("no chat model that streams is configured")
-                    async for piece in self._llm.stream(ModelTask.CHAT, self._messages(question, content, found)):
-                        text += piece
-                        yield piece
+                    async with aclosing(self._llm.stream(ModelTask.CHAT, self._messages(question, content, found))) as pieces:  # closed here, while charged to the asker
+                        async for piece in pieces:
+                            text += piece
+                            yield piece
                 except LLMUnavailableError as error:
                     logger.warning("no chat model answered %s: %s", question.message_id, error)
                     text = _closest(found)
+                finally:
+                    with suppress(ValueError):  # a reader in another context: the variable dies with it
+                        SPEND.reset(spend)
             cited = cited_ids(text)
             outside = [i for i in cited if i not in {e.evidence_id for e in scope}]
             if outside:

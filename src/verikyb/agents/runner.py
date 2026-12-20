@@ -30,6 +30,7 @@ from verikyb.db.checkpoints import open_checkpointer
 from verikyb.llm.gateway import LLM, LLMGateway
 from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
 from verikyb.observability.costs import RUN_USAGE, RunUsage
+from verikyb.observability.spend import SPEND, SpendContext, SpendLedger
 from verikyb.observability.tracing import span
 from verikyb.services import Services
 from verikyb.settings import Settings
@@ -206,6 +207,8 @@ class Pipeline:
         budget = self.deps.thresholds.budgets
         usage = RunUsage(budget)
         token = RUN_USAGE.set(usage)
+        created = self.deps.audit.created_request(request_id)
+        spend = SPEND.set(SpendContext(created.created_by if created else "agents", "pipeline", request_id))  # the run's calls are charged to the request's analyst
         try:
             with span("kyb-run", "agent", {"langfuse.session.id": request_id, "langfuse.trace.name": "kyb-run", "langfuse.trace.metadata.request_id": request_id}):
                 async with asyncio.timeout(budget.run_seconds):
@@ -223,6 +226,7 @@ class Pipeline:
             self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=step, reason=f"{type(error).__name__}: {error}")
         finally:
             RUN_USAGE.reset(token)
+            SPEND.reset(spend)
             if recorded:
                 self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_usage", new_value=json.dumps(usage.summary()))
 
@@ -249,7 +253,7 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
         saver = stack.enter_context(open_checkpointer(services.settings, checkpoint_serializer()))
         deps = Deps(
             tools=toolbox,
-            llm=llm or LLMGateway.from_file(config / "models.yaml", services.pii),
+            llm=llm or LLMGateway.from_file(config / "models.yaml", services.pii, SpendLedger(services.engine)),
             news=news,
             audit=audit,
             thresholds=services.thresholds,
