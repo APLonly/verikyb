@@ -33,6 +33,10 @@ It is a portfolio project, not legal or compliance advice. Every company, person
   emailed a temporary password), and see what the models cost: every call is recorded, by day,
   model, user and request, priced from the provider's price list. They also set how many tokens one
   run may use: each model call is checked against it before it is sent.
+- **A shared library.** Admins upload policies and guidance (PDF, Markdown or text); the agents and
+  the chat search them beside the internal policy, FATF and RBI guidance, for the jurisdictions
+  each applies to, and everyone signed in can read them. Each passage is screened for prompt
+  injection before it can reach a model.
 - **Reports and exports.** Requests by status, decision and risk tier, turnaround, overrides,
   each analyst's and reviewer's work, and spend per request; every request as CSV, and every chat
   question with its answer as JSON Lines, for QA and model training.
@@ -214,6 +218,8 @@ flowchart LR
 | Report PDF | GET | `/due-diligence/KYB-01/report.pdf` | The report as a PDF, named with `-draft` until a decision is submitted |
 | Customers | GET | `/customers/` | One customer per request, newest first, searched by name, company number or request ID |
 | A customer | GET | `/customers/KYB-01` | Redirects to its summary tab |
+| Library | GET | `/library/` | The documents admins uploaded for the agents and the chat to search, with whether each is indexed; everyone signed in reads and downloads them, admins also upload, index again and delete |
+| A library document | GET | `/library/<document_id>/file` | The document's file, always as an attachment |
 | Admin console | GET | `/admin/` | Redirects to its users; admins only |
 | Users | GET | `/admin/users` | Every account, filtered by search, role and status, 50 to a page |
 | New user | GET | `/admin/users/new` | Full name, email, username and role; the user is emailed a temporary password |
@@ -276,6 +282,9 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 | POST | `/chat/<workspace>/KYB-01/<tab>` | Asks the chat beside a tab (`<workspace>` is `due-diligence` or `customer`) |
 | GET | `/chat/<workspace>/KYB-01/<tab>/<message_id>` | The bubble an answer streams into, which *Try again* puts back in the page |
 | GET | `/chat/<workspace>/KYB-01/<tab>/<message_id>/answer` | The answer, streamed as server-sent events |
+| POST | `/library/` | An admin uploads a document (PDF, Markdown or text), indexed in the background |
+| POST | `/library/<document_id>/reindex` | An admin indexes a document again |
+| POST | `/library/<document_id>/delete` | An admin takes a document out of the library and of search, once confirmed |
 | POST | `/admin/users` | Creates a user and emails the temporary password, or shows it once if no email could go |
 | POST | `/admin/users/<username>` | Saves the user's name, email and role (a new role signs them out) |
 | POST | `/admin/users/<username>/active` | Deactivates the user (signed out at once) or activates them |
@@ -315,6 +324,7 @@ Not run yet.
 | `src/verikyb/models/` | Pydantic domain schemas shared by agents, API, UI and evals |
 | `src/verikyb/settings.py` | Runtime settings, read only from environment variables |
 | `src/verikyb/db/` | Postgres: the tables, their migrations (`verikyb db upgrade`), the environment check, the pipeline's checkpoints |
+| `src/verikyb/library.py` | The shared library: upload checks, background indexing with injection screening, deletion |
 | `src/verikyb/accounts/` | Users: passwords (scrypt hashes), sign-in and lock-out, the admin's changes, the temporary-password email |
 | `src/verikyb/config.py` | Loads the YAML config and checks it at start |
 | `src/verikyb/agents/` | The LangGraph pipeline, its steps, the screening agent and the critic |

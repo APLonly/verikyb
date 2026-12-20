@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+
+{% block title %}Library · VeriKYB{% endblock %}
+
+{% macro size(n) %}{{ "{:,.1f} MB".format(n / 1048576) if n >= 1048576 else "{:,} KB".format((n / 1024) | round | int) }}{% endmacro %}
+
+{% block content %}
+<h1 class="h3">Library</h1>
+<p class="text-body-secondary">Policies and guidance the agents and the chat search beside the internal policy, FATF and RBI guidance,
+  for the jurisdictions each applies to. Everyone signed in can read them.</p>
+
+{% set admin = current_user.persona == "admin" %}
+{% if admin %}
+  <section class="card mb-4" aria-labelledby="upload-title">
+    <div class="card-body">
+      <h2 class="h5" id="upload-title">Upload a document</h2>
+      <form method="post" action="{{ url_for('library.upload') }}" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="file">File</label>
+            <input class="form-control" id="file" name="file" type="file" accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain" required aria-describedby="file-help">
+            <div class="form-text" id="file-help">PDF, Markdown or text. Each passage is checked for text written to steer the models; any sentence that is, is kept out of search.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="title">Title</label>
+            <input class="form-control" id="title" name="title" maxlength="300" placeholder="The file's name, if left empty">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="description">What it is</label>
+            <textarea class="form-control" id="description" name="description" rows="2" maxlength="2000"></textarea>
+          </div>
+          <fieldset class="col-md-6">
+            <legend class="form-label fs-6">Applies to</legend>
+            {% for code, name in jurisdictions.items() %}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="jurisdictions" id="jurisdiction-{{ code }}" value="{{ code }}"{{ " checked" if code == "GB" }}>
+                <label class="form-check-label" for="jurisdiction-{{ code }}">{{ name }}</label>
+              </div>
+            {% endfor %}
+          </fieldset>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Upload</button>
+      </form>
+    </div>
+  </section>
+{% endif %}
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <caption>{{ documents | length }} document{{ "" if documents | length == 1 else "s" }} in the library, newest first.</caption>
+    <thead><tr><th scope="col">Document</th><th scope="col">Applies to</th><th scope="col">Uploaded</th><th scope="col">Search</th>{% if admin %}<th scope="col">Manage</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for document in documents %}
+        <tr>
+          <td>
+            <a href="{{ url_for('library.download', document_id=document.document_id) }}" download>{{ document.title }}</a>
+            <div class="small text-body-secondary">{{ document.filename }}, {{ size(document.size_bytes) }}{% if document.description %}: {{ document.description }}{% endif %}</div>
+          </td>
+          <td class="small">{{ document.jurisdictions | map("replace", "international", "Everywhere") | join(", ") }}</td>
+          <td class="small">{{ document.uploaded_at.strftime("%d %b %Y") }} by {{ document.uploaded_by }}</td>
+          <td class="small">
+            {% if document.status == "indexed" %}<span class="badge text-bg-success">Indexed</span> {{ document.passages }} passage{{ "" if document.passages == 1 else "s" }}
+            {% elif document.status == "indexing" %}<span class="badge text-bg-info">Indexing</span>
+            {% else %}<span class="badge text-bg-danger">Failed</span>{% if admin %} {{ document.error }}{% endif %}{% endif %}
+            {% if document.held_back %}<div class="text-warning-emphasis">{{ document.held_back }} sentence{{ "" if document.held_back == 1 else "s" }} kept out of search: written to steer the models{% if admin and document.held_back_example %} ("{{ document.held_back_example }}"){% endif %}.</div>{% endif %}
+            {% if admin and document.notes %}<div class="text-body-secondary">Not checked: {{ document.notes | join("; ") }}.</div>{% endif %}
+          </td>
+          {% if admin %}
+            <td class="small">
+              <form method="post" action="{{ url_for('library.reindex', document_id=document.document_id) }}" class="mb-1">
+                {{ csrf_field() }}<button type="submit" class="btn btn-sm btn-outline-secondary">Index again</button>
+              </form>
+              <form method="post" action="{{ url_for('library.delete', document_id=document.document_id) }}" class="d-flex align-items-center gap-2">
+                {{ csrf_field() }}
+                <input class="form-check-input mt-0" type="checkbox" name="confirm" value="yes" id="confirm-{{ document.document_id }}" required>
+                <label class="form-check-label" for="confirm-{{ document.document_id }}">Sure</label>
+                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+            </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 5 if admin else 4 }}" class="text-body-secondary">The library is empty.{% if admin %} Upload a document above.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

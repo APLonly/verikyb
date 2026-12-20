@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     models_dir: Path = Path("data/models")  # embedding and reranker models, downloaded on first use
     state_dir: Path = Path("data/state")  # uploaded documents (the tables are in Postgres)
     max_upload_mb: PositiveFloat = 10.0  # per uploaded document
+    library_max_mb: PositiveFloat = 25.0  # per file an admin uploads to the shared library
     sanctions_dir: Path = Path("data/processed/sanctions")  # the lists `make data` downloads
     # The PEP list (opensanctions_peps, ~720k entries) needs several GB of memory: opt in when needed.
     sanctions_lists: list[str] = ["ofac_sdn", "un_consolidated", "opensanctions_sanctions"]

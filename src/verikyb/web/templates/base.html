@@ -27,6 +27,9 @@
       <nav class="navbar-nav" aria-label="Workspaces">
         <a class="nav-link{{ ' active' if request.blueprint == 'due_diligence' }}" href="{{ url_for('due_diligence.index') }}">Due diligence</a>
         <a class="nav-link{{ ' active' if request.blueprint == 'customers' }}" href="{{ url_for('customers.index') }}">Customers</a>
+        {% if current_user.is_authenticated %}
+          <a class="nav-link{{ ' active' if request.blueprint == 'library' }}" href="{{ url_for('library.index') }}">Library</a>
+        {% endif %}
         {% if current_user.is_authenticated and current_user.persona == "admin" %}
           <a class="nav-link{{ ' active' if request.blueprint == 'admin' }}" href="{{ url_for('admin.index') }}">Admin</a>
         {% endif %}

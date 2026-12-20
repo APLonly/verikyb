@@ -23,6 +23,7 @@ from verikyb.accounts.models import Account, AccountList, Issued
 from verikyb.api.schemas import ChatThread, HealthResponse, ProgressEvent, QuestionView, RequestDetail, RequestList
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
+from verikyb.library import LibraryDocument
 from verikyb.limits import RunLimitsView
 from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
 from verikyb.observability.spend import Price, SpendReport
@@ -35,6 +36,7 @@ QUESTIONS: TypeAdapter[list[QuestionView]] = TypeAdapter(list[QuestionView])  # 
 AUDIT_EVENTS: TypeAdapter[list[AuditEvent]] = TypeAdapter(list[AuditEvent])
 ACCOUNTS: TypeAdapter[list[Account]] = TypeAdapter(list[Account])
 PRICES: TypeAdapter[list[Price]] = TypeAdapter(list[Price])
+LIBRARY: TypeAdapter[list[LibraryDocument]] = TypeAdapter(list[LibraryDocument])
 Document = tuple[str, bytes]  # file name, content
 
 
@@ -250,6 +252,25 @@ class ApiClient:
                 yield from stream.iter_bytes()
         except httpx.HTTPError as exc:
             raise ApiUnavailableError(f"GET /admin/exports/chat.jsonl failed: {exc}") from exc
+
+    def library(self) -> list[LibraryDocument]:
+        return LIBRARY.validate_json(self._call("GET", "/library").content)
+
+    def library_file(self, document_id: str) -> tuple[bytes, str, str]:
+        """The file, its content type and its name (from the API's download header)."""
+        response = self._call("GET", _path("library", document_id, "file"))
+        named = re.search(r'filename="([^"]*)"', response.headers.get("content-disposition", ""))
+        return response.content, response.headers.get("content-type", "application/octet-stream"), named.group(1) if named else "document"
+
+    def upload_library(self, filename: str, content: bytes, jurisdictions: list[str], title: str = "", description: str = "") -> LibraryDocument:
+        form = {"title": title, "description": description, "jurisdictions": jurisdictions}
+        return LibraryDocument.model_validate_json(self._call("POST", "/admin/library", data=form, files={"file": (filename, content)}).content)
+
+    def reindex_library(self, document_id: str) -> LibraryDocument:
+        return LibraryDocument.model_validate_json(self._call("POST", _path("admin", "library", document_id, "reindex")).content)
+
+    def delete_library(self, document_id: str) -> None:
+        self._call("DELETE", _path("admin", "library", document_id))
 
     def run_limits(self) -> RunLimitsView:
         return RunLimitsView.model_validate_json(self._call("GET", "/admin/run-limits").content)

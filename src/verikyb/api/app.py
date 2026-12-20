@@ -17,11 +17,12 @@ from verikyb.accounts.mailer import mailer_for
 from verikyb.accounts.store import AccountStore
 from verikyb.agents.runner import InvalidAnswerError, NotFoundError, WrongStepError, open_pipeline
 from verikyb.api.auth import RequireToken
-from verikyb.api.routes import accounts, chat, customers, health, requests
+from verikyb.api.routes import accounts, chat, customers, health, library, requests
 from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
 from verikyb.ingestion.pii import mask_logs
+from verikyb.library import LibraryIndexer, LibraryStore
 from verikyb.llm.gateway import LLM, StreamingLLM
 from verikyb.observability.spend import SpendLedger
 from verikyb.observability.tracing import configure_tracing, reset_tracing
@@ -59,6 +60,9 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                 app.state.accounts, app.state.mailer = _accounts(shared, resolved), mailer_for(resolved)
                 app.state.spend = SpendLedger(shared.engine)
                 app.state.reports = OverviewReports(shared.engine)
+                app.state.library = LibraryStore(shared.engine)
+                app.state.indexer = LibraryIndexer(shared.engine, shared.encoders, shared.injection, shared.thresholds.guardrails.document_injection_score)
+                app.state.indexer.resume()  # documents a restart left half indexed, or another model embedded
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)
@@ -66,6 +70,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                     yield
                 finally:
                     await app.state.worker.stop()
+                    await app.state.indexer.stop()
                     history.close()
         finally:
             reset_tracing()  # sends what is pending
@@ -84,6 +89,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
     app.include_router(accounts.router)
     app.include_router(accounts.directory)
     app.include_router(accounts.admin)
+    app.include_router(library.router)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, error: NotFoundError) -> JSONResponse:
