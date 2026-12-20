@@ -1,7 +1,7 @@
 """Creating, running, resuming and reading KYB requests: shared by the CLI and the API.
 
 `open_pipeline` wires one process: the MCP tool server with its in-process client, the LLM gateway,
-the SQLite checkpointer and the audit log. Every request is a LangGraph thread whose ID is the
+the Postgres checkpointer and the audit log. Every request is a LangGraph thread whose ID is the
 request ID, so a request paused in one process is resumed from its checkpoint in another.
 """
 
@@ -15,9 +15,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-import aiosqlite
 from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
@@ -28,6 +26,7 @@ from verikyb.agents.tools import open_toolbox
 from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
 from verikyb.case import CaseState, CaseView, ConfirmEntityPause, RunFailure
 from verikyb.config import Question, load_demo_set, load_high_risk_countries, load_questionnaire
+from verikyb.db.checkpoints import open_checkpointer
 from verikyb.llm.gateway import LLM, LLMGateway
 from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
 from verikyb.observability.costs import RUN_USAGE, RunUsage
@@ -245,9 +244,9 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             gdelt = GdeltNews(settings)
             stack.push_async_callback(gdelt.aclose)
             news = gdelt
-        audit = stack.enter_context(AuditLog(settings.state_dir / "audit.sqlite"))
+        audit = AuditLog(services.engine)
         toolbox = await stack.enter_async_context(open_toolbox(services))
-        db = await stack.enter_async_context(aiosqlite.connect(settings.state_dir / "checkpoints.sqlite"))
+        saver = stack.enter_context(open_checkpointer(services.settings, checkpoint_serializer()))
         deps = Deps(
             tools=toolbox,
             llm=llm or LLMGateway.from_file(config / "models.yaml", services.pii),
@@ -263,7 +262,6 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             today=today or date.today(),
             injection=services.injection,
         )
-        saver = AsyncSqliteSaver(db, serde=checkpoint_serializer())
         yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps)
 
 

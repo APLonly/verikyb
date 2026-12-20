@@ -12,6 +12,7 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import Engine
 
 from verikyb.agents.deps import Deps, evidence
 from verikyb.agents.tools import open_toolbox
@@ -128,7 +129,7 @@ async def test_nodes_add_to_evidence_and_unavailable_instead_of_replacing_them()
 
 
 @pytest.fixture
-async def deps(tmp_path: Path) -> AsyncIterator[Deps]:
+async def deps(tmp_path: Path, db_engine: Engine) -> AsyncIterator[Deps]:
     settings = Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=tmp_path)
     services = Services.from_settings(settings)
 
@@ -137,7 +138,7 @@ async def deps(tmp_path: Path) -> AsyncIterator[Deps]:
             return []
 
     async with open_toolbox(services) as toolbox:
-        with AuditLog(tmp_path / "audit.sqlite") as audit:
+        with AuditLog(db_engine) as audit:
             yield Deps(
                 tools=toolbox,
                 llm=None,  # type: ignore[arg-type]  # this node asks no model

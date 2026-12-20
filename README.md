@@ -39,6 +39,9 @@ It is a portfolio project, not legal or compliance advice. Every company, person
 - [uv](https://docs.astral.sh/uv/). It downloads Python 3.14 and creates the virtual environment.
 - GNU make. On Windows: `winget install ezwinports.make`, then run make from Git Bash. No make? See
   [Without make](#without-make).
+- Postgres 16 or later, with the pgvector extension available: a server on your machine for
+  development and the tests, and any hosted one (Supabase, Azure, Neon) for production. A user
+  that may create databases: the tests make a throwaway one on each run.
 - About 1.5 GB of disk and a network connection the first time. The first run downloads about
   870 MB of local models (search, reranking and the prompt-injection classifier) into
   `data/models/`.
@@ -51,18 +54,39 @@ model steps fall back to code.
 ```
 git clone <this repository> verikyb
 cd verikyb
-make setup                                         # the pinned dependencies and the git hooks
-echo "VERIKYB_WEB_SECURE_COOKIES=false" > .env     # the UI is on plain http:// on your machine
-make run                                           # the API and the UI; Ctrl+C stops both
+make setup                      # the pinned dependencies and the git hooks
+psql -U postgres -h localhost -c "CREATE DATABASE verikyb"
 ```
 
-Then open http://127.0.0.1:5000. The API is on http://127.0.0.1:8000, where `/docs` documents
-every route and `/health` reports its status.
+Then create `.env` with these three lines, using your local server's user and password:
 
-The `.env` line matters. The session cookie is sent over HTTPS only unless that setting is false,
-and some browsers then drop it on `http://`, so signing in seems to do nothing. Don't copy
-`.env.example` as it is: its placeholder values (`xx`) would be used as real keys. Copy only the
-lines you have values for.
+```
+VERIKYB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/verikyb
+VERIKYB_TEST_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/postgres
+VERIKYB_WEB_SECURE_COOKIES=false
+```
+
+and start it:
+
+```
+make run                        # the API and the UI; Ctrl+C stops both
+```
+
+The API creates its tables when it first starts. Open http://127.0.0.1:5000; the API is on
+http://127.0.0.1:8000, where `/docs` documents every route and `/health` reports its status.
+
+What each line is for:
+
+- `VERIKYB_DATABASE_URL`: where every table lives. A database records whether development or
+  production first used it, and the API refuses one marked for the other, so never point a
+  development run at production's database.
+- `VERIKYB_TEST_DATABASE_URL`: a server on this machine for the tests and the evaluations, which
+  create and drop their own databases there. They refuse to run against anything else.
+- `VERIKYB_WEB_SECURE_COOKIES=false`: the session cookie is otherwise sent over HTTPS only, and
+  some browsers drop it on `http://`, so signing in seems to do nothing.
+
+Don't copy `.env.example` as it is: its placeholder values (`xx`) would be used as real keys. Copy
+only the lines you have values for.
 
 ### Walk through it
 
@@ -237,6 +261,7 @@ Not run yet.
 | --- | --- |
 | `src/verikyb/models/` | Pydantic domain schemas shared by agents, API, UI and evals |
 | `src/verikyb/settings.py` | Runtime settings, read only from environment variables |
+| `src/verikyb/db/` | Postgres: the tables, their migrations (`verikyb db upgrade`), the environment check, the pipeline's checkpoints |
 | `src/verikyb/config.py` | Loads the YAML config and checks it at start |
 | `src/verikyb/agents/` | The LangGraph pipeline, its steps, the screening agent and the critic |
 | `src/verikyb/mcp_server/` | The read-only MCP tool server the agents use |

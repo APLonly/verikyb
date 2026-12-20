@@ -5,15 +5,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
+from sqlalchemy import Engine
 
 from verikyb.chat.context import cited_evidence, tab_content
 from verikyb.chat.history import AlreadyAnsweredError, ChatHistory
 from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
 from verikyb.config import load_high_risk_countries, load_questionnaire
+from verikyb.db import create_db_engine
 from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.guardrails.output_checks import cited_ids
 from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Evidence, Source, Tab, Workspace
+from verikyb.settings import Settings
 
 from .test_concentration import OWNERS, case
 
@@ -30,8 +34,8 @@ def _message(message_id: str, tab: Tab = Tab.PROFILE, reply_to: str | None = Non
 # History
 
 
-def test_a_thread_keeps_its_order_and_its_own_tab(tmp_path: Path) -> None:
-    history = ChatHistory(tmp_path / "chat.db")
+def test_a_thread_keeps_its_order_and_its_own_tab(db_engine: Engine) -> None:
+    history = ChatHistory(db_engine)
     for message in (_message("q1"), _message("a1", reply_to="q1"), _message("other", tab=Tab.FINANCES), _message("q2"), _message("a2", reply_to="q2")):
         history.add(message)  # all at the same moment: the order added decides
 
@@ -43,8 +47,8 @@ def test_a_thread_keeps_its_order_and_its_own_tab(tmp_path: Path) -> None:
     assert history.answer_to("q9") is None
 
 
-def test_a_question_can_never_have_a_second_answer(tmp_path: Path) -> None:
-    history = ChatHistory(tmp_path / "chat.db")
+def test_a_question_can_never_have_a_second_answer(db_engine: Engine) -> None:
+    history = ChatHistory(db_engine)
     history.add(_message("q1"))
     history.add(_message("a1", reply_to="q1"))
 
@@ -53,10 +57,15 @@ def test_a_question_can_never_have_a_second_answer(tmp_path: Path) -> None:
     assert history.answer_to("q1") == _message("a1", reply_to="q1")
 
 
-def test_the_history_survives_a_restart(tmp_path: Path) -> None:
-    ChatHistory(tmp_path / "chat.db").add(_message("q1"))
+def test_the_history_survives_a_restart(db_engine: Engine) -> None:
+    ChatHistory(db_engine).add(_message("q1"))
+    url = SecretStr(db_engine.url.render_as_string(hide_password=False))
+    restarted = create_db_engine(Settings(database_url=url))  # another process's connections
 
-    assert ChatHistory(tmp_path / "chat.db").get("q1") == _message("q1")
+    try:
+        assert ChatHistory(restarted).get("q1") == _message("q1")
+    finally:
+        restarted.dispose()
 
 
 @pytest.mark.parametrize("changes", [{"role": "assistant"}, {"reply_to": "q0"}])

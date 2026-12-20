@@ -7,6 +7,8 @@ verikyb clear-flag KYB-01 FLAG-2 --reviewer reviewer-1 --reason "..."
 verikyb confirm-entity KYB-01 --company-number 99000101
 verikyb retry KYB-01
 verikyb show KYB-01
+verikyb db upgrade     # bring the database's tables up to date (production: run on each release)
+verikyb db status      # the database's migration, the code's, and its environment
 
 A command that cannot be done, an answer the review rules reject, or a run that stopped on an
 error exits with status 1.
@@ -25,6 +27,8 @@ from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
 from verikyb.agents.runner import InvalidAnswerError, Pipeline, WrongStepError, open_pipeline
 from verikyb.case import CaseView, ConfirmEntityPause, HumanReviewPause, SecondReviewPause
 from verikyb.config import load_questionnaire, load_thresholds
+from verikyb.db import DatabaseNotConfiguredError, WrongEnvironmentError, create_db_engine
+from verikyb.db.migrate import current, head, marked_environment, upgrade_database
 from verikyb.ingestion.pii import PiiMasker, mask_logs
 from verikyb.models import DecisionOutcome, FlagStatus, RiskLevel
 from verikyb.observability.tracing import configure_tracing, reset_tracing
@@ -38,6 +42,8 @@ RESUMING = ("review", "second-review", "confirm-entity")
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     settings = get_settings()
+    if args.command == "db":
+        return _database(args.action, settings)
     logging.basicConfig(level=logging.WARNING)
     mask_logs(PiiMasker(load_thresholds(settings.config_dir).guardrails.pii_score))
     configure_tracing(settings)
@@ -70,6 +76,27 @@ async def _dispatch(args: argparse.Namespace, settings: Settings) -> CaseView | 
                 return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
     except (FileNotFoundError, SourceUnavailableError) as error:  # demo data missing, found before anything is opened
         return str(error)
+    except (DatabaseNotConfiguredError, WrongEnvironmentError) as error:  # before any request is touched
+        return str(error)
+
+
+def _database(action: str, settings: Settings) -> int:
+    """`db upgrade` applies every pending migration (and marks a new database with this
+    environment); `db status` changes nothing."""
+    try:
+        engine = create_db_engine(settings)
+        try:
+            if action == "upgrade":
+                upgrade_database(engine, settings.environment)
+            found, needed, marked = current(engine), head(), marked_environment(engine)
+        finally:
+            engine.dispose()
+    except (DatabaseNotConfiguredError, WrongEnvironmentError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    state = "up to date" if found == needed else f"behind: run `verikyb db upgrade` to reach {needed}"
+    print(f"migration {found or 'none'} ({state}); environment {marked or 'not marked yet'}; this is {settings.environment}")
+    return 0 if found == needed else 1
 
 
 async def _command(pipeline: Pipeline, args: argparse.Namespace) -> CaseView:
@@ -124,6 +151,8 @@ def _parser() -> argparse.ArgumentParser:
     retry.add_argument("request_id")
     show = commands.add_parser("show", help="print a request")
     show.add_argument("request_id")
+    database = commands.add_parser("db", help="the database: bring it up to date, or see where it is")
+    database.add_argument("action", choices=["upgrade", "status"])
     return parser
 
 
