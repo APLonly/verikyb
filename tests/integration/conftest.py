@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from litellm.types.llms.openai import AllMessageValues
+from sqlalchemy import Engine
 
 from verikyb.agents import screening_agent_raw_sdk as screening
 from verikyb.agents.deps import Deps
@@ -92,10 +93,10 @@ async def news(settings: Settings) -> AsyncIterator[GdeltNews]:
 
 
 @pytest.fixture
-def deps_factory(toolbox: Toolbox, news: GdeltNews, tmp_path: Path) -> Iterator[Callable[..., Deps]]:
+def deps_factory(toolbox: Toolbox, news: GdeltNews, db_engine: Engine) -> Iterator[Callable[..., Deps]]:
     """`Deps` on the real tools, recorded news and the config; pass `llm`, `tools` or `news` to
     swap one, and any other `Deps` field to override it."""
-    with AuditLog(tmp_path / "audit.sqlite") as audit:
+    with AuditLog(db_engine) as audit:
         config = ROOT / "config"
 
         def build(llm: Any = None, tools: Any = None, news_search: Any = None, **overrides: Any) -> Deps:

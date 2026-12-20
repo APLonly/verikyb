@@ -10,7 +10,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import Self
 
+from sqlalchemy import Engine
+
 from verikyb.config import Thresholds, load_policy_corpus, load_thresholds
+from verikyb.db import create_db_engine, prepare_database, sqlalchemy_url
 from verikyb.guardrails.injection import InjectionClassifier, InjectionDetector, LayeredDetector
 from verikyb.ingestion.pii import PiiMasker
 from verikyb.rag.corpus import load_policy_chunks
@@ -25,6 +28,8 @@ from verikyb.sources.gleif import GleifClient
 from verikyb.sources.mock_india import MockIndiaRegistry
 from verikyb.sources.registry import RegistryAdapter
 from verikyb.sources.sanctions import SanctionsIndex, load_entries, synthetic_list
+
+_PREPARED: set[tuple[str, str]] = set()  # (database, environment) this process has prepared
 
 
 @dataclass
@@ -41,6 +46,7 @@ class Services:
     injection_detector: InjectionDetector | None = field(default=None, repr=False)
     sanctions_index: SanctionsIndex | None = field(default=None, repr=False)
     sanctions_coverage: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())  # (lists searched, lists missing)
+    db_engine: Engine | None = field(default=None, repr=False)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -60,6 +66,19 @@ class Services:
         if jurisdiction not in registries:
             raise ValueError(f"no registry adapter for jurisdiction {jurisdiction}")
         return registries[jurisdiction]
+
+    @property
+    def engine(self) -> Engine:
+        """The Postgres engine every table shares, opened on first use. The database is prepared
+        (upgraded in development, checked in production) once per process."""
+        if self.db_engine is None:
+            engine = create_db_engine(self.settings)
+            key = (sqlalchemy_url(self.settings), self.settings.environment)
+            if key not in _PREPARED:
+                prepare_database(engine, self.settings.environment)
+                _PREPARED.add(key)
+            self.db_engine = engine
+        return self.db_engine
 
     @property
     def sanctions(self) -> SanctionsIndex:
@@ -108,6 +127,9 @@ class Services:
         return FastEmbedEncoders(self.settings.models_dir)
 
     async def aclose(self) -> None:
-        """Closes the source clients' connections."""
+        """Closes the source clients' connections and the database pool."""
         for client in (self.companies_house, self.fca, self.gleif, self.edgar):
             await client.aclose()
+        if self.db_engine is not None:
+            self.db_engine.dispose()
+            self.db_engine = None

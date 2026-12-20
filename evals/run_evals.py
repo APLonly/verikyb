@@ -5,7 +5,7 @@ table), and fails on a regression.
     uv run python -m evals.run_evals --fast    # golden requests only, no ML models (CI)
 
 The pipeline runs in process on the recorded sources, at the date they were recorded, in a fresh
-state folder, with the synthetic documents drawn afresh. Screening uses the synthetic sanctions
+state folder and a throwaway database (on the server VERIKYB_TEST_DATABASE_URL names), with the synthetic documents drawn afresh. Screening uses the synthetic sanctions
 list only, so results do not depend on which public lists a machine has downloaded. With an LLM API
 key set, the configured models answer; without one (`--model none`, then the default), every model
 step falls back to code, as the demo does without keys. The gate compares each measured metric with
@@ -40,6 +40,7 @@ from verikyb.case import CaseState
 from verikyb.chat.assistant import DECISION, INSTRUCTION, REFUSAL, ChatAssistant
 from verikyb.chat.context import cited_evidence, tab_content
 from verikyb.chat.history import ChatHistory
+from verikyb.db.temporary import temporary_database
 from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import LLM, LLMGateway, LLMResult, LLMUnavailableError, ModelTask, StreamingLLM
@@ -118,10 +119,11 @@ class Results:
 
 async def evaluate(fast: bool, model: str) -> Results:
     results = Results(mode=model, fast=fast, limits_mode=_mode(model))
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder, temporary_database(get_settings(), "verikyb_evals") as base, temporary_database(base, "verikyb_attacks") as attack_db:
         state = Path(folder)
-        settings = get_settings().model_copy(update={"state_dir": state, "sources": SourceMode.REPLAY, "sanctions_dir": state / "lists", "sanctions_lists": []})
+        settings = base.model_copy(update={"state_dir": state, "sources": SourceMode.REPLAY, "sanctions_dir": state / "lists", "sanctions_lists": []})
         services = Services.from_settings(settings)
+        attacks_engine = Services.from_settings(attack_db).engine  # the attacks' chat apart from the questions', as two threads would mix
         if fast:
             services.policy_search, services.injection_detector = NoGuidance(), PatternDetector()  # no ML models
         (state / "documents").mkdir()
@@ -131,12 +133,13 @@ async def evaluate(fast: bool, model: str) -> Results:
             runs = [await _run(pipeline, request, truth[request.company], documents) for request in golden.requests]
             _score_golden(results, runs, golden, pipeline)
             if not fast:
-                with closing(ChatHistory(state / "attacks.sqlite")) as attacks, closing(ChatHistory(state / "chat.sqlite")) as chat:
+                with closing(ChatHistory(attacks_engine)) as attacks, closing(ChatHistory(services.engine)) as chat:
                     await _score_adversarial(results, pipeline, services, truth, runs, attacks, documents)
                     await _score_chat(results, pipeline, services, runs, chat)
                 await _score_policy(results, services)
                 _export_claims(runs)
         await services.aclose()
+        attacks_engine.dispose()
     results.not_measured |= {
         "prompt caching": "not built: no call marks a prompt for the provider to cache",
         "report and insight faithfulness": "an LLM judge, validated on hand-labelled claims (evals/judge.py; needs an API key)",

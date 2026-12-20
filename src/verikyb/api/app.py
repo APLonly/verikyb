@@ -38,7 +38,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
         configure_tracing(resolved)  # to Langfuse with both keys; nowhere without them
         try:
             async with open_pipeline(resolved, llm=llm, services=shared, news=news, today=today) as pipeline:
-                history = ChatHistory(resolved.state_dir / "chat.sqlite")
+                history = ChatHistory(shared.engine)  # the same database as the pipeline
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)

@@ -1,16 +1,30 @@
-"""Shared fixtures. The suite runs offline: every external call has a fake or a recorded fixture."""
+"""Shared fixtures. The suite runs offline: every external call has a fake or a recorded fixture.
 
+The tables are in Postgres: the suite creates its own database on the server
+VERIKYB_TEST_DATABASE_URL names (from the environment or .env), which must be on this machine,
+empties its tables before each test, and drops it at the end.
+"""
+
+import os
 import socket
 from asyncio.proactor_events import BaseProactorEventLoop
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 import tldextract
+from dotenv import dotenv_values
+from pydantic import SecretStr
+from sqlalchemy import inspect, text
 
 from verikyb.config import load_yaml
+from verikyb.db import create_db_engine
+from verikyb.db.migrate import upgrade_database
+from verikyb.db.temporary import create_database, drop_database
 from verikyb.llm.gateway import LLMGateway, ModelsConfig
+from verikyb.settings import Environment, Settings
 
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -22,6 +36,52 @@ _real_sock_connect = BaseProactorEventLoop.sock_connect
 # version downloads the public suffix list (the cache is keyed by version, so a patch upgrade empties
 # it). The offline guard below is not an error tldextract falls back from, so it uses the list it ships.
 tldextract.tldextract.TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEST_SERVER = "VERIKYB_TEST_DATABASE_URL"
+CHECKPOINT_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")
+_database: dict[str, str] = {}  # "server" and "url" of this run's database
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Creates this run's database and points every Settings() at it, before any test module is
+    imported (some build their settings at import)."""
+    server = os.environ.get(TEST_SERVER) or dotenv_values(ROOT / ".env").get(TEST_SERVER)
+    if not server:
+        pytest.exit(f"{TEST_SERVER} is not set: the tests need a Postgres server on this machine (see README)", returncode=4)
+    if urlsplit(server).hostname not in LOOPBACK:
+        pytest.exit(f"{TEST_SERVER} must name a server on this machine, never a shared or cloud one", returncode=4)
+    url = create_database(server, "verikyb_test")
+    _database.update(server=server, url=url)
+    os.environ.update({"VERIKYB_DATABASE_URL": url, "VERIKYB_ENVIRONMENT": Environment.DEVELOPMENT, TEST_SERVER: server})
+    engine = create_db_engine(Settings(database_url=SecretStr(url)))
+    try:
+        upgrade_database(engine, Environment.DEVELOPMENT)
+    finally:
+        engine.dispose()
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    if _database:
+        drop_database(_database["server"], _database["url"])
+
+
+@pytest.fixture(scope="session")
+def db_engine() -> Any:
+    engine = create_db_engine(Settings())
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _empty_tables(db_engine: Any) -> None:
+    """Every test starts on empty tables: no request, audit event, message or checkpoint left by
+    another. (The marker of the database's environment stays.)"""
+    present = set(inspect(db_engine).get_table_names())
+    tables = [name for name in ("audit_events", "chat_messages", *CHECKPOINT_TABLES) if name in present]
+    with db_engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY"))
 
 
 def _refuse_beyond_loopback(host: Any, action: str) -> None:

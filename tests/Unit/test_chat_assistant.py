@@ -4,11 +4,13 @@ answered; a question is answered once."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
 from litellm.types.llms.openai import AllMessageValues
+from sqlalchemy import Engine
 
 from verikyb.case import CaseState
 from verikyb.chat.assistant import DECISION, INSTRUCTION, NO_MODEL, REFUSAL, ChatAssistant, asks_for_decision
@@ -16,10 +18,12 @@ from verikyb.chat.context import tab_content
 from verikyb.chat.history import ChatHistory
 from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
 from verikyb.config import load_questionnaire
+from verikyb.db import create_db_engine
 from verikyb.guardrails.injection import DATA_RULE, PatternDetector
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.models import ChatMessage, ChatRole, Evidence, Tab, Workspace
 from verikyb.rag.evidence_index import EvidenceSearchUnavailableError
+from verikyb.settings import Settings
 
 from .test_concentration import OWNERS, case
 
@@ -57,8 +61,14 @@ class Search:
         return scope[:limit]
 
 
+@cache
+def _engine() -> Engine:
+    """The test database (each test starts on empty tables), shared by the tests here."""
+    return create_db_engine(Settings())
+
+
 def _assistant(tmp_path: Path, model: Model | None = None, search: Search | None = None) -> ChatAssistant:
-    return ChatAssistant(model or Model(), search or Search(), ChatHistory(tmp_path / "chat.db"), PatternDetector())
+    return ChatAssistant(model or Model(), search or Search(), ChatHistory(_engine()), PatternDetector())
 
 
 def _question(text: str, tab: Tab = Tab.PROFILE, at: datetime | None = None, message_id: str = "q1") -> ChatMessage:
