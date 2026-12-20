@@ -18,6 +18,8 @@ from verikyb.db.schema import metadata
 from verikyb.db.temporary import NoTestDatabaseError, temporary_database
 from verikyb.settings import Environment, Settings
 
+from ..conftest import EMPTIED
+
 DEV, PROD = Environment.DEVELOPMENT, Environment.PRODUCTION
 
 
@@ -144,3 +146,9 @@ def test_the_environment_takes_its_short_forms_in_any_case(written: str, environ
 def test_an_unknown_environment_is_refused_naming_the_allowed_values() -> None:
     with pytest.raises(ValidationError, match="'development' or 'production'"):
         Settings(environment="staging")  # type: ignore[arg-type]
+
+
+def test_every_table_is_emptied_between_tests_or_deliberately_kept() -> None:
+    """A new table left out of the tests' setup would carry one test's rows into the next."""
+    kept = {"users", "verikyb_meta"}  # re-seeded when changed; the environment marker
+    assert set(metadata.tables) - set(EMPTIED) - kept == set()

@@ -4,7 +4,7 @@ checks the two agree, so a column added to one and not the other fails before it
 from typing import Any
 
 from sqlalchemy import CHAR, BigInteger, Boolean, CheckConstraint, Column, Computed, DateTime, Float, Identity, Index, Integer, MetaData, Numeric, String, Table, Text, UniqueConstraint, false, text
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, JSONB, TSVECTOR
 from sqlalchemy.types import UserDefinedType
 
 metadata = MetaData()
@@ -239,4 +239,35 @@ evidence_vectors = Table(
     Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
     Column("tsv", TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True)),
     Index("evidence_vectors_words", "tsv", postgresql_using="gin"),
+)
+
+# The shared library: each file an admin uploaded, its bytes, and how its indexing went. Its
+# passages are in policy_chunks (origin "library"). A deleted document keeps this row, without
+# its bytes, so the record of who uploaded and deleted what stays.
+library_documents = Table(
+    "library_documents",
+    metadata,
+    Column("document_id", String(40), primary_key=True),
+    Column("title", String(300), nullable=False),
+    Column("description", Text, nullable=False),
+    Column("filename", String(255), nullable=False),
+    Column("content_type", String(100), nullable=False),
+    Column("size_bytes", BigInteger, nullable=False),
+    Column("sha256", String(64), nullable=False),
+    Column("content", BYTEA),
+    Column("jurisdictions", ARRAY(Text), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("passages", Integer, nullable=False),
+    Column("held_back", Integer, nullable=False),
+    Column("held_back_example", Text),
+    Column("notes", JSONB, nullable=False),
+    Column("error", Text),
+    Column("model", String(200)),
+    Column("uploaded_by", String(64), nullable=False),
+    Column("uploaded_at", DateTime(timezone=True), nullable=False),
+    Column("indexed_at", DateTime(timezone=True)),
+    Column("deleted_by", String(64)),
+    Column("deleted_at", DateTime(timezone=True)),
+    CheckConstraint("status IN ('indexing', 'indexed', 'failed', 'deleted')", name="library_documents_known_status"),
+    Index("library_documents_by_upload", "uploaded_at"),
 )

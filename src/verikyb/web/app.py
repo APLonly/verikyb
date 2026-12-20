@@ -6,7 +6,7 @@ Run with `uv run flask --app verikyb.web.app:create_app run --port 5000`.
 import json
 import secrets
 
-from flask import Flask, current_app, render_template
+from flask import Flask, current_app, render_template, request
 from flask.typing import ResponseReturnValue
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from jinja2 import ChoiceLoader, PackageLoader, PrefixLoader, StrictUndefined
@@ -15,7 +15,7 @@ from werkzeug.exceptions import Forbidden, NotFound, RequestEntityTooLarge
 from verikyb.api.auth import TOKEN_NEEDED
 from verikyb.settings import Settings, get_settings
 from verikyb.web.api_client import EXTENSION_KEY, ApiClient, ApiRejectedError, ApiUnavailableError
-from verikyb.web.blueprints import admin, auth, chat, customers, due_diligence, home
+from verikyb.web.blueprints import admin, auth, chat, customers, due_diligence, home, library
 from verikyb.web.users import login_manager
 
 SETTINGS_KEY = "verikyb_settings"
@@ -45,9 +45,10 @@ def create_app(settings: Settings | None = None, *, api_client: ApiClient | None
     app.url_map.converters["request_id"] = due_diligence.RequestIdConverter
     app.extensions[SETTINGS_KEY] = settings
     app.extensions[EXTENSION_KEY] = api_client or ApiClient.from_settings(settings)
+    app.before_request(_library_upload_limit)  # before the CSRF check, which reads the form
     CSRFProtect(app)  # every POST, PUT, PATCH and DELETE needs the token, as a form field or the X-CSRFToken header
     login_manager.init_app(app)
-    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp, chat.bp, admin.bp):
+    for blueprint in (home.bp, auth.bp, due_diligence.bp, customers.bp, chat.bp, admin.bp, library.bp):
         app.register_blueprint(blueprint)
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(ApiUnavailableError, _api_unavailable)
@@ -56,6 +57,15 @@ def create_app(settings: Settings | None = None, *, api_client: ApiClient | None
     app.register_error_handler(NotFound, _not_found)
     app.register_error_handler(Forbidden, _forbidden)
     return app
+
+
+def _library_upload_limit() -> None:
+    """A library upload may be as big as the library takes; every other request keeps the site's
+    limit, so a due diligence upload is still refused unread past a full set of documents. Set
+    before the CSRF check reads the form, which is when the limit applies."""
+    if request.endpoint == "library.upload":
+        settings: Settings = current_app.extensions[SETTINGS_KEY]
+        request.max_content_length = int(settings.library_max_mb * 1024 * 1024) + FORM_ALLOWANCE
 
 
 def _secret_key(app: Flask, settings: Settings) -> str:

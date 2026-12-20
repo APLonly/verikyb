@@ -23,6 +23,7 @@ from verikyb.web.app import create_app
 from verikyb.web.users import User
 
 from ..integration.conftest import ROOT, TODAY, InScope, NoGuidance, NoModel
+from ..Unit.test_policy_search import FakeEncoders
 
 # The demo accounts as the UI holds them once signed in, for tests that render a template as one.
 DEMO_USERS = {username: User(username, role, username, is_demo=True) for username, role in DEMO_ACCOUNTS}
@@ -42,6 +43,7 @@ def api(api_settings: Settings) -> Iterator[ApiClient]:
     services.policy_search = NoGuidance()
     services.evidence_search = InScope()
     services.injection_detector = PatternDetector()  # the classifier would download its model
+    services.encoders = FakeEncoders()  # type: ignore[misc]  # the library's indexing: no model download
     with TestClient(create_api(api_settings, llm=NoModel(), services=services, today=TODAY)) as http:
         yield ApiClient(http)
         http.portal.call(services.aclose)

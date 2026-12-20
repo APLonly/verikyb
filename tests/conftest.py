@@ -83,7 +83,7 @@ def db_engine() -> Any:
     engine.dispose()
 
 
-EMPTIED = ("audit_events", "chat_messages", "account_events", "llm_calls", "model_prices", "settings", "request_summaries", "admin_events", "policy_chunks", "evidence_vectors", *CHECKPOINT_TABLES)
+EMPTIED = ("audit_events", "chat_messages", "account_events", "llm_calls", "model_prices", "settings", "request_summaries", "admin_events", "policy_chunks", "evidence_vectors", "library_documents", *CHECKPOINT_TABLES)
 _demo_users: dict[str, str] = {}  # the users table's checksum just after the demo accounts were made
 
 

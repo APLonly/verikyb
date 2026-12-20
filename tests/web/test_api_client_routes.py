@@ -52,6 +52,11 @@ ROUTES = {
     ("GET", "/admin/overview"): "overview",
     ("GET", "/admin/exports/requests.csv"): "requests_csv",
     ("GET", "/admin/exports/chat.jsonl"): "chat_export",
+    ("GET", "/library"): "library",
+    ("GET", "/library/{document_id}/file"): "library_file",
+    ("POST", "/admin/library"): "upload_library",
+    ("POST", "/admin/library/{document_id}/reindex"): "reindex_library",
+    ("DELETE", "/admin/library/{document_id}"): "delete_library",
 }
 
 

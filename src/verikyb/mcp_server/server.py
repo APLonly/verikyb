@@ -113,8 +113,9 @@ def create_server(services: Services) -> MCPServer:
 
     @tool
     async def search_policy(query: str, jurisdiction: str, limit: int = 3, document_id: str | None = None) -> list[PolicyHit]:
-        """Policy passages (internal policy, FATF, RBI) on the query, for one jurisdiction;
-        only from one document when document_id is given."""
+        """Policy passages (internal policy, FATF, RBI, and the documents admins uploaded to the
+        library) on the query, for one jurisdiction; only from one document when document_id is
+        given."""
         return await services.policy.search(query, jurisdiction, limit, document_id)
 
     return server
