@@ -219,7 +219,17 @@ make judge       # report faithfulness with DeepEval (after make evals; a key in
 make redteam     # DeepTeam attacks on the chat of a running API (a key in .env)
 ```
 
-`make help` lists every target. Results and what they mean: [docs/eval-report.md](docs/eval-report.md).
+`make help` lists every target.
+
+### Latest results
+
+The full `make evals` run rewrites this table; the full report, with every metric, what was not
+measured and why, and each failure, is [docs/eval-report.md](docs/eval-report.md). The ground truth
+is the synthetic world's hand-written facts, and `evals/thresholds.yaml` gates each run.
+
+<!-- evals:start -->
+Not run yet.
+<!-- evals:end -->
 
 ## Layout
 

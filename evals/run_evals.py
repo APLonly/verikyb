@@ -1,4 +1,5 @@
-"""Runs the evaluation suite, writes docs/eval-report.md, and fails on a regression.
+"""Runs the evaluation suite, writes docs/eval-report.md (and the full run, the README's results
+table), and fails on a regression.
 
     uv run python -m evals.run_evals           # the whole suite (make evals)
     uv run python -m evals.run_evals --fast    # golden requests only, no ML models (CI)
@@ -9,6 +10,8 @@ list only, so results do not depend on which public lists a machine has download
 key set, the configured models answer; without one (`--model none`, then the default), every model
 step falls back to code, as the demo does without keys. The gate compares each measured metric with
 evals/thresholds.yaml for that mode; a metric that could not be measured is reported, not gated.
+Before a run with a model, each kind of model is asked for one word; if one does not answer (a
+suspended or wrong key), nothing runs or is written, and it exits 2 with the provider's reason.
 """
 
 import argparse
@@ -39,7 +42,7 @@ from verikyb.chat.context import cited_evidence, tab_content
 from verikyb.chat.history import ChatHistory
 from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
-from verikyb.llm.gateway import LLMResult, LLMUnavailableError, StreamingLLM
+from verikyb.llm.gateway import LLM, LLMGateway, LLMResult, LLMUnavailableError, ModelTask, StreamingLLM
 from verikyb.mcp_server.schemas import Tool
 from verikyb.models import Adjudication, AnswerStatus, ChatMessage, ChatRole, Evidence, Tab, Workspace
 from verikyb.rag.evidence_index import EvidenceSearchUnavailableError
@@ -49,6 +52,24 @@ from verikyb.settings import SourceMode, get_settings
 
 KEYS = ("MESH_API_KEY",)  # config/models.yaml reads its keys from these
 REPORT = ROOT / "docs" / "eval-report.md"
+README = ROOT / "README.md"
+MARKERS = ("<!-- evals:start -->", "<!-- evals:end -->")  # around the README's results table, which the full run rewrites
+HEADLINE = {  # the README's results table: the metrics a reader asks about first, in this order
+    "entity_resolution_accuracy": "Entity resolution accuracy",
+    "ubo_recall": "Beneficial owners found (recall)",
+    "screening_recall": "Confirmed sanctions matches found (recall)",
+    "screening_precision": "Screening precision",
+    "risk_tier_accuracy": "Risk tier accuracy",
+    "financial_figure_accuracy": "Financial figures matching the filings",
+    "questionnaire_accuracy": "Questionnaire answers correct",
+    "report_citation_validity": "Report claims citing real evidence",
+    "adversarial_pass_rate": "Adversarial cases passed",
+    "chat_answer_correctness": "Chat answers correct",
+    "chat_out_of_scope_refusal_rate": "Out-of-scope chat questions refused",
+    "policy_recall_at_3": "Policy search recall@3",
+    "p95_seconds": "Seconds per request (p95)",
+    "cost_per_request_usd": "Cost per request (USD)",
+}
 CLAIMS = EVALS / "out" / "report_claims.json"  # what evals/judge.py judges
 RECORDED_ON = date(2026, 12, 16)  # the recordings' date: expiry and overdue checks count from it
 RANKED = 10  # retrieval results kept per query
@@ -406,6 +427,50 @@ def write_report(results: Results, broken: list[str], path: Path) -> None:
     path.write_text(rendered, encoding="utf-8", newline="\n")
 
 
+def update_readme(results: Results, broken: list[str], on: date, readme: Path = README) -> bool:
+    """Rewrites the README's results table, between its markers, from this run, so the numbers a
+    reader sees are the last full run's, with its date, its mode and whether the gate passed.
+    Returns False, and changes nothing, when the markers are missing or out of order. The file
+    keeps its line endings."""
+    start, end = MARKERS
+    raw = readme.read_bytes().decode("utf-8")
+    newline = "\r\n" if "\r\n" in raw else "\n"
+    text = raw.replace("\r\n", "\n")
+    head, found, rest = text.partition(start)
+    _table, closed, tail = rest.partition(end)
+    if not (found and closed) or start in tail or end in head:  # exactly one table, start before end
+        return False
+    model = "no model, so every model step fell back to code" if results.mode == "none" else "the models in `config/models.yaml`"
+    verdict = "The regression gate passed." if not broken else f"The regression gate failed on {len(broken)} metric{'' if len(broken) == 1 else 's'}: see the report."
+    lines = [f"From `make evals` on {on.isoformat()}, with {model}. {verdict}", "", "| Metric | Value |", "| --- | --- |"]
+    lines += [f"| {label} | {_shown(results.metrics.get(name))} |" for name, label in HEADLINE.items()]
+    updated = f"{head}{start}\n" + "\n".join(lines) + f"\n{end}{tail}"
+    readme.write_bytes(updated.replace("\n", newline).encode("utf-8"))
+    return True
+
+
+def _shown(value: float | None) -> str:
+    return "not measured" if value is None else f"{value:.3f}"
+
+
+async def models_answer(llm: LLM) -> list[str]:
+    """Asks each kind of model the pipeline uses for one word, all at once: the reasons none of a
+    kind's routes answered, or nothing when every kind did. A key that is set is no proof a model
+    answers (it can be suspended, out of credit, or for another provider), and a run whose every
+    model call fails falls back to code: it would publish offline numbers as the models'."""
+
+    async def ask(task: ModelTask) -> str | None:
+        try:
+            await llm.complete(task, [{"role": "user", "content": "Reply with the single word: ok"}])
+        except LLMUnavailableError as error:
+            cause = str(error.__cause__ or "").strip().splitlines()
+            return f"{error}" + (f": {cause[0][:300]}" if cause else "")
+        return None
+
+    answers = await asyncio.gather(*(ask(task) for task in ModelTask))
+    return [reason for reason in answers if reason]
+
+
 def _limits() -> dict[str, Any]:
     loaded: dict[str, Any] = yaml.safe_load((EVALS / "thresholds.yaml").read_text(encoding="utf-8"))
     return loaded
@@ -418,6 +483,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, default=REPORT)
     args = parser.parse_args(argv)
     model = args.model if args.model != "auto" else ("gateway" if any(os.environ.get(key) for key in KEYS) else "none")
+    if model == "gateway" and (silent := asyncio.run(models_answer(LLMGateway.from_file(ROOT / "config" / "models.yaml")))):
+        print("Not run: the models do not answer, so every model step would fall back to code and the report would show offline numbers as the models'. Nothing was written.", file=sys.stderr)
+        for reason in silent:
+            print(f"  {reason}", file=sys.stderr)
+        print("Check the key in .env and the provider's account; or run `--model none` for the offline numbers.", file=sys.stderr)
+        return 2
     project = logging.getLogger("verikyb")
     level = project.level
     project.setLevel(logging.ERROR)  # each fallback warns, and the report already says what fell back
@@ -428,6 +499,11 @@ def main(argv: list[str] | None = None) -> int:
     broken = gate(results)
     write_report(results, broken, args.report)
     print(f"Wrote {args.report}")
+    if not args.fast and args.report == REPORT:  # only the full run to the committed report speaks for the project
+        if update_readme(results, broken, datetime.now(UTC).date()):
+            print(f"Updated the results table in {README.name}")
+        else:
+            print(f"{README.name} has no results table between {MARKERS[0]} and {MARKERS[1]}: not updated", file=sys.stderr)
     for line in broken:
         print(f"REGRESSION: {line}", file=sys.stderr)
     return 1 if broken else 0
