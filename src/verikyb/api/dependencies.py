@@ -14,6 +14,7 @@ from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.models import Persona
 from verikyb.observability.spend import SpendLedger
+from verikyb.overview import OverviewReports
 from verikyb.settings import Settings, get_settings
 
 
@@ -42,6 +43,11 @@ def _spend(request: Request) -> SpendLedger:
     return ledger
 
 
+def _reports(request: Request) -> OverviewReports:
+    reports: OverviewReports = request.app.state.reports
+    return reports
+
+
 def _mailer(request: Request) -> Mailer:
     mailer: Mailer = request.app.state.mailer
     return mailer
@@ -51,6 +57,7 @@ PipelineDep = Annotated[Pipeline, Depends(_pipeline)]
 AccountsDep = Annotated[AccountStore, Depends(_accounts)]
 MailerDep = Annotated[Mailer, Depends(_mailer)]
 SpendDep = Annotated[SpendLedger, Depends(_spend)]
+ReportsDep = Annotated[OverviewReports, Depends(_reports)]
 WorkerDep = Annotated[Worker, Depends(_worker)]
 AssistantDep = Annotated[ChatAssistant, Depends(_assistant)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

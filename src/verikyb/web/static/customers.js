@@ -57,7 +57,7 @@ function drawHierarchy(element) {
 
 function drawChart(canvas) {
   const chart = JSON.parse(canvas.dataset.chart);
-  const figures = ["figures", "spend"].includes(canvas.dataset.kind); // bars in one currency: filed figures, or the admin's spend by day
+  const figures = ["figures", "spend", "counts"].includes(canvas.dataset.kind); // bars on one axis: filed figures, the admin's spend by day, or counts
   const datasets = chart.datasets.map((series) => ({
     label: series.label,
     data: series.data, // null stays null: Chart.js leaves a gap, never a zero
@@ -65,7 +65,7 @@ function drawChart(canvas) {
     spanGaps: false,
   }));
   const scales = figures
-    ? { y: { title: { display: true, text: chart.currency } } }
+    ? { y: { beginAtZero: true, title: { display: true, text: chart.currency || chart.unit } } }
     : {
         times: { position: "left", title: { display: true, text: "times" } },
         percent: { position: "right", title: { display: true, text: "%" }, grid: { drawOnChartArea: false } },

@@ -1,39 +1,41 @@
-"""Hybrid retrieval in Qdrant: dense and keyword search fused, then reranked.
+"""Hybrid retrieval in Postgres: dense and keyword search fused, then reranked.
 
-Dense vectors (bge-small) find paraphrases; BM25 sparse vectors find exact terms such as "PSC"
-or "GSTIN". Reciprocal rank fusion merges the two ranked lists without weights to tune, and a
-cross-encoder reranks the fused shortlist. The index lives in memory; a Qdrant server would take
-the same calls. The models sit behind `Encoders`, so tests run the real fusion and filtering
-offline with small fake encoders.
+Dense vectors (bge-small, in pgvector) find paraphrases; Postgres full-text search finds the exact
+terms, such as "PSC" or "GSTIN". The query's words are joined with OR, as BM25 would score them,
+not AND, which would find nothing for most questions. Reciprocal rank fusion merges the two ranked
+lists without weights to tune, and a cross-encoder reranks the fused shortlist.
+
+The rows and their embeddings live in Postgres (policy_chunks, evidence_vectors), so the index is
+built once and shared by every process, rather than rebuilt in each. The models sit behind
+`Encoders`, so tests run the real SQL, fusion and filtering offline with small fake encoders.
 """
 
+import hashlib
 from collections.abc import Sequence
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Protocol
 
-from fastembed import SparseEmbedding, SparseTextEmbedding, TextEmbedding
-from qdrant_client import QdrantClient, models
+from fastembed import TextEmbedding
+from sqlalchemy import Connection, text
 
+from verikyb.db.schema import EMBEDDING_DIMENSIONS
 from verikyb.rag.reranker import Reranker
 
-DENSE_MODEL, DENSE_SIZE = "BAAI/bge-small-en-v1.5", 384
-SPARSE_MODEL = "Qdrant/bm25"
+DENSE_MODEL, DENSE_SIZE = "BAAI/bge-small-en-v1.5", EMBEDDING_DIMENSIONS
 SHORTLIST = 12  # per retriever, before fusion and reranking
+RRF_K = 60  # reciprocal rank fusion's constant: 1 / (60 + rank)
 
 
 class Encoders(Protocol):
-    """The three models a hybrid index needs. Each call blocks while a model runs."""
+    """The models a hybrid search needs. Each call blocks while a model runs."""
 
+    model_id: str  # names the dense model: an embedding made by another is made again
     dense_size: int
 
     def dense(self, texts: list[str]) -> list[list[float]]: ...
 
     def dense_query(self, query: str) -> list[float]: ...
-
-    def sparse(self, texts: list[str]) -> list[models.SparseVector]: ...
-
-    def sparse_query(self, query: str) -> models.SparseVector: ...
 
     def rerank(self, query: str, passages: list[str]) -> list[float]:
         """One relevance score per passage, in the passages' order."""
@@ -42,8 +44,9 @@ class Encoders(Protocol):
 
 class FastEmbedEncoders:
     """The CPU models, each downloaded into `models_dir` and loaded on first use, then shared by
-    every index."""
+    every search."""
 
+    model_id = DENSE_MODEL
     dense_size = DENSE_SIZE
 
     def __init__(self, models_dir: Path) -> None:
@@ -56,12 +59,6 @@ class FastEmbedEncoders:
         vector: list[float] = next(iter(self._dense.query_embed(query))).tolist()
         return vector
 
-    def sparse(self, texts: list[str]) -> list[models.SparseVector]:
-        return [_sparse(embedding) for embedding in self._sparse.embed(texts)]
-
-    def sparse_query(self, query: str) -> models.SparseVector:
-        return _sparse(next(iter(self._sparse.query_embed(query))))
-
     def rerank(self, query: str, passages: list[str]) -> list[float]:
         return self._reranker.scores(query, passages)
 
@@ -70,64 +67,62 @@ class FastEmbedEncoders:
         return TextEmbedding(DENSE_MODEL, cache_dir=str(self._models_dir))
 
     @cached_property
-    def _sparse(self) -> SparseTextEmbedding:
-        return SparseTextEmbedding(SPARSE_MODEL, cache_dir=str(self._models_dir))
-
-    @cached_property
     def _reranker(self) -> Reranker:
         return Reranker(self._models_dir)
 
 
-class HybridIndex:
-    """One collection: a dense and a BM25 vector per text, and a payload to filter on.
+def check_dimensions(encoders: Encoders) -> None:
+    """The table's vectors have a fixed size: a model of another fails here, plainly, not at the
+    first insert."""
+    if encoders.dense_size != EMBEDDING_DIMENSIONS:
+        raise ValueError(f"the dense model gives {encoders.dense_size} dimensions; the search tables hold {EMBEDDING_DIMENSIONS}")
 
-    The calls block while the models run, so async callers run them in a thread.
-    """
 
-    def __init__(self, encoders: Encoders, collection: str) -> None:
-        self._encoders = encoders
-        self._collection = collection
-        self._client = QdrantClient(":memory:")
-        self._client.create_collection(
-            collection,
-            vectors_config={"dense": models.VectorParams(size=encoders.dense_size, distance=models.Distance.COSINE)},
-            sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
+def text_hash(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def vector_literal(vector: Sequence[float]) -> str:
+    """A vector as pgvector reads it: "[0.1,0.2,...]"."""
+    return "[" + ",".join(repr(float(value)) for value in vector) + "]"
+
+
+def fused(connection: Connection, *, table: str, key: str, where: str, params: dict[str, Any], query: str, vector: Sequence[float], shortlist: int = SHORTLIST) -> list[str]:
+    """The keys of the rows meeting `where` that best match the query, best first: the `shortlist`
+    nearest by meaning and the `shortlist` best by words, fused by reciprocal rank.
+
+    `table`, `key` and `where` come from this code, never from a request; every value is a bound
+    parameter. The nearest rows come from pgvector's index; with a filter, its iterative scan keeps
+    looking until it has enough rows that pass (pgvector 0.8), rather than returning too few."""
+    connection.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    statement = text(f"""
+        WITH nearest AS (
+            SELECT key, row_number() OVER (ORDER BY distance) AS rank FROM (
+                SELECT {key} AS key, embedding <=> CAST(:vector AS vector) AS distance FROM {table}
+                WHERE {where} ORDER BY distance LIMIT :shortlist
+            ) found
+        ), worded AS (
+            SELECT key, row_number() OVER (ORDER BY score DESC, key) AS rank FROM (
+                SELECT {table}.{key} AS key, ts_rank({table}.tsv, words.query) AS score
+                FROM {table}, (SELECT nullif(replace(plainto_tsquery('english', :query)::text, '&', '|'), '')::tsquery AS query) words
+                WHERE {where} AND words.query IS NOT NULL AND {table}.tsv @@ words.query
+                ORDER BY score DESC, key LIMIT :shortlist
+            ) found
         )
-
-    def add(self, items: Sequence[tuple[int | str, str, dict[str, Any]]]) -> None:
-        """Adds or replaces (point ID, text, payload) items; the text is kept for reranking."""
-        if not items:
-            return
-        texts = [text for _, text, _ in items]
-        dense, sparse = self._encoders.dense(texts), self._encoders.sparse(texts)
-        self._client.upsert(
-            self._collection,
-            [models.PointStruct(id=point_id, vector={"dense": dense_vector, "bm25": sparse_vector}, payload={**payload, "text": text}) for (point_id, text, payload), dense_vector, sparse_vector in zip(items, dense, sparse, strict=True)],
-        )
-
-    def search(self, query: str, conditions: list[models.Condition], limit: int) -> list[tuple[dict[str, Any], float]]:
-        """The payloads of the best matches among points meeting every condition, best first,
-        with their reranker scores."""
-        if not query.strip() or limit < 1:
-            return []
-        shortlist = max(SHORTLIST, limit)
-        fused = self._client.query_points(
-            self._collection,
-            prefetch=[
-                models.Prefetch(query=self._encoders.dense_query(query), using="dense", limit=shortlist),
-                models.Prefetch(query=self._encoders.sparse_query(query), using="bm25", limit=shortlist),
-            ],
-            query=models.FusionQuery(fusion=models.Fusion.RRF),
-            query_filter=models.Filter(must=conditions) if conditions else None,
-            limit=shortlist,
-        ).points
-        payloads = [point.payload or {} for point in fused]
-        if not payloads:
-            return []
-        scores = self._encoders.rerank(query, [payload["text"] for payload in payloads])
-        ranked = sorted(zip(payloads, scores, strict=True), key=lambda pair: pair[1], reverse=True)
-        return ranked[:limit]
+        SELECT key, sum(1.0 / (:rrf_k + rank)) AS score FROM (SELECT * FROM nearest UNION ALL SELECT * FROM worded) ranked
+        GROUP BY key ORDER BY score DESC, key LIMIT :shortlist
+    """)
+    rows = connection.execute(statement, params | {"vector": vector_literal(vector), "query": query, "shortlist": shortlist, "rrf_k": RRF_K})
+    return [row.key for row in rows]
 
 
-def _sparse(embedding: SparseEmbedding) -> models.SparseVector:
-    return models.SparseVector(indices=embedding.indices.tolist(), values=embedding.values.tolist())
+def reranked(encoders: Encoders, query: str, rows: Sequence[Any], keys: list[str], key: str, limit: int) -> list[tuple[Any, float]]:
+    """The rows (each with a `text`) in the cross-encoder's order, best first, with its scores.
+    The rows are put back in the fused order first (a query by key returns them in any order), so
+    passages the cross-encoder scores alike keep the order fusion gave them."""
+    if not rows:
+        return []
+    position = {value: number for number, value in enumerate(keys)}
+    ordered = sorted(rows, key=lambda row: position[getattr(row, key)])
+    scores = encoders.rerank(query, [row.text for row in ordered])
+    return sorted(zip(ordered, scores, strict=True), key=lambda pair: pair[1], reverse=True)[:limit]

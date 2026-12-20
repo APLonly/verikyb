@@ -33,6 +33,7 @@ from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, Questi
 from verikyb.observability.costs import RUN_USAGE, RunUsage
 from verikyb.observability.spend import SPEND, SpendContext, SpendLedger
 from verikyb.observability.tracing import span
+from verikyb.overview import RequestSummaries
 from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.sources.news import GdeltNews, NewsSearch
@@ -57,10 +58,11 @@ class WrongStepError(Exception):
 
 
 class Pipeline:
-    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps, limits: RunLimitStore | None = None) -> None:
+    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps, limits: RunLimitStore | None = None, summaries: RequestSummaries | None = None) -> None:
         self.graph = graph
         self.deps = deps
         self.limits = limits  # the run limits an admin sets; without them, config/thresholds.yaml's
+        self.summaries = summaries  # one row per request, for the admin's reports (overview.py)
 
     def create(self, customer_name: str, jurisdiction: str, company_number: str | None, analyst: str) -> KYBRequest:
         """A new request under the next free ID, recorded in the audit log as `request_created`."""
@@ -76,6 +78,8 @@ class Pipeline:
             )
             try:
                 self.deps.audit.record(request.request_id, analyst, Persona.ANALYST, REQUEST_CREATED, new_value=request.model_dump_json())
+                if self.summaries:
+                    self.summaries.write(CaseView(case=CaseState(request=request), waiting_for=None))
             except RequestIdTakenError:
                 continue
             return request
@@ -231,6 +235,28 @@ class Pipeline:
             SPEND.reset(spend)
             if recorded:
                 self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_usage", new_value=json.dumps(usage.summary()))
+            await self._summarise(request_id)
+
+    async def _summarise(self, request_id: str) -> None:
+        """The request's summary for the reports, as the run left it; a failure is logged, never raised."""
+        if self.summaries is None:
+            return
+        try:
+            view = await self.load(request_id)
+        except Exception:
+            logger.exception("the summary of %s could not be read", request_id)
+            return
+        await asyncio.to_thread(self.summaries.write, view)
+
+    async def summarise_missing(self) -> int:
+        """Summarises each request that has none (made before the reports, or whose summary could
+        not be written); returns how many."""
+        if self.summaries is None:
+            return 0
+        missing = self.summaries.missing([created.request_id for created in self.deps.audit.created_requests()])
+        for request_id in missing:
+            await self._summarise(request_id)
+        return len(missing)
 
 
 @asynccontextmanager
@@ -268,7 +294,7 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             today=today or date.today(),
             injection=services.injection,
         )
-        yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps, RunLimitStore(services.engine, services.thresholds.budgets))
+        yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps, RunLimitStore(services.engine, services.thresholds.budgets), RequestSummaries(services.engine))
 
 
 def check_entity_choice(view: CaseView, company_number: str | None) -> None:

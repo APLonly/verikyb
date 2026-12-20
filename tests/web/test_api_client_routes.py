@@ -49,6 +49,9 @@ ROUTES = {
     ("POST", "/admin/prices"): "set_price",
     ("GET", "/admin/run-limits"): "run_limits",
     ("PUT", "/admin/run-limits"): "set_run_limits",
+    ("GET", "/admin/overview"): "overview",
+    ("GET", "/admin/exports/requests.csv"): "requests_csv",
+    ("GET", "/admin/exports/chat.jsonl"): "chat_export",
 }
 
 

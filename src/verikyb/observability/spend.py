@@ -93,7 +93,8 @@ class NewPrice(DomainModel):
 
 
 # One row per call with its cost: the provider's, or tokens at the price in force at the call's time.
-_COSTED = """
+# Shared with the admin's reports (overview.py); `:since` and `:until` bound the calls' times.
+COSTED_CALLS = """
     SELECT c.*, CASE
         WHEN c.provider_cost_usd IS NOT NULL THEN c.provider_cost_usd
         WHEN c.input_tokens IS NULL OR c.output_tokens IS NULL OR p.input_usd_per_million IS NULL THEN NULL
@@ -168,7 +169,7 @@ class SpendLedger:
     def request_cost(self, request_id: str) -> Totals:
         """Everything spent on one request, ever."""
         with self._engine.connect() as connection:
-            row = connection.execute(text(f"SELECT {_TOTALS} FROM ({_COSTED} AND c.request_id = :request) costed"), {"since": datetime(2000, 1, 1, tzinfo=UTC), "until": self._now() + timedelta(days=1), "request": request_id}).mappings().one()
+            row = connection.execute(text(f"SELECT {_TOTALS} FROM ({COSTED_CALLS} AND c.request_id = :request) costed"), {"since": datetime(2000, 1, 1, tzinfo=UTC), "until": self._now() + timedelta(days=1), "request": request_id}).mappings().one()
         return Totals(**_numbers(row))
 
     # Prices
@@ -195,15 +196,15 @@ class SpendLedger:
     # Helpers
 
     def _totals(self, connection: Any, since: datetime, until: datetime) -> dict[str, Any]:
-        return _numbers(connection.execute(text(f"SELECT {_TOTALS} FROM ({_COSTED}) costed"), {"since": since, "until": until}).mappings().one())
+        return _numbers(connection.execute(text(f"SELECT {_TOTALS} FROM ({COSTED_CALLS}) costed"), {"since": since, "until": until}).mappings().one())
 
     def _grouped(self, connection: Any, key: str, since: datetime, until: datetime, limit: int | None = None) -> list[Row]:
         order = "cost_usd DESC, calls DESC" if limit else "key"
-        query = f"SELECT {key} AS key, {_TOTALS} FROM ({_COSTED}) costed GROUP BY 1 ORDER BY {order}" + (f" LIMIT {int(limit)}" if limit else "")
+        query = f"SELECT {key} AS key, {_TOTALS} FROM ({COSTED_CALLS}) costed GROUP BY 1 ORDER BY {order}" + (f" LIMIT {int(limit)}" if limit else "")
         return [Row(key=row["key"], **_numbers(row)) for row in connection.execute(text(query), {"since": since, "until": until}).mappings()]
 
     def _unpriced_models(self, connection: Any, since: datetime, until: datetime) -> list[str]:
-        rows = connection.execute(text(f"SELECT DISTINCT model FROM ({_COSTED}) costed WHERE cost IS NULL AND input_tokens IS NOT NULL ORDER BY model"), {"since": since, "until": until})
+        rows = connection.execute(text(f"SELECT DISTINCT model FROM ({COSTED_CALLS}) costed WHERE cost IS NULL AND input_tokens IS NOT NULL ORDER BY model"), {"since": since, "until": until})
         return [row[0] for row in rows]
 
     def _prices(self, connection: Any, now: datetime) -> list[Price]:

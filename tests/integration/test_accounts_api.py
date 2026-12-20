@@ -216,3 +216,33 @@ async def test_only_an_admin_sees_or_sets_the_run_limits(open_api: Callable[...,
         refused = await http.request(method, "/admin/run-limits", headers=_as("analyst-1", "analyst"), json={"run_tokens": 1_000_000, "run_llm_calls": 100})
 
     assert refused.status_code == 403
+
+
+# The overall reports and exports
+
+
+@pytest.mark.anyio
+async def test_the_admin_reads_the_overview_and_downloads_both_exports(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        created = await http.post("/requests", headers=_as("analyst-1", "analyst"), data={"customer_name": "Calder & Finch Payments Ltd", "jurisdiction": "GB", "company_number": "99000105"})
+        assert created.status_code == 202
+        overview = (await http.get("/admin/overview", headers=ADMIN, params={"days": 7})).json()
+        requests_csv = await http.get("/admin/exports/requests.csv", headers=ADMIN, params={"days": 7})
+        chat = await http.get("/admin/exports/chat.jsonl", headers=ADMIN, params={"days": 7})
+
+    assert overview["created"] == 1
+    assert overview["analysts"][0]["user"] == "analyst-1"
+    assert requests_csv.headers["content-type"].startswith("text/csv")
+    assert 'filename="verikyb-requests-7d.csv"' in requests_csv.headers["content-disposition"]
+    assert requests_csv.text.splitlines()[1].startswith("KYB-01,Calder & Finch Payments Ltd")
+    assert chat.headers["content-type"].startswith("application/x-ndjson")
+    assert chat.text == ""  # nobody has asked the chat anything
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", ["/admin/overview", "/admin/exports/requests.csv", "/admin/exports/chat.jsonl"])
+async def test_only_an_admin_reads_the_reports_or_exports(open_api: Callable[..., Any], path: str) -> None:
+    async with open_api() as http:
+        refused = await http.get(path, headers=_as("reviewer-1", "reviewer"))
+
+    assert refused.status_code == 403

@@ -1,8 +1,11 @@
 """The tables, as the code queries them. Migrations (db/migrations) create and change them; a test
 checks the two agree, so a column added to one and not the other fails before it reaches a server."""
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, Float, Identity, Index, Integer, MetaData, Numeric, String, Table, Text, UniqueConstraint, false, text
-from sqlalchemy.dialects.postgresql import JSONB
+from typing import Any
+
+from sqlalchemy import CHAR, BigInteger, Boolean, CheckConstraint, Column, Computed, DateTime, Float, Identity, Index, Integer, MetaData, Numeric, String, Table, Text, UniqueConstraint, false, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.types import UserDefinedType
 
 metadata = MetaData()
 
@@ -144,4 +147,96 @@ settings = Table(
     Column("set_by", String(64), nullable=False),
     Column("set_at", DateTime(timezone=True), nullable=False),
     Index("settings_by_key", "key", "seq"),
+)
+
+# One row per request, as it stands: what the admin's reports count. Written whenever a request
+# changes (overview.py); the cases themselves stay in the checkpoints, this is only their summary.
+request_summaries = Table(
+    "request_summaries",
+    metadata,
+    Column("request_id", String(16), primary_key=True),
+    Column("customer_name", String(200), nullable=False),
+    Column("company_number", String(30)),
+    Column("jurisdiction", String(2), nullable=False),
+    Column("created_by", String(64), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("suggested_risk", String(16)),
+    Column("decided_risk", String(16)),
+    Column("outcome", String(32)),
+    Column("overridden", Boolean, nullable=False),
+    Column("override_reason", Text),
+    Column("decided_by", String(64)),
+    Column("second_reviewer", String(64)),
+    Column("submitted_at", DateTime(timezone=True)),
+    Column("sent_back", Integer, nullable=False),
+    Column("flags", Integer, nullable=False),
+    Column("open_flags", Integer, nullable=False),
+    Column("failed_step", String(64)),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    Index("request_summaries_by_created", "created_at"),
+)
+
+# Append-only: what admins took out of the system (a report's rows, every chat message), by whom.
+admin_events = Table(
+    "admin_events",
+    metadata,
+    Column("seq", BigInteger, Identity(always=True), primary_key=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("action", String(64), nullable=False),
+    Column("details", JSONB, nullable=False),
+)
+
+
+class Vector(UserDefinedType[list[float]]):
+    """pgvector's `vector(n)`. Embeddings are written and compared in SQL (rag/hybrid.py), as text
+    cast to vector, so no Python-side conversion is needed."""
+
+    cache_ok = True
+
+    def __init__(self, dimensions: int) -> None:
+        self.dimensions = dimensions
+
+    def get_col_spec(self, **kwargs: Any) -> str:
+        return f"vector({self.dimensions})"
+
+
+EMBEDDING_DIMENSIONS = 384  # BAAI/bge-small-en-v1.5
+
+# The policy passages search finds, with their embedding and their words. `origin` says who keeps
+# them: "corpus" (config/policy_corpus.yaml, synced by the code) or "library" (uploaded by admins).
+policy_chunks = Table(
+    "policy_chunks",
+    metadata,
+    Column("chunk_id", String(300), primary_key=True),
+    Column("document_id", String(200), nullable=False),
+    Column("title", Text, nullable=False),
+    Column("jurisdictions", ARRAY(Text), nullable=False),
+    Column("page", Integer),
+    Column("text", Text, nullable=False),
+    Column("origin", String(16), nullable=False),
+    Column("text_hash", CHAR(64), nullable=False),
+    Column("model", String(200), nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+    Column("tsv", TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True)),
+    CheckConstraint("origin IN ('corpus', 'library')", name="policy_chunks_known_origin"),
+    Index("policy_chunks_embedding", "embedding", postgresql_using="hnsw", postgresql_ops={"embedding": "vector_cosine_ops"}),
+    Index("policy_chunks_words", "tsv", postgresql_using="gin"),
+    Index("policy_chunks_by_document", "document_id"),
+)
+
+# The chat's evidence, embedded the first time a search needs a record and again only if its text
+# (or the model) changes: kept across restarts and shared by every process.
+evidence_vectors = Table(
+    "evidence_vectors",
+    metadata,
+    Column("request_id", String(16), primary_key=True),
+    Column("evidence_id", String(300), primary_key=True),
+    Column("text", Text, nullable=False),
+    Column("text_hash", CHAR(64), nullable=False),
+    Column("model", String(200), nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+    Column("tsv", TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True)),
+    Index("evidence_vectors_words", "tsv", postgresql_using="gin"),
 )
