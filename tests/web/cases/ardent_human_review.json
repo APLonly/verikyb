@@ -10,7 +10,8 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:45.949300Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T11:45:48.947093Z"
       },
       "document_paths": [],
       "registry": {
@@ -86,7 +87,7 @@
             "companies_house:99000103:profile"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:46.117836Z"
+        "last_refreshed": "2026-12-22T11:45:49.104188Z"
       },
       "officers": [
         {
@@ -346,7 +347,7 @@
         {
           "question_id": "legal_form",
           "status": "auto_filled",
-          "value": "ltd",
+          "value": "Private limited company",
           "source": "companies_house",
           "evidence_ids": [
             "companies_house:99000103:profile"
@@ -537,7 +538,7 @@
           "rule_id": "screening.unresolved",
           "category": "screening",
           "severity": "medium",
-          "title": "Tarnov Shipping Ltd (other company of director Kasimir Vondrel) may match Tarnov Shipping Ltd on synthetic",
+          "title": "Tarnov Shipping Ltd (other company of director Kasimir Vondrel) may match Tarnov Shipping Ltd on Demo list",
           "evidence_ids": [
             "sanctions:synthetic:SYN-0001"
           ],
@@ -581,8 +582,8 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-18T12:22:46.202361Z",
-        "summary": "Ardent Freight Services Ltd: the rules engine suggests a medium risk tier with 3 risk flags. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; adverse media assessment: no extraction model answered; articles left unassessed; UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "generated_at": "2026-12-22T11:45:49.260876Z",
+        "summary": "Ardent Freight Services Ltd (number 99000103) is a private limited company, incorporated on 29 February 2016. Its registry status is active. The rules suggest a medium risk tier: 3 open flags. First to look at: Tarnov Shipping Ltd (other company of director Kasimir Vondrel) may match Tarnov Shipping Ltd on Demo list; Unassessed news about Ardent Freight Services Ltd: Freight forwarder questioned over shipments for sanctioned Tarnov Shipping; Unassessed news about Ardent Freight Services Ltd: Customs officers search Felixstowe warehouse used by Ardent Freight. It is owned by Kasimir Vondrel (50-75%), Helen Okafor (25-50%). Screening found 1 possible match to review. 6 checks were not completed; the report lists them.",
         "sections": [
           {
             "title": "Identity and registration",
@@ -599,13 +600,13 @@
             "title": "Ownership and control",
             "claims": [
               {
-                "text": "Kasimir Vondrel holds 50-75% (ubo).",
+                "text": "Kasimir Vondrel holds 50-75% (beneficial owner).",
                 "evidence_ids": [
                   "companies_house:99000103:owners"
                 ]
               },
               {
-                "text": "Helen Okafor holds 25-50% (ubo).",
+                "text": "Helen Okafor holds 25-50% (beneficial owner).",
                 "evidence_ids": [
                   "companies_house:99000103:owners"
                 ]
@@ -616,13 +617,13 @@
             "title": "Screening and adverse media",
             "claims": [
               {
-                "text": "Sanctions and PEP screening: Screened 4 of 4 parties: Ardent Freight Services Ltd, Kasimir Vondrel, Tarnov Shipping Ltd, Helen Okafor; lists searched: synthetic; 1 candidate matches.",
+                "text": "Sanctions and PEP screening: Screened 4 of 4 parties: Ardent Freight Services Ltd, Kasimir Vondrel, Tarnov Shipping Ltd, Helen Okafor; lists searched: Demo list; 1 candidate matches.",
                 "evidence_ids": [
                   "sanctions:screening:KYB-01"
                 ]
               },
               {
-                "text": "Tarnov Shipping Ltd (other company of director Kasimir Vondrel) against Tarnov Shipping Ltd on synthetic: needs review.",
+                "text": "Tarnov Shipping Ltd (other company of director Kasimir Vondrel) against Tarnov Shipping Ltd on Demo list: needs review.",
                 "evidence_ids": [
                   "sanctions:synthetic:SYN-0001"
                 ]
@@ -645,7 +646,7 @@
             "title": "Risk assessment",
             "claims": [
               {
-                "text": "MEDIUM: Tarnov Shipping Ltd (other company of director Kasimir Vondrel) may match Tarnov Shipping Ltd on synthetic.",
+                "text": "MEDIUM: Tarnov Shipping Ltd (other company of director Kasimir Vondrel) may match Tarnov Shipping Ltd on Demo list.",
                 "evidence_ids": [
                   "sanctions:synthetic:SYN-0001"
                 ]
@@ -678,7 +679,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000103/profile",
           "excerpt": "Ardent Freight Services Ltd (99000103), active, incorporated 2016-02-29; registered office Unit 7, Dockside Trading Estate, IP11 3SY; activity codes 52290; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:46.084264Z"
+          "retrieved_at": "2026-12-22T11:45:49.071696Z"
         },
         {
           "evidence_id": "companies_house:99000103:officers",
@@ -686,7 +687,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000103/officers",
           "excerpt": "VONDREL, Kasimir (director); OKAFOR, Helen (director)",
-          "retrieved_at": "2026-12-18T12:22:46.103785Z"
+          "retrieved_at": "2026-12-22T11:45:49.089850Z"
         },
         {
           "evidence_id": "companies_house:officer:uPH3QEkpph209GsVixFDhi2Pegh:appointments",
@@ -694,7 +695,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/uPH3QEkpph209GsVixFDhi2Pegh/appointments",
           "excerpt": "VONDREL, Kasimir also serves: Tarnov Shipping Ltd (99000203)",
-          "retrieved_at": "2026-12-18T12:22:46.103807Z"
+          "retrieved_at": "2026-12-22T11:45:49.089873Z"
         },
         {
           "evidence_id": "fca:search:ardent-freight-services",
@@ -702,7 +703,7 @@
           "source": "fca",
           "locator": "fca/search/ardent-freight-services",
           "excerpt": "No firm on the FCA register matches Ardent Freight Services Ltd (99000103)",
-          "retrieved_at": "2026-12-18T12:22:46.108087Z"
+          "retrieved_at": "2026-12-22T11:45:49.093968Z"
         },
         {
           "evidence_id": "gleif:99000103",
@@ -710,7 +711,7 @@
           "source": "gleif",
           "locator": "gleif/99000103",
           "excerpt": "No LEI is registered with GLEIF for company number 99000103",
-          "retrieved_at": "2026-12-18T12:22:46.117810Z"
+          "retrieved_at": "2026-12-22T11:45:49.104164Z"
         },
         {
           "evidence_id": "companies_house:99000103:owners",
@@ -718,7 +719,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000103/owners",
           "excerpt": "Kasimir Vondrel holds 50-75% of Ardent Freight Services Ltd; Helen Okafor holds 25-50% of Ardent Freight Services Ltd",
-          "retrieved_at": "2026-12-18T12:22:46.148349Z"
+          "retrieved_at": "2026-12-22T11:45:49.144972Z"
         },
         {
           "evidence_id": "sanctions:synthetic:SYN-0001",
@@ -726,15 +727,15 @@
           "source": "sanctions",
           "locator": "sanctions/synthetic/SYN-0001",
           "excerpt": "Tarnov Shipping Ltd on synthetic (SYNTHETIC-DEMO); born unknown; countries GB",
-          "retrieved_at": "2026-12-18T12:22:46.166744Z"
+          "retrieved_at": "2026-12-22T11:45:49.188087Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
           "request_id": "KYB-01",
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
-          "excerpt": "Screened 4 of 4 parties: Ardent Freight Services Ltd, Kasimir Vondrel, Tarnov Shipping Ltd, Helen Okafor; lists searched: synthetic; 1 candidate matches",
-          "retrieved_at": "2026-12-18T12:22:46.166786Z"
+          "excerpt": "Screened 4 of 4 parties: Ardent Freight Services Ltd, Kasimir Vondrel, Tarnov Shipping Ltd, Helen Okafor; lists searched: Demo list; 1 candidate matches",
+          "retrieved_at": "2026-12-22T11:45:49.188164Z"
         },
         {
           "evidence_id": "news:search:ardent-freight-services",
@@ -742,7 +743,7 @@
           "source": "news",
           "locator": "news/search/ardent-freight-services",
           "excerpt": "News search for 'Ardent Freight Services Ltd': 2 articles",
-          "retrieved_at": "2026-12-18T12:22:46.170899Z"
+          "retrieved_at": "2026-12-22T11:45:49.196585Z"
         },
         {
           "evidence_id": "news:search:kasimir-vondrel",
@@ -750,7 +751,7 @@
           "source": "news",
           "locator": "news/search/kasimir-vondrel",
           "excerpt": "News search for 'Kasimir Vondrel': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:46.171786Z"
+          "retrieved_at": "2026-12-22T11:45:49.197759Z"
         },
         {
           "evidence_id": "news:search:helen-okafor",
@@ -758,7 +759,7 @@
           "source": "news",
           "locator": "news/search/helen-okafor",
           "excerpt": "News search for 'Helen Okafor': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:46.172638Z"
+          "retrieved_at": "2026-12-22T11:45:49.199335Z"
         },
         {
           "evidence_id": "news:article:ed7c7c902617",
@@ -766,7 +767,7 @@
           "source": "news",
           "locator": "news/article/ed7c7c902617",
           "excerpt": "example.com, 2026-08-14: Freight forwarder questioned over shipments for sanctioned Tarnov Shipping (https://www.example.com/news/2026/08/ardent-freight-tarnov-shipments)",
-          "retrieved_at": "2026-12-18T12:22:46.173581Z"
+          "retrieved_at": "2026-12-22T11:45:49.201168Z"
         },
         {
           "evidence_id": "news:article:487dff858460",
@@ -774,7 +775,7 @@
           "source": "news",
           "locator": "news/article/487dff858460",
           "excerpt": "example.org, 2026-09-02: Customs officers search Felixstowe warehouse used by Ardent Freight (https://news.example.org/2026/09/felixstowe-warehouse-search)",
-          "retrieved_at": "2026-12-18T12:22:46.173618Z"
+          "retrieved_at": "2026-12-22T11:45:49.201240Z"
         }
       ],
       "unavailable": [
@@ -801,23 +802,23 @@
   },
   "audit": [
     {
-      "event_id": "2d3096062c8d4ebbb41ea25a9fa084c5",
+      "event_id": "67a19d25877045418658921a1f35aa1b",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:45.949446Z",
+      "at": "2026-12-22T11:45:48.947162Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Ardent Freight Services Ltd\",\"company_number\":\"99000103\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:45.949300Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Ardent Freight Services Ltd\",\"company_number\":\"99000103\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T11:45:48.947093Z\"}",
       "reason": null
     },
     {
-      "event_id": "b5c1acc6118a4f3885b3205c1f47ce54",
+      "event_id": "170d014fb4a94a63b884682053ca4175",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:45.988241Z",
+      "at": "2026-12-22T11:45:49.039449Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -825,15 +826,27 @@
       "reason": null
     },
     {
-      "event_id": "e6456e75e3db47b7a2236bbda67ab943",
+      "event_id": "0d5d0bbb679c481dbb82c48363163806",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:46.204050Z",
+      "at": "2026-12-22T11:45:49.265683Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
       "new_value": "ready_for_review",
+      "reason": null
+    },
+    {
+      "event_id": "02b7c7401faf4d08858185021e47c694",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:49.293335Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.26, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 13, \"tools\": [\"lookup_company\", \"get_officers\", \"search_fca_firm\", \"gleif_parents\", \"ownership_paths\", \"screen_name\", \"screen_name\", \"screen_name\", \"screen_name\", \"get_financials\", \"search_policy\", \"search_policy\", \"search_policy\"], \"steps\": {\"intake\": 0.01, \"entity_resolver\": 0.06, \"document_agent\": 0.0, \"registry_verifier\": 0.0, \"ownership_investigator\": 0.04, \"screening_agent\": 0.05, \"adverse_media_agent\": 0.01, \"financials_agent\": 0.03, \"questionnaire_filler\": 0.0, \"risk_officer\": 0.02, \"report_writer\": 0.01, \"critic\": 0.01}}",
       "reason": null
     }
   ]

@@ -10,7 +10,8 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:48.463452Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T11:45:46.505810Z"
       },
       "document_paths": [],
       "registry": {
@@ -97,7 +98,7 @@
             "fca:9900006:permissions"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:48.572966Z"
+        "last_refreshed": "2026-12-22T11:45:46.725239Z"
       },
       "officers": [
         {
@@ -446,7 +447,7 @@
         {
           "question_id": "legal_form",
           "status": "auto_filled",
-          "value": "ltd",
+          "value": "Private limited company",
           "source": "companies_house",
           "evidence_ids": [
             "companies_house:99000106:profile"
@@ -650,7 +651,7 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-18T12:22:48.653828Z",
+        "generated_at": "2026-12-22T11:45:46.850758Z",
         "summary": "Hollin Bay Money Ltd is an authorised e-money institution owned by Fenella Hollis. Its FCA permissions changed since the last review.",
         "sections": [
           {
@@ -708,7 +709,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000106/profile",
           "excerpt": "Hollin Bay Money Ltd (99000106), active, incorporated 2018-11-27; registered office 9 St Paul's Square, B3 1QU; activity codes 66190; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:48.531912Z"
+          "retrieved_at": "2026-12-22T11:45:46.670106Z"
         },
         {
           "evidence_id": "companies_house:99000106:officers",
@@ -716,7 +717,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000106/officers",
           "excerpt": "HOLLIS, Fenella (director); MENON, Rajiv (director)",
-          "retrieved_at": "2026-12-18T12:22:48.550325Z"
+          "retrieved_at": "2026-12-22T11:45:46.690749Z"
         },
         {
           "evidence_id": "fca:9900006:firm",
@@ -724,7 +725,7 @@
           "source": "fca",
           "locator": "fca/9900006/firm",
           "excerpt": "Hollin Bay Money Ltd, FRN 9900006: Authorised since 14/06/2019; Companies House number 99000106",
-          "retrieved_at": "2026-12-18T12:22:48.563594Z"
+          "retrieved_at": "2026-12-22T11:45:46.715522Z"
         },
         {
           "evidence_id": "fca:9900006:permissions",
@@ -732,7 +733,7 @@
           "source": "fca",
           "locator": "fca/9900006/permissions",
           "excerpt": "Issuing electronic money; Payment services - money remittance; Payment services - account information services",
-          "retrieved_at": "2026-12-18T12:22:48.563610Z"
+          "retrieved_at": "2026-12-22T11:45:46.715542Z"
         },
         {
           "evidence_id": "gleif:99000106",
@@ -740,7 +741,7 @@
           "source": "gleif",
           "locator": "gleif/99000106",
           "excerpt": "No LEI is registered with GLEIF for company number 99000106",
-          "retrieved_at": "2026-12-18T12:22:48.572943Z"
+          "retrieved_at": "2026-12-22T11:45:46.725205Z"
         },
         {
           "evidence_id": "companies_house:99000106:owners",
@@ -748,15 +749,15 @@
           "source": "companies_house",
           "locator": "companies_house/99000106/owners",
           "excerpt": "Fenella Hollis holds 75-100% of Hollin Bay Money Ltd",
-          "retrieved_at": "2026-12-18T12:22:48.599921Z"
+          "retrieved_at": "2026-12-22T11:45:46.762902Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
           "request_id": "KYB-01",
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
-          "excerpt": "Screened 3 of 3 parties: Hollin Bay Money Ltd, Fenella Hollis, Rajiv Menon; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-18T12:22:48.616864Z"
+          "excerpt": "Screened 3 of 3 parties: Hollin Bay Money Ltd, Fenella Hollis, Rajiv Menon; lists searched: Demo list; 0 candidate matches",
+          "retrieved_at": "2026-12-22T11:45:46.794653Z"
         },
         {
           "evidence_id": "news:search:hollin-bay-money",
@@ -764,7 +765,7 @@
           "source": "news",
           "locator": "news/search/hollin-bay-money",
           "excerpt": "News search for 'Hollin Bay Money Ltd': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:48.618592Z"
+          "retrieved_at": "2026-12-22T11:45:46.798059Z"
         },
         {
           "evidence_id": "news:search:fenella-hollis",
@@ -772,7 +773,7 @@
           "source": "news",
           "locator": "news/search/fenella-hollis",
           "excerpt": "News search for 'Fenella Hollis': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:48.619434Z"
+          "retrieved_at": "2026-12-22T11:45:46.799254Z"
         },
         {
           "evidence_id": "news:search:rajiv-menon",
@@ -780,7 +781,7 @@
           "source": "news",
           "locator": "news/search/rajiv-menon",
           "excerpt": "News search for 'Rajiv Menon': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:48.620265Z"
+          "retrieved_at": "2026-12-22T11:45:46.800136Z"
         },
         {
           "evidence_id": "companies_house:99000106:KltcjjqG02RBN8R-l2LpTexp-ko",
@@ -788,7 +789,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000106/KltcjjqG02RBN8R-l2LpTexp-ko",
           "excerpt": "Filed accounts covering periods ending 2024-03-31, 2025-03-31",
-          "retrieved_at": "2026-12-18T12:22:48.641902Z"
+          "retrieved_at": "2026-12-22T11:45:46.824920Z"
         },
         {
           "evidence_id": "companies_house:99000106:b5xW7K9lQsCf6WW8r50C6tXQXRf",
@@ -796,7 +797,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000106/b5xW7K9lQsCf6WW8r50C6tXQXRf",
           "excerpt": "Filed accounts covering periods ending 2023-03-31",
-          "retrieved_at": "2026-12-18T12:22:48.641918Z"
+          "retrieved_at": "2026-12-22T11:45:46.824941Z"
         }
       ],
       "unavailable": [
@@ -820,23 +821,23 @@
   },
   "audit": [
     {
-      "event_id": "4205790b579e484f99dcd6ffc78482a9",
+      "event_id": "fbb383e6f315489ea8f360bd10285de8",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:48.463511Z",
+      "at": "2026-12-22T11:45:46.505943Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Hollin Bay Money Ltd\",\"company_number\":\"99000106\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:48.463452Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Hollin Bay Money Ltd\",\"company_number\":\"99000106\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T11:45:46.505810Z\"}",
       "reason": null
     },
     {
-      "event_id": "bdc3a05381f043d9b00ab8debb5c6531",
+      "event_id": "2ffd1d1d9a844dc59418eaa4658f6425",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:48.503087Z",
+      "at": "2026-12-22T11:45:46.646576Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -844,15 +845,27 @@
       "reason": null
     },
     {
-      "event_id": "2b0cea7e22684cb2b5ee4677728ff1ac",
+      "event_id": "795a88cf58834361ae968b8990bb1b94",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:48.655918Z",
+      "at": "2026-12-22T11:45:46.854012Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
       "new_value": "ready_for_review",
+      "reason": null
+    },
+    {
+      "event_id": "c0e9e67143444468a3472b54a9a14b81",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:46.879619Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.24, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 11, \"tools\": [\"lookup_company\", \"get_officers\", \"search_fca_firm\", \"get_fca_firm\", \"gleif_parents\", \"ownership_paths\", \"screen_name\", \"screen_name\", \"screen_name\", \"get_financials\", \"search_policy\"], \"steps\": {\"intake\": 0.02, \"entity_resolver\": 0.07, \"document_agent\": 0.0, \"registry_verifier\": 0.0, \"ownership_investigator\": 0.04, \"screening_agent\": 0.03, \"adverse_media_agent\": 0.0, \"financials_agent\": 0.03, \"questionnaire_filler\": 0.0, \"risk_officer\": 0.02, \"report_writer\": 0.01, \"critic\": 0.0}}",
       "reason": null
     }
   ]

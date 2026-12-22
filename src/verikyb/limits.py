@@ -14,6 +14,7 @@ from pydantic import Field
 from sqlalchemy import Engine, func, insert, select
 
 from verikyb.config import Budgets
+from verikyb.db.engine import at_once
 from verikyb.db.schema import settings
 from verikyb.models import DomainModel
 
@@ -51,7 +52,7 @@ class RunLimitStore:
         """The newest value of each limit, or its default."""
         values = self._defaults.model_dump()
         newest = select(settings.c.key, settings.c.value).where(settings.c.key.in_(values), settings.c.seq.in_(select(func.max(settings.c.seq)).group_by(settings.c.key)))
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             values |= {key: int(value) for key, value in connection.execute(newest)}
         return RunLimits(**values)
 
@@ -68,13 +69,13 @@ class RunLimitStore:
         now = self._now()
         changed = [{"key": key, "value": value, "set_by": by, "set_at": now} for key, value in limits.model_dump().items() if getattr(present, key) != value]
         if changed:
-            with self._engine.begin() as connection:
+            with at_once(self._engine) as connection:
                 connection.execute(insert(settings), changed)
         return self.view()
 
     def _history(self) -> list[LimitChange]:
         keys = list(self._defaults.model_dump())
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(select(settings).where(settings.c.key.in_(keys)).order_by(settings.c.seq)).mappings().all()
         changes, before = [], dict.fromkeys(keys)
         for row in rows:

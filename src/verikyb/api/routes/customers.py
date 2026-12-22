@@ -36,4 +36,4 @@ async def get_concentration(_: Anyone, request_id: str, pipeline: PipelineDep) -
 
 async def concentration_of(pipeline: Pipeline, case: CaseState) -> Concentration:
     """The portfolio measures compare the case with every request in the workbench."""
-    return concentration(case, await pipeline.cases(), pipeline.deps.high_risk)
+    return concentration(case, await pipeline.portfolio(), pipeline.deps.high_risk)

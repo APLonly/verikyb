@@ -5,6 +5,7 @@ Saving the question first means reading the answer changes nothing a second read
 browser that reconnects gets the stored answer again, and no second model call.
 """
 
+import asyncio
 import json
 import logging
 import uuid
@@ -18,8 +19,9 @@ from verikyb.api.dependencies import Anyone, AssistantDep, PipelineDep
 from verikyb.api.routes.customers import concentration_of
 from verikyb.api.schemas import ChatQuestion, ChatThread, ErrorResponse
 from verikyb.chat.context import tab_content
-from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
-from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Tab, Workspace
+from verikyb.chat.suggested_questions import suggested_questions
+from verikyb.chat.without_model import File
+from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Tab, Thinking, Workspace
 
 logger = logging.getLogger(__name__)
 THREAD = "/requests/{request_id}/chat/{workspace}/{tab}"
@@ -36,10 +38,10 @@ router = APIRouter(
 
 
 @router.get(THREAD, summary="A tab's chat: its messages and suggested questions")
-async def thread(_: Anyone, request_id: str, workspace: Workspace, tab: Tab, pipeline: PipelineDep, assistant: AssistantDep) -> ChatThread:
+async def thread(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, pipeline: PipelineDep, assistant: AssistantDep) -> ChatThread:
     _check(workspace, tab)
-    await pipeline.load(request_id)  # 404 for an unknown request
-    return ChatThread(messages=assistant.history.thread(request_id, workspace, tab), suggestions=list(SUGGESTED_QUESTIONS[workspace][tab]))
+    _, messages = await asyncio.gather(pipeline.load(request_id), asyncio.to_thread(assistant.history.thread, request_id, workspace, tab))  # 404 for an unknown request
+    return ChatThread(messages=messages, suggestions=suggested_questions(workspace, tab, actor.persona))
 
 
 @router.post(THREAD, status_code=status.HTTP_201_CREATED, summary="Ask a question on a tab")
@@ -49,7 +51,7 @@ async def ask(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, bo
     _check(workspace, tab)
     await pipeline.load(request_id)
     question = ChatMessage(message_id=uuid.uuid4().hex, request_id=request_id, workspace=workspace, tab=tab, role=ChatRole.USER, content=body.question, user_id=actor.user_id, created_at=datetime.now(UTC))
-    assistant.history.add(question)
+    await asyncio.to_thread(assistant.history.add, question)
     return question
 
 
@@ -57,10 +59,11 @@ async def ask(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, bo
     THREAD + "/{message_id}/answer",
     summary="Stream a question's answer",
     response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events: `token` (a JSON string) for each piece, then `answer` (the stored ChatMessage), or `error`"}},
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events: `thinking` (a Thinking) as each stage begins, `token` (a JSON string) for each piece, then `answer` (the stored ChatMessage), or `error`"}},
 )
 async def answer(_: Anyone, request_id: str, workspace: Workspace, tab: Tab, message_id: str, pipeline: PipelineDep, assistant: AssistantDep) -> StreamingResponse:
-    """`event: token` for each piece of the reply as it is written, then `event: answer`, the
+    """`event: thinking` as each stage begins, with how full the model's context is once that is known;
+    `event: token` for each piece of the reply as it is written; then `event: answer`, the
     answer as stored, which can differ: a reply that cites no evidence, or evidence outside the
     tab, is stored as a refusal. A question already answered gets just its `answer`. If answering
     fails, `event: error` says so and nothing is stored, so the question can be asked again.
@@ -68,19 +71,20 @@ async def answer(_: Anyone, request_id: str, workspace: Workspace, tab: Tab, mes
     Everything that can be refused (an unknown question, a request that is gone) is checked
     before the stream opens, so it gets a status code, not an event."""
     _check(workspace, tab)
-    question = assistant.history.get(message_id)
+    question, stored = await asyncio.gather(asyncio.to_thread(assistant.history.get, message_id), asyncio.to_thread(assistant.history.answer_to, message_id))
     if question is None or question.role is not ChatRole.USER or (question.request_id, question.workspace, question.tab) != (request_id, workspace, tab):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no question {message_id} on this tab")
-    if stored := assistant.history.answer_to(message_id):
+    if stored:
         return _streamed(_replayed(stored))
     case = (await pipeline.load(request_id)).case
     measures = await concentration_of(pipeline, case) if tab is Tab.CONCENTRATION else None
     content = tab_content(case, tab, pipeline.deps.questionnaire, measures)
+    file = File(case, pipeline.deps.questionnaire, pipeline.deps.high_risk, measures)
 
     async def stream() -> AsyncIterator[str]:
         try:
-            async for part in assistant.answer(case, question, content):
-                yield _event("token", json.dumps(part)) if isinstance(part, str) else _event("answer", part.model_dump_json())
+            async for part in assistant.answer(case, question, content, file):
+                yield _event("token", json.dumps(part)) if isinstance(part, str) else _event("thinking" if isinstance(part, Thinking) else "answer", part.model_dump_json())
         except Exception:  # the stream has begun: an error page is no longer possible, so say it in the stream
             logger.exception("answering %s failed", message_id)
             yield _event("error", json.dumps(FAILED))

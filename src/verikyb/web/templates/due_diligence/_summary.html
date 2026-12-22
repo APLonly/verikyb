@@ -3,18 +3,25 @@
    `audit` its events. Nothing missing is hidden: a check that did not run is listed, and an empty
    value says so. A document the injection screening kept from the models is marked on its own
    row, with the text that scored; its open issue links there. #}
-{% from "_macros.html" import address, cite, fact, label, risk_badge, score, status_badge, web_link, when %}
+{% from "_macros.html" import address, cite, fact, label, policies, risk_badge, score, status_badge, web_link, when %}
 {% set case = detail.case %}
 {% set customer = case.customer %}
 {% set waiting = detail.waiting_for %}
+{% set open_flags = case.flags | selectattr("status", "equalto", "open") | list %}
+{% set open_flags = (open_flags | selectattr("severity", "equalto", "high") | list) + (open_flags | selectattr("severity", "equalto", "medium") | list) + (open_flags | selectattr("severity", "equalto", "low") | list) %}
 {% if customer and not customer.is_synthetic %}
   <p class="alert alert-warning py-2 small">Real firm: automated signals, not findings.</p>
 {% endif %}
 
+<section class="panel" aria-labelledby="overview-title">
+  <h2 id="overview-title" class="section-title">Summary</h2>
+  <p class="chat-text">{{ case.report.summary if case.report else "The agents have not written the report yet." }}</p>
+</section>
+
 <div class="row g-3 mb-4">
   <section class="col-md-7" aria-labelledby="customer-title">
     <div class="card h-100"><div class="card-body">
-      <h2 id="customer-title" class="h6 text-uppercase text-body-secondary">Customer</h2>
+      <h2 id="customer-title" class="section-title">Customer</h2>
       {% if customer %}
         {% set sources = customer.field_sources %}
         <dl class="row small mb-0">
@@ -23,7 +30,7 @@
           {{ fact("Registry status", case.registry.status if case.registry else none, sources.get("company_number")) }}
           {{ fact("Registered address", address(customer.registered_address), sources.get("registered_address")) }}
           {{ fact("Incorporated", customer.incorporation_date, sources.get("incorporation_date")) }}
-          {{ fact("Legal form", customer.legal_form, sources.get("legal_form")) }}
+          {{ fact("Legal form", customer.legal_form | legal_form, sources.get("legal_form")) }}
           {{ fact("LEI", customer.lei, sources.get("lei")) }}
           {% if customer.jurisdiction == "GB" %}{{ fact("FCA status", customer.fca_status and customer.fca_status ~ " (FRN " ~ customer.frn ~ ")", sources.get("fca_status")) }}{% endif %}
         </dl>
@@ -35,11 +42,10 @@
 
   <section class="col-md-5" aria-labelledby="risk-title">
     <div class="card h-100"><div class="card-body">
-      <h2 id="risk-title" class="h6 text-uppercase text-body-secondary">Suggested risk tier</h2>
-      {% set open_flags = case.flags | selectattr("status", "equalto", "open") | list %}
+      <h2 id="risk-title" class="section-title">Suggested risk tier</h2>
       <p class="fs-5 mb-1">{{ risk_badge(case.request.risk_tier) }}</p>
       <p class="small text-body-secondary">From the rules engine: {{ case.flags | length }} risk flags, {{ open_flags | length }} open. A reviewer decides.</p>
-      <h2 class="h6 text-uppercase text-body-secondary">Agent run</h2>
+      <h2 class="section-title">Agent run</h2>
       <p class="small mb-0" id="run-state">
         {% if detail.running %}Running now.
         {% elif detail.failed %}<span class="text-danger">Stopped at {{ detail.failed.step | replace("_", " ") }}: {{ detail.failed.error }}</span> It can be run again once the cause is fixed.
@@ -54,7 +60,7 @@
       {% endif %}
       {% if case.decision %}
         {% set decision = case.decision %}
-        <h2 class="h6 text-uppercase text-body-secondary mt-3">Decision</h2>
+        <h2 class="section-title mt-3">Decision</h2>
         <p class="small mb-0">{{ label(decision.outcome) }} at {{ risk_badge(decision.risk_level) }} by {{ decision.decided_by }}, {{ when(decision.decided_at) }}
           {%- if decision.second_reviewer %}; second reviewer {{ decision.second_reviewer }}{% endif %}.
           {%- if decision.override_reason %} Suggested {{ decision.suggested_risk_level }}; changed because: {{ decision.override_reason }}{% endif %}</p>
@@ -63,17 +69,12 @@
   </section>
 </div>
 
-<section class="mb-4" aria-labelledby="overview-title">
-  <h2 id="overview-title" class="h6 text-uppercase text-body-secondary">Summary</h2>
-  <p>{{ case.report.summary if case.report else "The agents have not written the report yet." }}</p>
-</section>
-
-<section class="mb-4" aria-labelledby="issues-title">
-  <h2 id="issues-title" class="h6 text-uppercase text-body-secondary">Open issues</h2>
+<section class="panel" aria-labelledby="issues-title">
+  <h2 id="issues-title" class="section-title">Open issues</h2>
   {% if open_flags or case.document_issues %}
     <ul class="list-unstyled small">
       {% for flag in open_flags %}
-        <li class="mb-1">{{ risk_badge(flag.severity) }} {{ flag.title }}{{ cite(flag.evidence_ids) }} <span class="text-body-secondary">({{ flag.policy_citations | join(", ") }})</span></li>
+        <li class="mb-1">{{ risk_badge(flag.severity) }} {{ flag.title }}{{ cite(flag.evidence_ids) }} <span class="text-body-secondary small">{{ policies(flag.policy_citations) }}</span></li>
       {% endfor %}
       {% for issue in case.document_issues %}
         {% set suspected = issue.issue == "suspected_injection" %}
@@ -96,8 +97,8 @@
   {% endif %}
 </section>
 
-<section class="mb-4" aria-labelledby="screening-title">
-  <h2 id="screening-title" class="h6 text-uppercase text-body-secondary">Screening</h2>
+<section class="panel" aria-labelledby="screening-title">
+  <h2 id="screening-title" class="section-title">Screening</h2>
   {% if case.screening_hits %}
     <table class="table table-sm small align-top" aria-labelledby="screening-title">
       <thead><tr><th scope="col">Screened</th><th scope="col">Matched</th><th scope="col">List</th><th scope="col">Score</th><th scope="col">Adjudication</th></tr></thead>
@@ -105,8 +106,8 @@
         {% for hit in case.screening_hits %}
           <tr>
             <td>{{ hit.screened_name }} <span class="text-body-secondary">({{ hit.party_role }})</span></td>
-            <td>{{ hit.matched_name }} <span class="text-body-secondary">{{ hit.list_entry_id }}</span></td>
-            <td>{{ hit.list_name }} ({{ hit.kind }})</td>
+            <td>{{ hit.matched_name }} <span class="text-body-secondary text-break">{{ hit.list_entry_id }}</span></td>
+            <td>{{ LISTS.get(hit.list_name, hit.list_name) }} ({{ hit.kind }})</td>
             <td>{{ score(hit.match_score) }}</td>
             <td>{{ status_badge(hit.adjudication) }} {{ hit.rationale or "" }}{{ cite(hit.evidence_ids) }}</td>
           </tr>
@@ -132,8 +133,8 @@
   {% endif %}
 </section>
 
-<section class="mb-4" aria-labelledby="documents-title">
-  <h2 id="documents-title" class="h6 text-uppercase text-body-secondary">Documents</h2>
+<section class="panel" aria-labelledby="documents-title">
+  <h2 id="documents-title" class="section-title">Documents</h2>
   {% if case.documents %}
     <table class="table table-sm small align-top" aria-labelledby="documents-title">
       <thead><tr><th scope="col">File</th><th scope="col">Read as</th><th scope="col">Pages</th><th scope="col">What was read</th></tr></thead>
@@ -166,7 +167,7 @@
   {% endif %}
   {% set unlisted = (case.document_paths | length) - (case.documents | length) %}
   {% if unlisted > 0 %}
-    <p class="small">{% if detail.running %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not read yet.{% else %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not listed: Could not be checked says why.{% endif %}</p>
+    <p class="small">{% if detail.running %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not read yet.{% else %}{{ unlisted }} uploaded file{{ " is" if unlisted == 1 else "s are" }} not listed: Checks not completed says why.{% endif %}</p>
   {% endif %}
   {% if case.field_checks %}
     <h3 id="registry-checks-title" class="h6 mt-3">Against the registry</h3>
@@ -189,8 +190,23 @@
 
 {% include "_gaps.html" %}
 
-<section aria-labelledby="audit-title">
-  <h2 id="audit-title" class="h6 text-uppercase text-body-secondary">Audit trail</h2>
+{% if run %}
+<section class="panel" aria-labelledby="agents-title">
+  <h2 id="agents-title" class="section-title">How the agents worked</h2>
+  <p class="small">{{ run.seconds | duration }} in all: {{ run.tool_calls }} look-up{{ "" if run.tool_calls == 1 else "s" }} in the sources, {{ run.llm_calls }} model call{{ "" if run.llm_calls == 1 else "s" }}{% if run.llm_calls %} ({{ "{:,}".format(run.input_tokens + run.output_tokens) }} tokens, ${{ "%.4f" | format(run.cost_usd) }}){% endif %}.</p>
+  <details>
+    <summary class="small">Step by step</summary>
+    <ol class="run-steps mt-3">
+      {% for title, seconds in run.steps %}
+        <li class="{{ 'is-waiting' if seconds is none else 'is-done' }}"><span class="step-dot" aria-hidden="true">{{ "" if seconds is none else "✓" }}</span><span>{{ title }}{% if seconds is none %} <span class="visually-hidden">(not run)</span>{% endif %}</span><span class="took">{{ seconds | duration }}</span></li>
+      {% endfor %}
+    </ol>
+  </details>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="audit-title">
+  <h2 id="audit-title" class="section-title">Audit trail</h2>
   <table class="table table-sm small align-top" aria-labelledby="audit-title">
     <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Change</th><th scope="col">Reason</th></tr></thead>
     <tbody>

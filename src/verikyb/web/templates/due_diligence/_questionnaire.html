@@ -2,14 +2,14 @@
    file the inline edit sends back. `questions` are QuestionViews; `answers` maps a question ID to
    its QuestionnaireAnswer. A question with no answer says so; nothing is left blank. #}
 {% set waiting = detail.waiting_for %}
-{% if waiting and waiting.kind == "human_review" and not detail.running and current_user.persona != "analyst" %}
+{% if waiting and waiting.kind == "human_review" and not detail.running and not current_user.can_prepare %}
   <p class="small text-body-secondary">An analyst can correct the answers while the request waits for review.</p>
 {% endif %}
-<table class="table table-sm align-top">
+<div class="card table-card"><div class="table-responsive"><table class="table table-sm align-top">
   {# An answer with no value (the customer must give it) is not counted as answered. #}
   <caption class="small">{{ answers.values() | rejectattr("value", "none") | list | length }} of {{ questions | length }} questions answered{{ " so far" if detail.running }}.</caption>
   <thead>
-    <tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">Source</th><th scope="col">Confidence</th><th scope="col">Status</th></tr>
+    <tr><th scope="col" class="w-25">Question</th><th scope="col" class="w-50">Answer and its source</th><th scope="col">Confidence</th><th scope="col">Status</th></tr>
   </thead>
   <tbody>
     {% for question in questions %}
@@ -18,4 +18,4 @@
       {% endwith %}
     {% endfor %}
   </tbody>
-</table>
+</table></div></div>

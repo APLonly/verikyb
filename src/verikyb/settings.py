@@ -3,7 +3,7 @@
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, HttpUrl, NonNegativeFloat, PositiveFloat, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +24,16 @@ class Environment(StrEnum):
 
 POSTGRES_SCHEMES = ("postgresql", "postgres", "postgresql+psycopg")
 ENVIRONMENT_NAMES = {"dev": Environment.DEVELOPMENT, "prod": Environment.PRODUCTION}  # short forms accepted
+
+
+def _environment(value: object) -> Environment | None:
+    """The environment a value names (its short forms and any case too), or None."""
+    if isinstance(value, Environment):
+        return value
+    if isinstance(value, str):
+        name = value.strip().lower()
+        return ENVIRONMENT_NAMES.get(name) or next((e for e in Environment if e.value == name), None)
+    return None
 
 
 class Settings(BaseSettings):
@@ -66,7 +76,8 @@ class Settings(BaseSettings):
     langfuse_host: HttpUrl = HttpUrl("https://us.cloud.langfuse.com")
     sources: SourceMode = SourceMode.REPLAY
     config_dir: Path = Path("config")
-    fixtures_dir: Path = Path("data/fixtures")
+    fixtures_dir: Path = Path("data/fixtures")  # the demo's recorded answers and synthetic world
+    cache_dir: Path = Path("data/cache")  # production's own copies of the live answers: never the demo's
     models_dir: Path = Path("data/models")  # embedding and reranker models, downloaded on first use
     state_dir: Path = Path("data/state")  # uploaded documents (the tables are in Postgres)
     max_upload_mb: PositiveFloat = 10.0  # per uploaded document
@@ -83,10 +94,38 @@ class Settings(BaseSettings):
         """Whether the demo accounts exist: development's default, never production's."""
         return self.environment is Environment.DEVELOPMENT if self.demo_mode is None else self.demo_mode
 
+    @property
+    def recordings_dir(self) -> Path:
+        """Where the source clients keep answers: the demo's recordings in development (`make
+        record` refreshes them), production's own cache otherwise, so a live answer is never
+        mixed with the demo's, nor a demo recording ever served as a live one."""
+        return self.cache_dir if self.environment is Environment.PRODUCTION else self.fixtures_dir
+
+    @property
+    def jurisdictions(self) -> tuple[str, ...]:
+        """Where a request can be made. India's registry here is the demo's stand-in, synthetic
+        records only, so production offers the UK's alone."""
+        return ("GB",) if self.environment is Environment.PRODUCTION else ("GB", "IN")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _production_defaults(cls, data: Any) -> Any:
+        """Production answers from the live registers and screens every firm, unless told
+        otherwise (which `_production_is_clean` then refuses)."""
+        if isinstance(data, dict) and _environment(data.get("environment")) is Environment.PRODUCTION:
+            data = {"sources": SourceMode.LIVE, "screen_real_firms": True} | data
+        return data
+
     @model_validator(mode="after")
-    def _no_demo_in_production(self) -> Self:
-        if self.demo_mode and self.environment is Environment.PRODUCTION:
+    def _production_is_clean(self) -> Self:
+        if self.environment is not Environment.PRODUCTION:
+            return self
+        if self.demo_mode:
             raise ValueError("VERIKYB_DEMO_MODE cannot be on in production: production starts clean")
+        if self.sources is not SourceMode.LIVE:
+            raise ValueError("VERIKYB_SOURCES must be live in production: it answers from the registers, never from the demo's recordings")
+        if not self.screen_real_firms:
+            raise ValueError("VERIKYB_SCREEN_REAL_FIRMS cannot be off in production: every customer there is a real firm to screen")
         return self
 
     @field_validator("environment", mode="before")
@@ -94,10 +133,7 @@ class Settings(BaseSettings):
     def _environment_names(cls, value: object) -> object:
         """The short forms people write too: "dev" and "prod", in any case. Anything else is
         refused, naming the values allowed."""
-        if isinstance(value, str):
-            name = value.strip().lower()
-            return ENVIRONMENT_NAMES.get(name, name)
-        return value
+        return _environment(value) or value
 
     @field_validator("database_url", "test_database_url")
     @classmethod

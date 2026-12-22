@@ -4,7 +4,11 @@
 // tables, and the page, as they are. htmx.onLoad runs on the first page and on every tab htmx loads.
 "use strict";
 
-const NODE_COLOURS = { customer: "#0d6efd", company: "#6c757d", person: "#198754", parent: "#fd7e14" };
+// The series colours, in a fixed order checked for colour-blind readers; every chart also has a legend
+// and a table of the same numbers.
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const NODE_COLOURS = { customer: "#257de0", company: "#5b6b82", person: "#00b894", parent: "#f47230" };
+const FONT = '"Inter", "Segoe UI", system-ui, sans-serif';
 
 htmx.onLoad((root) => {
   if (typeof cytoscape !== "undefined") {
@@ -28,21 +32,27 @@ function drawHierarchy(element) {
     ],
     // Owners and parents above what they own; a circular holding still draws, as a loop back up.
     layout: { name: "breadthfirst", directed: true, padding: 16, spacingFactor: 1.1 },
+    maxZoom: 1.25, // two companies alone would otherwise be drawn as large as the box
     style: [
       {
         selector: "node",
         style: {
           label: "data(label)",
           "background-color": "data(colour)",
-          "font-size": 10,
+          "font-family": FONT,
+          "font-size": 12,
+          color: "#1f2937",
           "text-wrap": "wrap",
           "text-max-width": 120,
           "text-valign": "bottom",
+          "text-margin-y": 4,
+          "text-background-color": "#fff",
+          "text-background-opacity": 0.85,
         },
       },
       {
         selector: "edge",
-        style: { label: "data(label)", "font-size": 8, width: 1.5, "curve-style": "bezier", "target-arrow-shape": "triangle" },
+        style: { label: "data(label)", "font-family": FONT, "font-size": 10, color: "#4b5868", "line-color": "#c3ccda", "target-arrow-color": "#c3ccda", "text-background-color": "#fff", "text-background-opacity": 0.85, width: 1.5, "curve-style": "bezier", "target-arrow-shape": "triangle" },
       },
     ],
   });
@@ -56,23 +66,40 @@ function drawHierarchy(element) {
 }
 
 function drawChart(canvas) {
+  Chart.defaults.font.family = FONT;
+  Chart.defaults.font.size = 13;
+  Chart.defaults.color = "#4b5868";
+  Chart.defaults.borderColor = "#e8edf4";
+  Chart.defaults.locale = "en-GB"; // 4,815,200 on the axis, as in the table beside it, wherever the reader's browser is from
+  Chart.defaults.animation.duration = 300;
   const chart = JSON.parse(canvas.dataset.chart);
-  const figures = ["figures", "spend", "counts"].includes(canvas.dataset.kind); // bars on one axis: filed figures, the admin's spend by day, or counts
-  const datasets = chart.datasets.map((series) => ({
-    label: series.label,
-    data: series.data, // null stays null: Chart.js leaves a gap, never a zero
-    yAxisID: figures ? "y" : series.axis,
-    spanGaps: false,
-  }));
-  const scales = figures
-    ? { y: { beginAtZero: true, title: { display: true, text: chart.currency || chart.unit } } }
-    : {
-        times: { position: "left", title: { display: true, text: "times" } },
-        percent: { position: "right", title: { display: true, text: "%" }, grid: { drawOnChartArea: false } },
-      };
+  const bars = canvas.dataset.kind !== "ratios"; // amounts and counts are bars, from zero; ratios are lines
+  const datasets = chart.datasets.map((series, index) => {
+    const colour = SERIES[(series.colour ?? index) % SERIES.length];
+    return {
+      backgroundColor: colour,
+      borderColor: bars ? "#fff" : colour,
+      borderWidth: bars ? 1 : 2,
+      borderRadius: bars ? 4 : 0,
+      pointRadius: 4,
+      maxBarThickness: 34,
+      label: series.label,
+      data: series.data, // null stays null: Chart.js leaves a gap, never a zero
+      spanGaps: false,
+    };
+  });
   new Chart(canvas, {
-    type: figures ? "bar" : "line",
+    type: bars ? "bar" : "line",
     data: { labels: chart.labels, datasets },
-    options: { responsive: true, scales, plugins: { legend: { position: "bottom" } } },
+    options: {
+      maintainAspectRatio: false, // it fills its box, whose height is in verikyb.css
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: chart.labels.length > 10 ? 0 : 50 } }, // of many days, only some are named, level
+        y: { beginAtZero: bars, title: { display: true, text: chart.currency || chart.unit } },
+      },
+      // Also for a single series: a line alone does not say which ratio it is. The spend chart's heading does.
+      plugins: { legend: { display: canvas.dataset.kind !== "spend", position: "bottom", labels: { usePointStyle: true, boxHeight: 7 } } },
+    },
   });
 }

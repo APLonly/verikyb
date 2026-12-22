@@ -1,6 +1,6 @@
-"""Live progress: each step the agents finish reaches the page as a server-sent event of HTML, and
-every stream ends with one done event, on which the page closes it and refreshes once, also
-when the API refuses or breaks off."""
+"""Live progress: the panel of the run's steps reaches the page, drawn again at each thing the agents
+do, as a server-sent event of HTML, and every stream ends with one done event, on which the page
+closes it and refreshes once, also when the API refuses or breaks off."""
 
 import logging
 import re
@@ -11,7 +11,8 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-from verikyb.api.worker import STEP_LABELS
+from verikyb.agents.graph import DOING
+from verikyb.api.schemas import RUN_STEPS
 from verikyb.models import Persona
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
@@ -20,6 +21,7 @@ from verikyb.web.sse import sse
 from .conftest import WEB_SETTINGS, finished, sign_in, with_accounts
 
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")  # runs to the reviewer's decision
+NOW = re.compile(r'^<p class="run-now([^"]*)" aria-live="polite">([^<]+?)\s*<')  # how the run ended, if it has, and what it says it is doing
 STEP = 'event: step\ndata: {"kind":"step","label":"Request accepted","at":"2026-12-16T09:00:00Z","step":"intake"}\n\n'
 
 
@@ -37,6 +39,12 @@ def _events(body: str) -> list[tuple[str, str]]:
 
 def _on(transport: httpx.MockTransport) -> Flask:
     return create_app(WEB_SETTINGS, api_client=ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(transport.handler)))))
+
+
+def _now(panel: str) -> tuple[str, ...]:
+    found = NOW.match(panel)
+    assert found, panel
+    return found.groups()
 
 
 def _follow(app: Flask, request_id: str = "KYB-01") -> list[tuple[str, str]]:
@@ -79,20 +87,24 @@ def web(web: FlaskClient) -> FlaskClient:
     return sign_in(web, "reviewer-1")
 
 
-def test_each_step_reaches_the_page_as_it_finishes_and_the_stream_ends_with_done(web: FlaskClient, api: ApiClient) -> None:
+def test_the_panel_follows_the_run_step_by_step_and_the_stream_ends_with_done(web: FlaskClient, api: ApiClient) -> None:
     api.acting_as("analyst-1", Persona.ANALYST).create_request(*CALDER)
 
     events = _events(web.get("/due-diligence/KYB-01/events").text)  # followed live, from the start of the run
 
-    names = [name for name, _ in events]
-    assert names == ["step"] * (len(events) - 1) + ["done"]
-    assert len(events) > 5
-    assert events[0][1].startswith(f'<li class="run-step">{STEP_LABELS["intake"]} <time class="text-body-secondary" datetime="')
-    assert all(re.fullmatch(r'<li class="run-step">[^<]+ <time [^>]+>\d\d:\d\d:\d\d UTC</time></li>', data) for _, data in events[:-1])
-    assert events[-1][1].startswith('<li class="run-waiting">Waiting for review <time')
+    assert [name for name, _ in events] == ["progress"] * (len(events) - 1) + ["done"]
+    now = [_now(panel) for _, panel in events]
+    assert now[0] == ("", DOING["intake"])
+    assert list(dict.fromkeys(text for _, text in now)) == [*(DOING[step] for step in RUN_STEPS), "Waiting for review"]  # each step in turn
+    assert now[-1] == (" run-waiting", "Waiting for review")
+    assert all(panel.count('<li class="is-') == len(RUN_STEPS) for _, panel in events)  # every step, each time: done, under way or to come
+    finished = [int(count) for _, panel in events for count in re.findall(r">(\d+) of 12 steps finished<", panel)]
+    assert (finished[0], finished[-1], len(finished)) == (0, 12, len(events))
+    assert finished == sorted(finished)
+    assert any('aria-label="Done last"' in panel for _, panel in events)  # what is being done inside a step
 
 
-def test_a_page_opened_after_the_run_gets_its_steps_then_done(web: FlaskClient, api: ApiClient) -> None:
+def test_a_page_opened_after_the_run_sees_every_step_then_done(web: FlaskClient, api: ApiClient) -> None:
     analyst = api.acting_as("analyst-1", Persona.ANALYST)
     analyst.create_request(*CALDER)
     finished(analyst, "KYB-01")
@@ -101,7 +113,8 @@ def test_a_page_opened_after_the_run_gets_its_steps_then_done(web: FlaskClient, 
 
     assert [name for name, _ in events].count("done") == 1
     assert events[-1][0] == "done"
-    assert "run-waiting" in events[-1][1]
+    assert _now(events[-1][1]) == (" run-waiting", "Waiting for review")
+    assert events[-1][1].count('<li class="is-done">') == len(RUN_STEPS)
 
 
 def test_a_request_the_api_does_not_have_ends_at_once_with_its_reason(web: FlaskClient) -> None:
@@ -110,7 +123,7 @@ def test_a_request_the_api_does_not_have_ends_at_once_with_its_reason(web: Flask
     assert answer.status_code == 200  # an error status would make the browser reconnect, forever
     [(name, data)] = _events(answer.text)
     assert name == "done"
-    assert data.startswith('<li class="run-lost">Live status refused: no request KYB-99. The agents may still be working; reload the page to check.')
+    assert _now(data) == (" run-lost", "Live status refused: no request KYB-99. The agents may still be working; reload the page to check.")
 
 
 # When the stream breaks
@@ -132,9 +145,9 @@ def test_a_stream_cut_off_before_done_still_ends_with_done() -> None:
 
     events = _follow(_on(httpx.MockTransport(cut_off)))
 
-    assert [name for name, _ in events] == ["step", "done"]
-    assert "Request accepted" in events[0][1]
-    assert "Live status lost" in events[1][1]
+    assert [name for name, _ in events] == ["progress", "done"]
+    assert all(panel.count('<li class="is-done">') == 1 for _, panel in events)  # what was done stays shown
+    assert _now(events[1][1])[1].startswith("Live status lost")
 
 
 def test_an_event_that_does_not_fit_the_model_ends_the_stream_with_done_and_is_logged(caplog: pytest.LogCaptureFixture) -> None:
@@ -163,7 +176,7 @@ def test_when_the_browser_goes_away_the_stream_from_the_api_is_closed() -> None:
     app = _on(httpx.MockTransport(lambda _: httpx.Response(200, stream=Endless(), headers={"content-type": "text/event-stream"})))
     with app.test_client() as web:
         answer = sign_in(web, "reviewer-1").get("/due-diligence/KYB-01/events", buffered=False)
-        assert next(answer.response).startswith(b"event: step\n")  # type: ignore[call-overload]
+        assert next(answer.response).startswith(b"event: progress\n")  # type: ignore[call-overload]
         assert closed == []
 
         answer.close()

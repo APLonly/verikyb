@@ -4,19 +4,17 @@
 {% from "_macros.html" import cite, label %}
 {% set case = detail.case %}
 {% for insight in case.insights %}
-  <article class="card mb-2">
-    <div class="card-body">
-      <h2 class="h6">{{ label(insight.kind) }}</h2>
-      <p class="mb-1">{{ insight.text }}{{ cite(insight.evidence_ids) }}</p>
-      {% if insight.figures %}
-        <ul class="small mb-0">
-          {% for f in insight.figures %}<li>{{ label(f.name) }}{% if f.period_end %}, {{ f.period_end }}{% endif %}: {{ "{:,}".format(f.value) }}</li>{% endfor %}
-        </ul>
-      {% endif %}
-    </div>
+  <article class="panel">
+    <h2 class="section-title">{{ label(insight.kind) }}</h2>
+    <p class="mb-1">{{ insight.text }}{{ cite(insight.evidence_ids) }}</p>
+    {% if insight.figures %}
+      <ul class="small">
+        {% for f in insight.figures %}<li>{{ label(f.name) }}{% if f.period_end %}, {{ f.period_end }}{% endif %}: {{ "{:,}".format(f.value) }}</li>{% endfor %}
+      </ul>
+    {% endif %}
   </article>
 {% else %}
-  <p class="small text-body-secondary">
+  <p class="panel small text-body-secondary">
     {%- if detail.running %}No insights yet: the agents are still working.
     {%- elif case.report is none %}No insights: the report, which they are written with, is not written.
     {%- elif "report writer" in (case.unavailable | join(" ")) %}No insights: the reasoning model that writes them was not available for this request.

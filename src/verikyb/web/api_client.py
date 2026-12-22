@@ -11,7 +11,8 @@ one side or the other and fails loudly, as a ValidationError.
 
 import json
 import re
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Self, cast
 from urllib.parse import quote
 
@@ -25,7 +26,8 @@ from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import Profile
 from verikyb.library import LibraryDocument
 from verikyb.limits import RunLimitsView
-from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Workspace
+from verikyb.llm.health import ModelCheck, ModelStatus
+from verikyb.models import AuditEvent, ChatMessage, DecisionOutcome, KYBRequest, Persona, RequestStatus, RiskLevel, Tab, Thinking, Workspace
 from verikyb.observability.spend import Price, SpendReport
 from verikyb.overview import Overview
 from verikyb.reports.render import ReportView
@@ -36,8 +38,22 @@ QUESTIONS: TypeAdapter[list[QuestionView]] = TypeAdapter(list[QuestionView])  # 
 AUDIT_EVENTS: TypeAdapter[list[AuditEvent]] = TypeAdapter(list[AuditEvent])
 ACCOUNTS: TypeAdapter[list[Account]] = TypeAdapter(list[Account])
 PRICES: TypeAdapter[list[Price]] = TypeAdapter(list[Price])
+CHECKS: TypeAdapter[list[ModelCheck]] = TypeAdapter(list[ModelCheck])
 LIBRARY: TypeAdapter[list[LibraryDocument]] = TypeAdapter(list[LibraryDocument])
 Document = tuple[str, bytes]  # file name, content
+
+
+_THREADS = ThreadPoolExecutor(16, thread_name_prefix="api")
+
+
+def at_once[A, B](first: Callable[[], A], second: Callable[[], B]) -> tuple[A, B]:
+    """Both calls' results, made at the same time: a page that needs two things waits for the slower,
+    not for one after the other. An error of the first is raised first."""
+    other = _THREADS.submit(second)
+    try:
+        return first(), other.result()
+    finally:
+        other.cancel()
 
 
 class ApiError(Exception):
@@ -125,14 +141,16 @@ class ApiClient:
     def chat_thread(self, request_id: str, workspace: Workspace, tab: Tab) -> ChatThread:
         return ChatThread.model_validate_json(self._call("GET", _path("requests", request_id, "chat", workspace, tab)).content)
 
-    def answer(self, request_id: str, workspace: Workspace, tab: Tab, message_id: str) -> Iterator[str | ChatMessage]:
-        """The answer's pieces as they are written, then the answer as stored, which ends the
-        stream and can differ from the pieces. A stream that fails, or ends before the stored
+    def answer(self, request_id: str, workspace: Workspace, tab: Tab, message_id: str) -> Iterator[str | Thinking | ChatMessage]:
+        """Each stage as it begins, the answer's pieces as they are written, then the answer as stored,
+        which ends the stream and can differ from the pieces. A stream that fails, or ends before the stored
         answer, is ApiUnavailableError."""
         path = _path("requests", request_id, "chat", workspace, tab, message_id, "answer")
         for event, data in self._stream(path):
             if event == "token":
                 yield str(json.loads(data))
+            elif event == "thinking":
+                yield Thinking.model_validate_json(data)
             elif event == "answer":
                 yield ChatMessage.model_validate_json(data)
                 return
@@ -277,6 +295,12 @@ class ApiClient:
 
     def set_run_limits(self, run_tokens: int, run_llm_calls: int) -> RunLimitsView:
         return RunLimitsView.model_validate_json(self._call("PUT", "/admin/run-limits", json={"run_tokens": run_tokens, "run_llm_calls": run_llm_calls}).content)
+
+    def model_status(self) -> ModelStatus:
+        return ModelStatus.model_validate_json(self._call("GET", "/admin/models").content)
+
+    def check_models(self) -> list[ModelCheck]:
+        return CHECKS.validate_json(self._call("POST", "/admin/models/check").content)
 
     def set_price(self, model: str, input_usd_per_million: float, output_usd_per_million: float, effective_from: str | None = None) -> Price:
         form = {"model": model, "input_usd_per_million": input_usd_per_million, "output_usd_per_million": output_usd_per_million, "effective_from": effective_from or None}

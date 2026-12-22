@@ -221,6 +221,9 @@ __marimo__/
 
 # experiments
 temp/
+docs/azure-changes.md
+docs/azure-changes.patch
+docs/deployment.md
 
 
 # Downloaded lists and what they are parsed into: large and not all may be redistributed.
@@ -230,8 +233,11 @@ data/processed/
 # Embedding and reranker models, downloaded on first use (VERIKYB_MODELS_DIR).
 data/models/
 
-# Local state: the audit log and run checkpoints (VERIKYB_STATE_DIR).
+# Local state: the uploaded documents (VERIKYB_STATE_DIR); the tables are in Postgres.
 data/state/
+
+# Production's own copies of the sources' live answers (VERIKYB_CACHE_DIR).
+data/cache/
 
 # The synthetic documents: `make data` draws them again, the same every time.
 data/synthetic/documents/

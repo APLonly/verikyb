@@ -8,10 +8,11 @@ import httpx
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from pydantic import SecretStr
 from werkzeug.test import TestResponse
 
 from verikyb.models import Persona, RequestStatus
-from verikyb.settings import Settings
+from verikyb.settings import Environment, Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
 from verikyb.web.blueprints.due_diligence import MAX_DOCUMENTS
@@ -133,10 +134,22 @@ def test_the_form_takes_documents_within_the_limits(web: FlaskClient) -> None:
     assert TOKEN.search(page.split("<main")[1])
 
 
+def test_production_s_form_offers_the_uk_only() -> None:
+    """India's registry is the demo's synthetic stand-in: production does not offer it, and its API
+    refuses it."""
+    settings = Settings(environment=Environment.PRODUCTION, web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)
+    api = ApiClient(httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(with_accounts(lambda _: httpx.Response(404, json={"detail": "no such route"})))))
+
+    with create_app(settings, api_client=api).test_client() as web:
+        page = sign_in(web, "analyst-1").get("/due-diligence/new").text
+
+    assert re.findall(r'<option value="([^"]*)"', page.split('id="jurisdiction"')[1].split("</select>")[0]) == ["", "GB"]
+
+
 def test_the_form_is_not_offered_to_a_reviewer(web: FlaskClient) -> None:
     page = sign_in(web, "reviewer-1").get("/due-diligence/new").text
 
-    assert "Only an analyst creates requests." in page
+    assert "Only an analyst or an admin creates requests." in page
     assert 'id="customer_name"' not in page
 
 
@@ -269,7 +282,7 @@ def test_an_address_that_is_not_a_request_tab_is_a_404_without_asking_the_api(re
     app, asked = recorded
     with app.test_client() as web:
         sign_in(web, "reviewer-1")
-        asked.clear()  # the home page's health check
+        asked.clear()
 
         page = web.get(path)
 

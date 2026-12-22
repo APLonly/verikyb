@@ -81,17 +81,20 @@ async def test_a_stream_the_reader_leaves_half_way_is_still_recorded() -> None:
 
 
 @pytest.mark.anyio
-async def test_a_call_no_model_answered_is_not_recorded() -> None:
+async def test_a_call_no_model_answered_is_recorded_with_why_and_nothing_spent() -> None:
+    """The spend page says why nothing is spent, rather than leaving an admin to wonder."""
     ledger = Ledger()
     config = load_yaml(CONFIG / "models.yaml", ModelsConfig)
     for route in config.model_list:
         route.litellm_params["mock_response"] = "litellm.InternalServerError"
     gateway = LLMGateway(config.model_copy(update={"num_retries": 0}), ledger=ledger)  # type: ignore[arg-type]
 
-    with pytest.raises(Exception, match="no extraction model answered"):
+    with pytest.raises(LLMUnavailableError, match="no extraction model answered"):
         await gateway.complete(ModelTask.EXTRACTION, PROMPT)
 
-    assert ledger.calls == []
+    [(call, _)] = ledger.calls
+    assert (call.task, call.model, call.input_tokens, call.output_tokens, call.provider_cost_usd) == ("extraction", "", None, None, None)
+    assert call.error == "the model provider had an error of its own"
 
 
 class Listening(Model):

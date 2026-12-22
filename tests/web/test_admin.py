@@ -4,11 +4,14 @@ deleting, each with the API's refusal shown when a rule says no. Only an admin g
 
 import json
 import re
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from flask.testing import FlaskClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
+from verikyb.llm.health import ModelCheck, ModelStatus
 from verikyb.models import Persona, Tab, Workspace
 from verikyb.observability.spend import SPEND, Call, SpendContext, SpendLedger
 from verikyb.web.api_client import ApiClient
@@ -138,13 +141,40 @@ def test_the_users_page_shows_what_was_done_to_the_account(admin: FlaskClient) -
     assert "Active: False" in page
 
 
+@pytest.fixture
+def far_east(db_engine: Engine) -> Iterator[None]:
+    """A database 14 hours ahead: Postgres gives its times in its server's own time zone, which on a
+    developer's machine is seldom UTC."""
+    change = f'ALTER DATABASE "{db_engine.url.database}" '
+    with db_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        connection.execute(text(change + "SET timezone TO 'Pacific/Kiritimati'"))
+        yield
+        connection.execute(text(change + "RESET timezone"))
+
+
+@pytest.mark.usefixtures("far_east")  # before `admin`, whose API then connects to it
+def test_the_console_s_times_are_in_utc_as_it_says_wherever_the_database_is(admin: FlaskClient, db_engine: Engine) -> None:
+    _unanswered(db_engine)
+    admin.post("/admin/settings", data={"run_tokens": "120,000", "run_llm_calls": "40", "csrf_token": csrf_token(admin)})
+    _create(admin)
+    with db_engine.begin() as connection:
+        connection.execute(text("UPDATE users SET last_login_at = now() WHERE username = 'admin-1'"))  # a demo user's sign-in is not noted
+
+    shown = {path: re.findall(r"\b\d\d [A-Z][a-z]{2} (?:\d{4}|at)(?: \d\d:\d\d)?", admin.get(path).text) for path in ("/admin/spend", "/admin/settings", "/admin/users", "/admin/users/asha")}
+
+    just_now = {(datetime.now(UTC) - timedelta(minutes=n)).strftime(form) for n in range(3) for form in ("%d %b %Y %H:%M", "%d %b at %H:%M", "%d %b %Y")}
+    assert all(shown.values()), shown  # the last failure, the change of a limit, the last sign-in
+    assert [":" in moment for moment in shown["/admin/users/asha"]] == [False, True]  # the day it was created, and when, in its history
+    assert {moment for moments in shown.values() for moment in moments} <= just_now
+
+
 def test_every_admin_form_carries_a_csrf_token(admin: FlaskClient) -> None:
     _create(admin)
-    pages = [admin.get(path).text for path in ("/admin/users", "/admin/users/new", "/admin/users/asha")]
+    pages = [admin.get(path).text for path in ("/admin/users", "/admin/users/new", "/admin/users/asha", "/admin/spend", "/admin/settings")]
 
     forms = [form for page in pages for form in re.findall(r"<form\b.*?</form>", page, re.DOTALL) if 'method="post"' in form]
 
-    assert len(forms) >= 5
+    assert len(forms) >= 8
     assert all(TOKEN.search(form) for form in forms)
 
 
@@ -168,7 +198,9 @@ def test_the_spend_page_shows_tokens_and_says_which_models_need_a_price(admin: F
     assert "+ 1 unpriced" in page
     assert "These models were called but have no price" in page
     assert "openai/gpt-oss-20b" in page
-    assert 'data-kind="spend"' in page
+    assert "The models called in this period have no price yet, so there is no cost to draw." in page  # not "nothing was spent"
+    assert "Nothing was spent" not in page
+    assert 'data-kind="spend"' not in page
 
 
 def test_a_price_set_on_the_page_prices_the_calls_made_since_its_day(admin: FlaskClient, db_engine: Engine) -> None:
@@ -178,6 +210,7 @@ def test_a_price_set_on_the_page_prices_the_calls_made_since_its_day(admin: Flas
 
     assert "Price saved for openai/gpt-oss-20b." in saved.text
     assert "$0.70" in saved.text  # 2M in at $0.10, 1M out at $0.50
+    assert 'data-kind="spend"' in saved.text  # and drawn
     assert "These models were called but have no price" not in saved.text
 
 
@@ -198,6 +231,81 @@ def test_the_period_is_one_of_those_offered(admin: FlaskClient, days: str) -> No
 
 def test_only_an_admin_sees_the_spend(web: FlaskClient) -> None:
     assert sign_in(web, "reviewer-1").get("/admin/spend").status_code == 403
+
+
+# Whether the models answer: when none does nothing is spent, and the spend page must say why
+
+SUSPENDED = "the model provider refused the API key (API key is suspended)"
+
+
+def _models_panel(page: str) -> str:
+    """The page's panel about the language models, as text."""
+    panel = re.search(r'<section class="panel" aria-labelledby="models-title">.*?</section>', page, re.DOTALL)
+    assert panel, "the page has no panel about the models"
+    return " ".join(re.sub(r"<[^>]+>", " ", panel.group(0)).split())
+
+
+def _unanswered(db_engine: Engine, why: str = SUSPENDED) -> None:
+    SpendLedger(db_engine).record(Call("extraction", "", None, None, None, streamed=False, seconds=1.0, error=why))
+
+
+def test_before_any_call_the_models_are_not_used_yet(admin: FlaskClient) -> None:
+    panel = _models_panel(admin.get("/admin/spend").text)
+
+    assert panel.startswith("Language models Not used yet No model has been called since the service started.")
+    assert "unanswered" not in panel
+
+
+def test_when_no_model_answers_the_spend_page_says_why_nothing_was_spent(admin: FlaskClient, db_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ApiClient, "model_status", lambda _: ModelStatus(working=False, problem=SUSPENDED, at=datetime.now(UTC)))
+    _unanswered(db_engine)
+
+    panel = _models_panel(admin.get("/admin/spend").text)
+
+    assert "Not answering The model provider refused the API key (API key is suspended). A call nobody answers costs nothing" in panel
+    assert "Check the key and the account with the model provider" in panel
+    assert "1 call went unanswered in the last 30 days" in panel
+
+
+def test_after_a_restart_the_last_call_on_record_says_whether_the_models_answer(admin: FlaskClient, db_engine: Engine) -> None:
+    _unanswered(db_engine)
+    failing = _models_panel(admin.get("/admin/spend").text)
+    _spent(db_engine)  # answered since: that trouble is over
+    over = _models_panel(admin.get("/admin/spend").text)
+
+    assert "Not answering The model provider refused the API key" in failing
+    assert "Not answering" not in over
+    assert "1 call went unanswered in the last 30 days" in over  # it did happen
+
+
+def test_models_that_answer_are_said_to_work(admin: FlaskClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ApiClient, "model_status", lambda _: ModelStatus(working=True, at=datetime(2026, 12, 22, 10, 30, tzinfo=UTC)))
+
+    assert _models_panel(admin.get("/admin/spend").text).startswith("Language models Working The last call was answered, 22 Dec 10:30 UTC.")
+
+
+def test_testing_the_connection_says_for_each_use_which_model_answered(admin: FlaskClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    checks = [ModelCheck(task="extraction", model="openai/gpt-oss-20b", seconds=0.8), ModelCheck(task="vision", seconds=1.2, problem=SUSPENDED)]
+    monkeypatch.setattr(ApiClient, "check_models", lambda _: checks)
+
+    tested = admin.post("/admin/models/check", data={"csrf_token": csrf_token(admin)})
+
+    assert tested.status_code == 200
+    panel = _models_panel(tested.text)
+    assert "Extraction Answered openai/gpt-oss-20b 0.8" in panel
+    assert f"Vision No answer {SUSPENDED} 1.2" in panel
+
+
+def test_with_no_models_the_test_says_there_is_nothing_to_test(admin: FlaskClient) -> None:
+    tested = admin.post("/admin/models/check", data={"csrf_token": csrf_token(admin)})  # the API here was opened without any
+
+    assert "The service was started without its language models, so there is nothing to test." in _models_panel(tested.text)
+
+
+def test_only_an_admin_tests_the_connection(web: FlaskClient) -> None:
+    reviewer = sign_in(web, "reviewer-1")
+
+    assert reviewer.post("/admin/models/check", data={"csrf_token": csrf_token(reviewer)}).status_code == 403
 
 
 # How much one run may use

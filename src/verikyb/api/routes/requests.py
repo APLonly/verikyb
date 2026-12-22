@@ -2,6 +2,7 @@
 everything a person does to a paused request, each checked before the graph is resumed and
 audited (an action the request is not waiting for gets 409)."""
 
+import asyncio
 import re
 from collections.abc import AsyncIterator, Iterable
 from datetime import UTC, datetime
@@ -13,7 +14,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import ValidationError
 
 from verikyb.agents.graph import HUMAN_REVIEW
-from verikyb.agents.runner import CONFIRM_ENTITY, SECOND_REVIEW, WrongStepError, check_entity_choice
+from verikyb.agents.runner import CONFIRM_ENTITY, SECOND_REVIEW, NotFoundError, WrongStepError, check_entity_choice
 from verikyb.api.dependencies import Analyst, Anyone, PipelineDep, Reviewer, SettingsDep, WorkerDep
 from verikyb.api.schemas import AnswerEdit, CompanyNumber, CustomerName, DecisionForm, EntityChoice, ErrorResponse, FlagClearing, Jurisdiction, QuestionView, RequestDetail, RequestList, SecondReviewForm
 from verikyb.case import CaseState, CaseView, HumanReviewPause, SecondReviewPause
@@ -77,7 +78,7 @@ async def create_request(
     """Answers at once, while the agents work in the background. Every document is checked
     before anything is created, so a refused upload leaves no request behind."""
     uploads = [await _checked(document, settings.max_upload_mb) for document in documents]
-    request = pipeline.create(customer_name, jurisdiction, company_number or None, actor.user_id)
+    request = await asyncio.to_thread(pipeline.create, customer_name, jurisdiction, company_number or None, actor.user_id, actor.persona)
     folder = settings.state_dir / "uploads" / request.request_id
     folder.mkdir(parents=True, exist_ok=True)
     paths = []
@@ -95,13 +96,14 @@ async def get_request(_: Anyone, request_id: str, pipeline: PipelineDep, worker:
 
 @router.get(
     "/requests/{request_id}/events",
-    summary="Follow a request live: each finished step, then one done event",
+    summary="Follow a request live: what the agents are doing, each finished step, then one done event",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events, each a ProgressEvent as JSON"}, **NOT_FOUND},
 )
 async def events(_: Anyone, request_id: str, pipeline: PipelineDep, worker: WorkerDep) -> StreamingResponse:
-    """`event: step` for each step as it finishes (those already done first, for a page opened
-    mid-run), then `event: done`, whose outcome says how the run ended, and the stream closes.
+    """`event: start` as a step begins, `event: doing` for what it does (the source it asks, the model
+    it calls and how full its context is) and `event: step` as it finishes, those already past first
+    for a page opened mid-run; then `event: done`, whose outcome says how the run ended, and the stream closes.
     With no run going, the stream is just the done event for the request as it is now."""
     await pipeline.load(request_id)  # 404 for an unknown request, before the stream opens
 
@@ -120,7 +122,7 @@ async def edit_answer(actor: Analyst, request_id: str, question_id: str, edit: A
     questionnaire does not have; 422 for a blank answer, one that does not fit the question's type,
     or one that changes nothing."""
     async with worker.acting_on(request_id):
-        view = await pipeline.edit_answer(request_id, question_id, edit.value, edit.reason, actor.user_id)
+        view = await pipeline.edit_answer(request_id, question_id, edit.value, edit.reason, actor.user_id, actor.persona)
     return _detail(view, running=False)
 
 
@@ -132,7 +134,7 @@ async def decide(actor: Reviewer, request_id: str, form: DecisionForm, pipeline:
     async with worker.acting_on(request_id):
         view = await pipeline.expect(request_id, HUMAN_REVIEW)
         assert isinstance(view.waiting_for, HumanReviewPause)
-        answer = {**form.model_dump(), "decided_by": actor.user_id}
+        answer = {**form.model_dump(), "decided_by": actor.user_id, "decided_as": actor.persona}
         try:  # against the level the node suggests, which is high when the rules set none
             Decision.model_validate({**answer, "request_id": request_id, "suggested_risk_level": view.waiting_for.suggested_risk_level, "decided_at": datetime.now(UTC)})
         except ValidationError as error:
@@ -151,7 +153,7 @@ async def second_review(actor: Reviewer, request_id: str, form: SecondReviewForm
         assert isinstance(view.waiting_for, SecondReviewPause)
         if view.waiting_for.first_reviewer == actor.user_id:
             raise HTTPException(status.HTTP_409_CONFLICT, "the second reviewer must be a different person")
-        view = await pipeline.resume(request_id, SECOND_REVIEW, {"reviewer": actor.user_id, **form.model_dump(exclude_none=True)})
+        view = await pipeline.resume(request_id, SECOND_REVIEW, {"reviewer": actor.user_id, "persona": actor.persona, **form.model_dump(exclude_none=True)})
     _refused(view)
     return _detail(view, running=False)
 
@@ -161,7 +163,7 @@ async def clear_flag(actor: Reviewer, request_id: str, flag_id: str, form: FlagC
     """While the request waits for review; 404 for a flag that is not open. The suggested risk
     level stays as the rules set it: deciding on a lower one is an override, with its reason."""
     async with worker.acting_on(request_id):
-        view = await pipeline.clear_flag(request_id, flag_id, form.reason, actor.user_id)
+        view = await pipeline.clear_flag(request_id, flag_id, form.reason, actor.user_id, actor.persona)
     return _detail(view, running=False)
 
 
@@ -172,7 +174,7 @@ async def confirm_entity(actor: Analyst, request_id: str, choice: EntityChoice, 
     at /requests/{id}/events."""
     view = await pipeline.expect(request_id, CONFIRM_ENTITY)
     check_entity_choice(view, choice.company_number)  # here too, so the 422 comes before the 202
-    worker.submit(request_id, lambda progress: pipeline.confirm_entity(request_id, choice.company_number, actor.user_id, progress))
+    worker.submit(request_id, lambda progress: pipeline.confirm_entity(request_id, choice.company_number, actor.user_id, progress, persona=actor.persona))
     return _detail(view, running=True)
 
 
@@ -184,14 +186,16 @@ async def retry(actor: Analyst, request_id: str, pipeline: PipelineDep, worker: 
         raise WrongStepError(f"the agents are already working on {request_id}")
     view = await pipeline.expect_stopped(request_id)
     worker.submit(request_id, lambda progress: pipeline.retry(request_id, progress))
-    pipeline.deps.audit.record(request_id, actor.user_id, actor.persona, "run_retried", target=view.failed.step if view.failed else None)
+    await asyncio.to_thread(pipeline.deps.audit.record, request_id, actor.user_id, actor.persona, "run_retried", target=view.failed.step if view.failed else None)
     return _detail(view, running=True)
 
 
 @router.get("/requests/{request_id}/audit", summary="The request's audit trail, oldest first", responses=NOT_FOUND)
 async def audit(_: Anyone, request_id: str, pipeline: PipelineDep) -> list[AuditEvent]:
-    await pipeline.load(request_id)  # 404 for an unknown request
-    return pipeline.deps.audit.events(request_id)
+    events = await asyncio.to_thread(pipeline.deps.audit.events, request_id)
+    if not events:  # every request has at least its creation
+        raise NotFoundError(f"no request {request_id}")
+    return events
 
 
 @router.get("/requests/{request_id}/report", summary="The due diligence report, as the page shows it", responses=NOT_FOUND)
@@ -204,7 +208,7 @@ async def report(_: Anyone, request_id: str, pipeline: PipelineDep) -> ReportVie
     "/requests/{request_id}/report.pdf",
     summary="The due diligence report as a PDF",
     response_class=Response,
-    responses={200: {"content": {"application/pdf": {}}, "description": "Watermarked DRAFT until the decision is submitted"}, **NOT_FOUND, **WRONG_STEP},
+    responses={200: {"content": {"application/pdf": {}}, "description": "Named a draft until the decision is submitted"}, **NOT_FOUND, **WRONG_STEP},
 )
 async def report_as_pdf(_: Anyone, request_id: str, pipeline: PipelineDep) -> Response:
     """The same content as /report, as a download named like KYB-01-due-diligence-v2-draft.pdf.

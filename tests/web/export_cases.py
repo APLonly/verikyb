@@ -2,13 +2,14 @@
 
     uv run python tests/web/export_cases.py
 
-Each demo scenario runs offline (recorded sources, no language model unless a scenario scripts
-one) and is written to tests/web/cases/<name>.json: the request as the API will return it
-(`RequestDetail`) and its audit trail. Between them the files cover every state a template must
-show: paused for each kind of answer, sent back, submitted, stopped on an error, a company not
-found, a real firm, documents that disagree with the registry, and a document carrying a planted
-instruction, kept from the models. The template tests render
-every file, and refuse one that no longer fits the models.
+Each demo scenario runs in a throwaway database on the tests' server (VERIKYB_TEST_DATABASE_URL),
+never in the one the settings name, and offline: recorded sources, and no language model unless a
+scenario scripts one. It is written to tests/web/cases/<name>.json: the request as the API will
+return it (`RequestDetail`) and its audit trail. Between them the files cover every state a
+template must show: paused for each kind of answer, sent back, submitted, stopped on an error, a
+company not found, a real firm, documents that disagree with the registry, and a document carrying
+a planted instruction, kept from the models. The template tests render every file, and refuse one
+that no longer fits the models.
 """
 
 import asyncio
@@ -24,6 +25,7 @@ from litellm.types.llms.openai import AllMessageValues
 from verikyb.agents.runner import Pipeline, open_pipeline
 from verikyb.api.schemas import RequestDetail
 from verikyb.case import CaseView
+from verikyb.db.temporary import temporary_database
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
 from verikyb.models import AuditEvent, DomainModel
 from verikyb.services import Services
@@ -141,8 +143,13 @@ SCENARIOS: dict[str, Scenario] = {
 
 
 async def export(name: str, scenario: Scenario, state: Path) -> ExportedCase:
-    """Runs one scenario in a state directory of its own, so every request is KYB-01."""
-    settings = Settings(sources=SourceMode.REPLAY, config_dir=ROOT / "config", fixtures_dir=ROOT / "data" / "fixtures", sanctions_dir=state / "sanctions", state_dir=state)
+    """Runs one scenario in a database and a state directory of its own, so every request is KYB-01."""
+    with temporary_database(Settings(), "verikyb_export") as database:
+        settings = database.model_copy(update={"sources": SourceMode.REPLAY, "config_dir": ROOT / "config", "fixtures_dir": ROOT / "data" / "fixtures", "sanctions_dir": state / "sanctions", "state_dir": state, "screen_real_firms": False})
+        return await _run(name, scenario, settings)
+
+
+async def _run(name: str, scenario: Scenario, settings: Settings) -> ExportedCase:
     services = Services.from_settings(settings)
     services.policy_search = NoGuidance()
     news = GdeltNews(settings)

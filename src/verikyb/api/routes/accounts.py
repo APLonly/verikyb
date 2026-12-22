@@ -20,6 +20,8 @@ from verikyb.agents.runner import Pipeline
 from verikyb.api.dependencies import AccountsDep, Admin, Anyone, MailerDep, PipelineDep, ReportsDep, SettingsDep, SpendDep
 from verikyb.api.schemas import ErrorResponse
 from verikyb.limits import RunLimits, RunLimitStore, RunLimitsView
+from verikyb.llm.gateway import LLMGateway
+from verikyb.llm.health import ModelCheck, ModelStatus
 from verikyb.models import Persona
 from verikyb.observability.spend import NewPrice, Price, SpendReport
 from verikyb.overview import Overview
@@ -96,7 +98,7 @@ def demo_sign_in(username: str, accounts: AccountsDep, settings: SettingsDep) ->
 
 @directory.get("/accounts/analysts", response_model=list[str], summary="The active analysts' usernames, for the assignee filter")
 def analysts(_: Anyone, accounts: AccountsDep) -> list[str]:
-    return [account.username for account in accounts.search(role=Persona.ANALYST, active=True, limit=200).accounts]
+    return [account.username for account in accounts.search(active=True, limit=500).accounts if account.role in (Persona.ANALYST, Persona.ADMIN)]  # admins create requests too
 
 
 # The admin console
@@ -171,6 +173,23 @@ def set_price(actor: Admin, price: NewPrice, ledger: SpendDep) -> Price:
         return ledger.set_price(price, by=actor.user_id)
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+
+
+# Whether the language models answer
+
+
+@admin.get("/admin/models", response_model=ModelStatus, summary="Whether the language models answer, by the last call made")
+def model_status(_: Admin, pipeline: PipelineDep) -> ModelStatus:
+    llm = pipeline.deps.llm
+    return llm.health.status if isinstance(llm, LLMGateway) else ModelStatus(working=None)
+
+
+@admin.post("/admin/models/check", response_model=list[ModelCheck], summary="Ask every task's model something trivial, now")
+async def check_models(_: Admin, pipeline: PipelineDep) -> list[ModelCheck]:
+    """For an admin who has fixed a key: the models that were left alone after failing are tried
+    again at once. Each answer costs a few tokens. Empty when the API was started with no gateway."""
+    llm = pipeline.deps.llm
+    return await llm.check() if isinstance(llm, LLMGateway) else []
 
 
 # How much one run may use

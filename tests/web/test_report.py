@@ -1,5 +1,5 @@
 """The report as a page and as a PDF, from one view model, on every exported case file: the two
-show the same content, and a report is watermarked DRAFT until its decision is submitted."""
+show the same content, and both say whether a decision has been submitted, with no watermark."""
 
 import html
 import re
@@ -13,11 +13,13 @@ from flask import Flask, render_template
 
 from verikyb.case import CaseState, CaseView
 from verikyb.config import load_questionnaire
-from verikyb.models import Claim, Evidence, KYBRequest, Report, ReportSection, RequestStatus, Source
-from verikyb.reports.pdf import report_pdf
+from verikyb.models import Claim, Evidence, KYBRequest, Report, ReportSection, RequestStatus, RiskFlag, RiskLevel, Source
+from verikyb.reports.pdf import TITLE, report_pdf
 from verikyb.reports.render import MISSING_RECORD, ReportView, report_view
+from verikyb.rules.risk_rules import RULES
 from verikyb.settings import Settings
 from verikyb.web.app import create_app
+from verikyb.wording import EVIDENCE
 
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
@@ -50,10 +52,11 @@ def _pdf_pages(view: ReportView) -> list[str]:
         return [page.get_text() for page in document]
 
 
-def _watermarked(view: ReportView) -> list[bool]:
-    """Per page: does it carry the big DRAFT across it (not just the word, which the footer has)?"""
+def _slanted_or_huge(view: ReportView) -> list[str]:
+    """Any text that is not level or is bigger than the title: what a watermark is."""
     with pymupdf.open(stream=report_pdf(view), filetype="pdf") as document:
-        return [any(span["text"] == "DRAFT" and span["size"] > 50 for block in page.get_text("dict")["blocks"] for line in block.get("lines", []) for span in line["spans"]) for page in document]
+        lines = [line for page in document for block in page.get_text("dict")["blocks"] for line in block.get("lines", [])]
+    return [span["text"] for line in lines for span in line["spans"] if tuple(line["dir"]) != (1.0, 0.0) or span["size"] > TITLE.fontSize]
 
 
 def _squeezed(text: str) -> str:
@@ -92,17 +95,18 @@ def test_the_pdf_and_the_page_show_the_same_content(app: Flask, name: str) -> No
 
 
 @pytest.mark.parametrize("name", WRITTEN)
-def test_a_report_is_watermarked_draft_until_its_decision_is_submitted(app: Flask, name: str) -> None:
+def test_no_page_is_watermarked_and_every_one_says_whether_a_decision_is_submitted(app: Flask, name: str) -> None:
     view = _view(name)
     submitted = view.state.startswith("Submitted")
 
     assert view.is_draft != submitted
     assert view.filename.endswith("-draft.pdf") == view.is_draft
-    assert ('class="report-watermark"' in _page(app, view)) == view.is_draft
-    pages = _pdf_pages(view)
-    assert _watermarked(view) == [view.is_draft] * len(pages)  # on every page, or on none
-    assert all(bool(re.search(r"\|\s+DRAFT\s+\|", page)) == view.is_draft for page in pages)  # and the footer says so
-    assert all(("Submitted" in page) == submitted for page in pages)
+    page, pages = _page(app, view), _pdf_pages(view)
+    assert _slanted_or_huge(view) == []
+    assert "DRAFT" not in "".join([page, *pages])
+    assert "watermark" not in page
+    assert [bool(re.search(r"\|\s+Awaiting a decision\s+\|", text)) for text in pages] == [view.is_draft] * len(pages)  # in the footer
+    assert [bool(re.search(r"\|\s+Submitted\s+\|", text)) for text in pages] == [submitted] * len(pages)
 
 
 def test_some_scenario_is_submitted_and_some_is_not() -> None:
@@ -113,7 +117,7 @@ def test_a_report_marked_final_is_still_a_draft_until_the_request_is_submitted()
     view = report_view(_case(is_draft=False), QUESTIONNAIRE)  # the request waits for review
 
     assert view.is_draft
-    assert view.state == "DRAFT: not final until the request is submitted."
+    assert view.state == "Awaiting a decision: this report is not final yet."
 
 
 def test_text_from_documents_and_models_is_printed_never_read_as_markup(app: Flask) -> None:
@@ -127,12 +131,39 @@ def test_text_from_documents_and_models_is_printed_never_read_as_markup(app: Fla
 
 
 def test_a_character_the_pdf_font_lacks_is_marked_and_explained_never_swapped() -> None:
-    view = report_view(_case(summary="Ōsaka branch, fees of ₹5 lakh"), QUESTIONNAIRE)
+    view = report_view(_case(summary="Ōsaka (大阪) branch"), QUESTIONNAIRE)
 
     text = "".join(_pdf_pages(view))
 
-    assert "Osaka branch, fees of ?5 lakh" in text  # not "I5": a wrong figure is worse than a gap
+    assert "Osaka (??) branch" in text
     assert "Characters this PDF cannot show are printed as ?" in text
+
+
+def test_an_amount_in_rupees_is_whole_in_the_pdf() -> None:
+    view = report_view(_case(summary="Its accounts show revenue of ₹4.2 million and net income of -₹98,000."), QUESTIONNAIRE)
+
+    text = " ".join("".join(_pdf_pages(view)).split())
+
+    assert "revenue of INR 4.2 million and net income of -INR 98,000." in text
+    assert "cannot show" not in text
+
+
+def test_the_report_names_its_sources_and_lists_the_worst_flags_first(app: Flask) -> None:
+    view = _view("quillon_sent_back")
+    page, pdf = _page_text(_page(app, view)), " ".join("\n".join(_pdf_pages(view)).split())
+
+    assert [flag.severity for flag in view.flags] == ["high", "medium"]  # the rules raised them the other way round
+    assert "Auto filled, from Companies House, confidence 1.00" in page
+    assert "Auto filled, from Companies House, confidence 1.00" in pdf
+    assert {line.source for line in view.evidence} <= {*EVIDENCE.values(), "none"}
+
+
+def test_a_rule_s_name_is_never_cut_in_the_middle_of_a_word() -> None:
+    flags = [RiskFlag(flag_id=f"F{n}", rule_id=rule.rule_id, category=rule.category, severity=RiskLevel.LOW, title="A flag", evidence_ids=["companies_house:99000103:profile"], policy_citations=[rule.policy_rule]) for n, rule in enumerate(RULES)]
+
+    lines = "\n".join(_pdf_pages(report_view(_case(flags=flags), QUESTIONNAIRE))).splitlines()
+
+    assert [half for rule in RULES for half in (f"{rule.rule_id.split('.')[0]}.", rule.rule_id.split(".")[1]) if half not in {line.strip() for line in lines}] == []
 
 
 def test_every_citation_is_listed_also_one_with_no_record_behind_it() -> None:
@@ -150,7 +181,6 @@ def test_a_long_report_flows_over_pages_without_failing() -> None:
     pages = _pdf_pages(report_view(_case(claims=claims), QUESTIONNAIRE))
 
     assert len(pages) > 5
-    assert _watermarked(report_view(_case(claims=claims), QUESTIONNAIRE)) == [True] * len(pages)
     assert all("KYB-01" in page and f"Page {n}" in page for n, page in enumerate(pages, start=1))
 
 

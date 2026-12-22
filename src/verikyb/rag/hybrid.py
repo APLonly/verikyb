@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from fastembed import TextEmbedding
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Table, text
+from sqlalchemy.dialects.postgresql import insert
 
 from verikyb.db.schema import EMBEDDING_DIMENSIONS
 from verikyb.rag.reranker import Reranker
@@ -85,6 +86,16 @@ def text_hash(value: str) -> str:
 def vector_literal(vector: Sequence[float]) -> str:
     """A vector as pgvector reads it: "[0.1,0.2,...]"."""
     return "[" + ",".join(repr(float(value)) for value in vector) + "]"
+
+
+def upsert(connection: Connection, table: Table, keys: Sequence[str], rows: Sequence[dict[str, Any]], vectors: Sequence[Sequence[float]]) -> None:
+    """Stores the rows with their vectors, each over the one with its keys, all in one go: a
+    statement each would be a round trip each."""
+    if not rows:
+        return
+    statement = insert(table).values(embedding=text("CAST(:vector AS vector)"))
+    replaced = {name: statement.excluded[name] for name in (*rows[0], "embedding") if name not in keys}
+    connection.execute(statement.on_conflict_do_update(index_elements=[table.c[key] for key in keys], set_=replaced), [{**row, "vector": vector_literal(vector)} for row, vector in zip(rows, vectors, strict=True)])
 
 
 def fused(connection: Connection, *, table: str, key: str, where: str, params: dict[str, Any], query: str, vector: Sequence[float], shortlist: int = SHORTLIST) -> list[str]:

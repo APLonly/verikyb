@@ -62,6 +62,7 @@ WorkerDep = Annotated[Worker, Depends(_worker)]
 AssistantDep = Annotated[ChatAssistant, Depends(_assistant)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 Anyone = Annotated[Actor, Depends(acting_as(*Persona))]  # any signed-in persona
-Analyst = Annotated[Actor, Depends(acting_as(Persona.ANALYST))]
-Reviewer = Annotated[Actor, Depends(acting_as(Persona.REVIEWER))]
+# An admin may do an analyst's and a reviewer's work too; a high-risk approval still needs two people.
+Analyst = Annotated[Actor, Depends(acting_as(Persona.ANALYST, Persona.ADMIN))]
+Reviewer = Annotated[Actor, Depends(acting_as(Persona.REVIEWER, Persona.ADMIN))]
 Admin = Annotated[Actor, Depends(acting_as(Persona.ADMIN))]

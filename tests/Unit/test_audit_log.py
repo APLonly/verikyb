@@ -1,3 +1,4 @@
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
@@ -45,6 +46,22 @@ def test_events_come_back_in_the_order_they_were_recorded(log: AuditLog) -> None
 
     assert [event.action for event in log.events("KYB-01")] == actions
     assert log.events("KYB-03") == []
+
+
+def test_the_databases_chain_is_the_one_verify_works_out_whatever_the_text(log: AuditLog, db_engine: Engine) -> None:
+    """The database's function hashes each event as it is appended; `verify` hashes them again here. The
+    first event, which has none before it, and text in any script, with quotes and line breaks."""
+    for value in ("Müller & Søn GmbH", "एशिया ट्रेडिंग प्राइवेट लिमिटेड", 'O\'Brien \\ "Sons"', "two\nlines\r\nand a tab\t", "", "😀" * 50, "$1 :value %s"):
+        log.record("KYB-01", *ANALYST, "answer_edited", target="nature_of_business", new_value=value, reason="As written")
+
+    with db_engine.connect() as connection:
+        stored = connection.execute(text("SELECT event, hash FROM audit_events ORDER BY seq")).all()
+    previous = ""
+    for data, digest in stored:
+        assert digest == hashlib.sha256(f"{previous}\n{data}".encode()).hexdigest()
+        previous = digest
+    assert log.verify() is None
+    assert [event.new_value for event in log.events("KYB-01")][3] == "two\nlines\r\nand a tab\t"
 
 
 def test_an_invalid_event_is_never_stored(log: AuditLog) -> None:

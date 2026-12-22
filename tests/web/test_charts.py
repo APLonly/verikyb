@@ -16,7 +16,7 @@ from verikyb.graph.profile import Profile, profile
 from verikyb.models import Figure, FinancialYear
 from verikyb.settings import Settings
 from verikyb.web.app import create_app
-from verikyb.web.charts import figures_chart, ratios_chart
+from verikyb.web.charts import figures_chart, ratios_charts
 
 from .conftest import sign_in
 from .test_customers import _case, _render
@@ -65,41 +65,81 @@ def test_figures_in_another_currency_are_left_out_of_the_chart_and_named() -> No
     assert chart["left_out"] == ["2023-12-31 (GBP)"]
 
 
-def test_ratios_get_an_axis_each_for_multiples_and_percentages_and_keep_their_gaps() -> None:
+def test_multiples_and_percentages_get_a_chart_each_and_keep_their_gaps() -> None:
     ratios = [
         Ratios(period_end=date(2024, 3, 31), current_ratio=Decimal("1.5"), debt_to_equity=None, operating_margin=Decimal("0.0644"), net_margin=None, revenue_growth=Decimal("0.4")),
         Ratios(period_end=date(2023, 3, 31), current_ratio=None, debt_to_equity=None, operating_margin=Decimal("-0.02"), net_margin=None, revenue_growth=None),
     ]
 
-    chart = ratios_chart(ratios)
+    drawn = ratios_charts(ratios)
 
-    assert chart is not None
-    assert chart["labels"] == ["2023-03-31", "2024-03-31"]
-    series = {d["label"]: (d["axis"], d["data"]) for d in chart["datasets"]}
-    assert series == {"Current ratio": ("times", [None, 1.5]), "Operating margin": ("percent", [-2.0, 6.44]), "Revenue growth": ("percent", [None, 40.0])}
-    assert chart["not_computed"] == ["Debt to equity", "Net margin"]
+    assert drawn is not None
+    assert [chart["labels"] for chart in drawn["charts"]] == [["2023-03-31", "2024-03-31"]] * 2
+    series = {chart["unit"]: {d["label"]: d["data"] for d in chart["datasets"]} for chart in drawn["charts"]}
+    assert series == {"times": {"Current ratio": [None, 1.5]}, "%": {"Operating margin": [-2.0, 6.44], "Revenue growth": [None, 40.0]}}
+    assert drawn["not_computed"] == ["Debt to equity", "Net margin"]
+
+
+def test_a_chart_of_the_ratios_with_nothing_to_draw_is_left_out_and_its_series_named() -> None:
+    drawn = ratios_charts([Ratios(period_end=date(2024, 3, 31), current_ratio=Decimal("1.5"), debt_to_equity=Decimal("0.4"), operating_margin=None, net_margin=None, revenue_growth=None)])
+
+    assert drawn is not None
+    assert [chart["unit"] for chart in drawn["charts"]] == ["times"]
+    assert drawn["not_computed"] == ["Operating margin", "Net margin", "Revenue growth"]
+
+
+def test_a_series_keeps_its_colour_whatever_is_drawn_beside_it() -> None:
+    every = figures_chart([_year("2024-03-31", revenue=1, operating_profit=1, net_income=1, equity=1)])
+    some = figures_chart([_year("2024-03-31", net_income=1)])
+    ratios = ratios_charts([Ratios(period_end=date(2024, 3, 31), current_ratio=None, debt_to_equity=Decimal(1), operating_margin=None, net_margin=Decimal(1), revenue_growth=Decimal(1))])
+
+    assert every is not None
+    assert some is not None
+    assert ratios is not None
+    colours = {d["label"]: d["colour"] for d in every["datasets"]}
+    assert sorted(colours.values()) == [0, 1, 2, 3]
+    assert {d["label"]: d["colour"] for d in some["datasets"]} == {"Net income": colours["Net income"]}
+    # The two ratio charts stand side by side, so no colour means one thing in one and another in the other.
+    assert [d["colour"] for chart in ratios["charts"] for d in chart["datasets"]] == [1, 3, 4]
 
 
 def test_nothing_to_draw_is_no_chart() -> None:
     nothing = Ratios(period_end=date(2024, 3, 31), current_ratio=None, debt_to_equity=None, operating_margin=None, net_margin=None, revenue_growth=None)
 
-    assert (figures_chart([]), ratios_chart([]), ratios_chart([nothing])) == (None, None, None)
+    assert (figures_chart([]), ratios_charts([]), ratios_charts([nothing])) == (None, None, None)
 
 
 # On the page: each beside its table
 
 
 def test_each_chart_carries_its_data_and_points_at_its_table(app: Flask) -> None:
-    exported = _case("calder_finch_submitted")
+    exported = _case("hollin_bay_model_report")  # with multiples and with percentages
     years = sorted(exported.detail.case.financials, key=lambda y: y.period_end, reverse=True)
+    ratios = ratios_charts(sorted(exported.detail.case.ratios, key=lambda r: r.period_end, reverse=True))
+    assert ratios is not None
 
     page = _render(app, exported, "finances")
 
     canvases = re.findall(r'<canvas [^>]*aria-describedby="([^"]+)"\s+data-kind="(\w+)"', page)
-    assert canvases == [("figures-table", "figures"), ("ratios-table", "ratios")]
+    assert canvases == [("figures-table", "figures"), ("ratios-table", "ratios"), ("ratios-table", "ratios")]
     assert all(f'id="{table}"' in page for table, _ in canvases)  # every chart has its table
     figures = _attribute(page.split('data-kind="figures"')[1], "data-chart")
     assert figures == json.loads(json.dumps(figures_chart(years)))
+    assert [_attribute(part, "data-chart") for part in page.split('data-kind="ratios"')[1:]] == json.loads(json.dumps(ratios["charts"]))
+    assert 'aria-label="Operating margin, Net margin, Revenue growth by period, oldest first. The table below has the same numbers."' in page
+
+
+def test_what_the_charts_leave_out_is_said_under_them(app: Flask) -> None:
+    exported = _case("calder_finch_submitted")
+    years = [_year("2024-12-31", "USD", revenue=5), _year("2023-12-31", "GBP", revenue=4)]
+    ratios = [Ratios(period_end=date(2024, 12, 31), current_ratio=Decimal("1.5"), debt_to_equity=None, operating_margin=None, net_margin=None, revenue_growth=None)]
+    detail = exported.detail.model_copy(update={"case": exported.detail.case.model_copy(update={"financials": years, "ratios": ratios})})
+
+    page = _render(app, exported.model_copy(update={"detail": detail}), "finances")
+
+    assert "Not drawn, as no period gives it: Operating profit, Net income, Equity." in page
+    assert "Not drawn, as filed in another currency than USD: 2023-12-31 (GBP)." in page
+    assert "Not drawn, as no period's figures allow it: Debt to equity, Operating margin, Net margin, Revenue growth." in page
 
 
 def test_the_graph_carries_the_profile_and_has_its_table(app: Flask) -> None:
@@ -148,6 +188,8 @@ def test_pages_that_draw_nothing_load_no_library_and_the_script_is_served(web: F
     assert script.status_code == 200
     code = script.text
     assert "data: series.data" in code  # passed through: null stays null
+    assert 'locale = "en-GB"' in code  # the axis writes its numbers as the table does, whatever the browser's own way
+    assert "yAxisID" not in code  # one scale to a chart: on two, lines cross where nothing does
     assert ".innerHTML" not in code
     assert 'typeof cytoscape !== "undefined"' in code  # no library, no graph: the table stays
 

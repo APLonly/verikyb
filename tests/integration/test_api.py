@@ -24,6 +24,7 @@ from .conftest import ROOT
 
 ANALYST = {"X-User-Id": "analyst-1", "X-Persona": "analyst"}
 REVIEWER = {"X-User-Id": "reviewer-1", "X-Persona": "reviewer"}
+ADMIN = {"X-User-Id": "admin-1", "X-Persona": "admin"}
 PDF = b"%PDF-1.4\n% not a real document, so the agents note it as unreadable\n"
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(16)
 CALDER = {"customer_name": "Calder & Finch Payments Ltd", "jurisdiction": "GB", "company_number": "99000105"}
@@ -173,20 +174,28 @@ async def test_spaces_around_the_name_and_a_blank_company_number_are_dropped(ope
     ("headers", "code"),
     [
         (REVIEWER, 403),
-        ({"X-User-Id": "admin-1", "X-Persona": "admin"}, 403),
         ({}, 401),
         ({"X-Persona": "analyst"}, 401),
         ({"X-User-Id": "  ", "X-Persona": "analyst"}, 401),
         ({"X-User-Id": "analyst-1", "X-Persona": "auditor"}, 403),
     ],
 )
-async def test_only_a_signed_in_analyst_can_create_a_request(open_api: Callable[..., Any], headers: dict[str, str], code: int) -> None:
+async def test_only_a_signed_in_analyst_or_admin_can_create_a_request(open_api: Callable[..., Any], headers: dict[str, str], code: int) -> None:
     async with open_api() as http:
         refused = await _create(http, headers=headers)
         listed = await http.get("/requests", headers=ANALYST)
 
     assert refused.status_code == code
     assert listed.json() == {"requests": []}
+
+
+@pytest.mark.anyio
+async def test_an_admin_creates_a_request_as_an_analyst_does(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        created = await _create(http, headers=ADMIN)
+
+    request = created.json()["case"]["request"]
+    assert (created.status_code, request["created_by"], request["assignee"]) == (202, "admin-1", "admin-1")
 
 
 # Listing and reading requests
@@ -303,10 +312,14 @@ async def test_a_page_opened_mid_run_gets_the_steps_so_far_then_the_live_ones_th
     assert stream.headers["content-type"].startswith("text/event-stream")
     assert stream.headers["cache-control"] == "no-cache"
     events = _events(stream)
-    steps = [event["step"] for event in events[:-1]]
+    steps = [event["step"] for event in events if event["kind"] == "step"]
     assert steps[:2] == ["intake", "entity_resolver"]  # done before the page opened
     assert "critic" in steps  # done after
     assert steps == [name for name, _ in STEPS if name in steps]  # in graph order, each once
+    begun = [event["step"] for event in events if event["kind"] == "start"]
+    assert [step for step in begun if step in steps] == steps  # each said to begin before it finished
+    assert all(events.index(next(e for e in events if (e["kind"], e["step"]) == ("start", step))) < events.index(next(e for e in events if (e["kind"], e["step"]) == ("step", step))) for step in steps)
+    assert "Searching the company register for 99000105" in [event["label"] for event in events if event["kind"] == "doing"]  # and what was done in between
     assert (events[-1]["kind"], events[-1]["outcome"], events[-1]["label"]) == ("done", "waiting", "Waiting for review")
 
 
@@ -347,6 +360,6 @@ async def test_every_route_is_documented_with_its_persona_and_errors(open_api: C
                 assert "404" in operation["responses"], path
     create = schema["paths"]["/requests"]["post"]
     assert {"202", "413", "415", "422"} <= set(create["responses"])
-    assert next(p for p in create["parameters"] if p["name"] == "x-persona")["description"] == "Allowed here: analyst"
+    assert next(p for p in create["parameters"] if p["name"] == "x-persona")["description"] == "Allowed here: analyst, admin"
     form = schema["components"]["schemas"]["Body_create_request_requests_post"]["properties"]
     assert form["jurisdiction"]["enum"] == list(REGISTRY_SOURCES)  # the form offers every registry the agents search

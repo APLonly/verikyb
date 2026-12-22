@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -8,6 +9,7 @@ import httpx
 import pytest
 
 from verikyb.settings import Settings, SourceMode
+from verikyb.sources import http as source_http
 from verikyb.sources.http import (
     RateLimiter,
     Recording,
@@ -272,6 +274,90 @@ async def test_every_network_call_waits_for_the_rate_limiter(store: RecordingSto
         await http.get("/b")
 
     assert limiter.acquired == 2
+
+
+# A source that is busy, or drops the connection
+
+
+def in_turn(*answers: httpx.Response | Exception) -> Network:
+    """Answers the first request with the first of `answers`, the next with the next, and no third."""
+    waiting = list(answers)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        given = waiting.pop(0)
+        if isinstance(given, Exception):
+            raise given
+        return given
+
+    return Network(answer)
+
+
+FINE = httpx.Response(200, json={"company_name": "LIVE LTD"})
+DROPPED = httpx.RemoteProtocolError("Server disconnected without sending a response.")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("first", [httpx.Response(429), httpx.Response(503), DROPPED, httpx.ConnectError("reset")], ids=["busy", "unavailable", "dropped", "unreachable"])
+async def test_a_source_that_is_busy_or_drops_the_connection_is_asked_once_more(store: RecordingStore, first: httpx.Response | Exception) -> None:
+    network, limiter = in_turn(first, FINE), CountingLimiter()
+
+    async with client(store, SourceMode.LIVE, network, limiter) as http:
+        response = await http.get("/company/01234567")
+
+    assert response.json() == {"company_name": "LIVE LTD"}
+    assert (len(network.requests), limiter.acquired) == (2, 2)  # the second try waits for its turn too
+    saved = store.load(httpx.URL(COMPANY_URL))
+    assert saved is not None
+    assert (saved.status, saved.body) == (200, {"company_name": "LIVE LTD"})  # the answer, not the refusal before it
+
+
+@pytest.mark.anyio
+async def test_the_second_try_comes_a_moment_later(store: RecordingStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(source_http, "RETRY_PAUSE", 0.1)
+    asked: list[float] = []
+
+    def busy_then_fine(_: httpx.Request) -> httpx.Response:
+        asked.append(asyncio.get_running_loop().time())
+        return FINE if len(asked) > 1 else httpx.Response(429)
+
+    async with client(store, SourceMode.LIVE, Network(busy_then_fine)) as http:
+        await http.get("/company/01234567")
+
+    assert asked[1] - asked[0] > 0.05  # a busy source asked again at once is still busy
+
+
+@pytest.mark.anyio
+async def test_a_source_that_stays_busy_is_not_asked_a_third_time(store: RecordingStore) -> None:
+    network = in_turn(httpx.Response(429), httpx.Response(429))
+
+    async with client(store, SourceMode.LIVE, network) as http:
+        response = await http.get("/company/01234567")
+
+    assert (response.status_code, len(network.requests)) == (429, 2)
+    assert store.load(httpx.URL(COMPANY_URL)) is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout("no answer in time"), httpx.ConnectTimeout("no connection in time")], ids=["slow", "no connection"])
+async def test_a_source_too_slow_to_answer_is_not_asked_again(store: RecordingStore, failure: Exception) -> None:
+    network = in_turn(failure, FINE)
+
+    async with client(store, SourceMode.LIVE, network) as http:
+        with pytest.raises(SourceUnavailableError, match="Timeout"):
+            await http.get("/company/01234567")
+
+    assert len(network.requests) == 1  # it kept the run waiting once already
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 500])
+async def test_an_answer_that_would_not_change_is_not_asked_for_again(store: RecordingStore, status: int) -> None:
+    network = in_turn(httpx.Response(status, json={}), FINE)
+
+    async with client(store, SourceMode.LIVE, network) as http:
+        response = await http.get("/company/01234567")
+
+    assert (response.status_code, len(network.requests)) == (status, 1)
 
 
 # Redirects

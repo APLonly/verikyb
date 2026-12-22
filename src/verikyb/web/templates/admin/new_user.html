@@ -9,7 +9,7 @@
 <p class="text-body-secondary" id="new-user-help">The user gets an email with their username and a temporary password,
   which they must change when they first sign in. It stops working after 7 days.</p>
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-<form method="post" action="{{ url_for('admin.create_user') }}" class="col-lg-6" aria-describedby="new-user-help">
+<form method="post" action="{{ url_for('admin.create_user') }}" class="card card-body request-form" aria-describedby="new-user-help">
   {{ csrf_field() }}
   <div class="mb-3">
     <label class="form-label" for="full_name">Full name</label>
@@ -33,7 +33,9 @@
       </div>
     {% endfor %}
   </fieldset>
-  <button type="submit" class="btn btn-primary">Create and send the email</button>
-  <a class="btn btn-link" href="{{ url_for('admin.users') }}">Cancel</a>
+  <div>
+    <button type="submit" class="btn btn-primary">Create and send the email</button>
+    <a class="btn btn-link" href="{{ url_for('admin.users') }}">Cancel</a>
+  </div>
 </form>
 {% endblock %}

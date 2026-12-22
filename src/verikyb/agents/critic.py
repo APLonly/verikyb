@@ -7,12 +7,13 @@ is listed in the critic's notes, which the reviewer sees, as is any fact elsewhe
 that cites evidence the case does not hold. Then the request goes up for review.
 """
 
+import asyncio
 from typing import Any
 
 from verikyb.agents.deps import Deps
 from verikyb.case import CaseState
 from verikyb.guardrails.output_checks import backing, claim_problem, computed_values, insight_problem, insight_text_problem
-from verikyb.models import Persona, RequestStatus
+from verikyb.models import RequestStatus
 
 
 async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
@@ -46,7 +47,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         notes.append(f"Cited but not in the case file: {', '.join(unresolved)}")
 
     request = case.request
-    deps.audit.record(request.request_id, request.created_by, Persona.ANALYST, "status_changed", target="status", old_value=request.status, new_value=RequestStatus.READY_FOR_REVIEW)
+    await asyncio.to_thread(deps.audit.record, request.request_id, request.created_by, request.created_as, "status_changed", target="status", old_value=request.status, new_value=RequestStatus.READY_FOR_REVIEW)
     return {
         "report": report.model_copy(update={"sections": sections}) if report else None,
         "insights": insights,

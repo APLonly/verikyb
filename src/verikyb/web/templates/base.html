@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1e3c">
   <title>{% block title %}VeriKYB{% endblock %}</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
         integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
         crossorigin="anonymous">
@@ -14,6 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/dist/sse.min.js"
           integrity="sha384-A986SAtodyH8eg8x8irJnYUk7i9inVQqYigD6qZ9evobksGNIXfeFvDwLSHcp31N"
           crossorigin="anonymous" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   {# A page's own scripts, after htmx: deferred scripts run in order. #}
   {% block head %}{% endblock %}
 </head>
@@ -21,10 +25,11 @@
 {# Every request HTMX makes carries the CSRF token as a header; every form that posts carries it as a field. #}
 <body class="d-flex flex-column min-vh-100" {{ htmx_csrf() }}>
   <a class="visually-hidden-focusable" href="#main">Skip to main content</a>
-  <header class="navbar navbar-expand navbar-dark bg-dark">
+  <div id="page-progress" aria-hidden="true"></div>
+  <header class="site-header navbar navbar-expand navbar-dark">
     <div class="container gap-3">
-      <a class="navbar-brand fw-semibold" href="{{ url_for('home.index') }}">VeriKYB</a>
-      <nav class="navbar-nav" aria-label="Workspaces">
+      <a class="navbar-brand" href="{{ url_for('home.index') }}">{% include "_brand.html" %} VeriKYB</a>
+      <nav class="navbar-nav gap-1" aria-label="Workspaces">
         <a class="nav-link{{ ' active' if request.blueprint == 'due_diligence' }}" href="{{ url_for('due_diligence.index') }}">Due diligence</a>
         <a class="nav-link{{ ' active' if request.blueprint == 'customers' }}" href="{{ url_for('customers.index') }}">Customers</a>
         {% if current_user.is_authenticated %}
@@ -34,8 +39,6 @@
           <a class="nav-link{{ ' active' if request.blueprint == 'admin' }}" href="{{ url_for('admin.index') }}">Admin</a>
         {% endif %}
       </nav>
-      {# Request pages fill this with the request ID and status, so both are always visible. #}
-      {% block request_header %}{% endblock %}
       <div class="ms-auto d-flex align-items-center gap-2">
         {% if current_user.is_authenticated %}
           {% if current_user.is_demo and demo_accounts %}
@@ -49,7 +52,7 @@
                   <option value="{{ account.username }}"{{ " selected" if account.username == current_user.id }}>{{ account.username }} ({{ account.role }})</option>
                 {% endfor %}
               </select>
-              <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Switch</button>
+              <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" data-busy="Switching…">Switch</button>
             </form>
           {% else %}
             <span class="navbar-text small text-nowrap">Signed in as {{ current_user.full_name or current_user.id }} ({{ current_user.persona }})</span>
@@ -57,14 +60,16 @@
           {% endif %}
           <form method="post" action="{{ url_for('auth.sign_out') }}">
             {{ csrf_field() }}
-            <button type="submit" class="btn btn-sm btn-link link-light">Sign out</button>
+            <button type="submit" class="btn btn-sm btn-link link-light" data-busy="Signing out…">Sign out</button>
           </form>
         {% elif request.endpoint != "auth.login" %}
-          <a class="btn btn-sm btn-outline-light" href="{{ url_for('auth.login', next=request.full_path.rstrip('?')) }}">Sign in</a>
+          <a class="btn btn-sm btn-light" href="{{ url_for('auth.login', next=request.full_path.rstrip('?')) }}">Sign in</a>
         {% endif %}
       </div>
     </div>
   </header>
+  {# Request pages fill this with the request ID and status, so both are always visible. #}
+  {% block request_header %}{% endblock %}
   {# tabindex="-1": the skip link moves the keyboard focus here, not only the scroll position. #}
   <main id="main" class="container flex-grow-1 py-4" tabindex="-1">
     {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -73,25 +78,8 @@
     <div id="htmx-error" class="alert alert-danger" role="alert" hidden></div>
     {% block content %}{% endblock %}
   </main>
-  <footer class="border-top py-3 small text-body-secondary">
+  <footer class="border-top bg-white py-3 small text-body-secondary">
     <div class="container">This is a portfolio (poc) project, not legal or compliance advice.</div>
   </footer>
-  <script>
-    // An HTMX request that fails swaps nothing (an expired form, the API down), so the person would
-    // see nothing happen: say so here, in the error page's own words when the server sent one.
-    // textContent, never innerHTML: the answer is shown as text.
-    (() => {
-      const notice = document.getElementById("htmx-error");
-      const show = (text) => { notice.textContent = text; notice.hidden = false; notice.scrollIntoView({ block: "nearest" }); };
-      document.addEventListener("htmx:beforeRequest", () => { notice.hidden = true; });
-      document.addEventListener("htmx:responseError", (event) => {
-        const page = new DOMParser().parseFromString(event.detail.xhr.responseText, "text/html");
-        const title = page.getElementById("error-title");
-        const message = title && title.nextElementSibling;
-        show(title ? `${title.textContent}: ${message ? message.textContent : ""}` : `The page could not be updated (HTTP ${event.detail.xhr.status}). Reload it and try again.`);
-      });
-      document.addEventListener("htmx:sendError", () => show("The page could not be updated: the server could not be reached. Reload it and try again."));
-    })();
-  </script>
 </body>
 </html>

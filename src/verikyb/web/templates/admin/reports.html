@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import label %}
+{% from "_macros.html" import chart as draw, label %}
 
 {% block title %}Reports · Admin · VeriKYB{% endblock %}
 
@@ -15,8 +15,8 @@
 {% macro usd(value) %}${{ "{:,.2f}".format(value) }}{% endmacro %}
 
 {% macro counts(title, rows, table_id, key_label, empty) %}
-  <section class="col-md-6 col-xl-4" aria-labelledby="{{ table_id }}-title">
-    <h2 class="h6" id="{{ table_id }}-title">{{ title }}</h2>
+  <section class="col-md-6 col-xl-4" aria-labelledby="{{ table_id }}-title"><div class="card h-100"><div class="card-body">
+    <h2 class="section-title" id="{{ table_id }}-title">{{ title }}</h2>
     <table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
       <thead><tr><th scope="col">{{ key_label }}</th><th scope="col" class="text-end">Requests</th></tr></thead>
       <tbody>
@@ -24,7 +24,7 @@
         {% else %}<tr><td colspan="2" class="text-body-secondary">{{ empty }}</td></tr>{% endfor %}
       </tbody>
     </table>
-  </section>
+  </div></div></section>
 {% endmacro %}
 
 {% block content %}
@@ -57,19 +57,18 @@
       ("Spend", usd(overview.spend_usd), (usd(overview.spend_per_request_usd) ~ " a request" if overview.spend_per_request_usd is not none else "no requests") ~ (", " ~ overview.unpriced_calls ~ " calls unpriced" if overview.unpriced_calls else "")),
     ) %}
     <section class="col-sm-6 col-xl-3" aria-label="{{ name }}">
-      <div class="card h-100"><div class="card-body">
-        <p class="text-body-secondary small mb-1">{{ name }}</p>
-        <p class="fs-3 mb-1">{{ value }}</p>
-        <p class="small mb-0">{{ note }}</p>
+      <div class="card h-100"><div class="stat">
+        <p class="stat-label">{{ name }}</p>
+        <p class="stat-value tabular mb-0">{{ value }}</p>
+        <p class="stat-note">{{ note }}</p>
       </div></div>
     </section>
   {% endfor %}
 </div>
 
-<section class="mb-4" aria-labelledby="by-week-title">
-  <h2 class="h5" id="by-week-title">By week</h2>
-  <canvas class="mb-2" role="img" aria-label="Requests created and decided each week, oldest first. The table below has the same numbers." aria-describedby="by-week-table"
-          data-kind="counts" data-chart='{{ chart | tojson }}'></canvas>
+<section class="panel" aria-labelledby="by-week-title">
+  <h2 class="section-title" id="by-week-title">By week</h2>
+  {{ draw("counts", chart, "Requests created and decided each week, oldest first.", "by-week-table") }}
   <details>
     <summary>The numbers, week by week</summary>
     <table class="table table-sm small" id="by-week-table">
@@ -80,20 +79,20 @@
   </details>
 </section>
 
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-3">
   {{ counts("By status now", overview.by_status, "by-status", "Status", "No requests in this period.") }}
   {{ counts("By decision", overview.by_outcome, "by-outcome", "Decision", "No decisions yet.") }}
-  <section class="col-md-6 col-xl-4" aria-labelledby="by-risk-title">
-    <h2 class="h6" id="by-risk-title">By risk tier</h2>
+  <section class="col-md-6 col-xl-4" aria-labelledby="by-risk-title"><div class="card h-100"><div class="card-body">
+    <h2 class="section-title" id="by-risk-title">By risk tier</h2>
     <table class="table table-sm small" aria-labelledby="by-risk-title">
       <thead><tr><th scope="col">Tier</th><th scope="col" class="text-end">Suggested by the rules</th><th scope="col" class="text-end">Decided by a reviewer</th></tr></thead>
       <tbody>{% for row in overview.by_risk %}<tr><td>{{ label(row.tier) }}</td><td class="text-end">{{ row.suggested }}</td><td class="text-end">{{ row.decided }}</td></tr>{% endfor %}</tbody>
     </table>
-  </section>
+  </div></div></section>
 </div>
 
-<section class="mb-4" aria-labelledby="analysts-title">
-  <h2 class="h5" id="analysts-title">Analysts</h2>
+<section class="panel" aria-labelledby="analysts-title">
+  <h2 class="section-title" id="analysts-title">Analysts</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="analysts-title">
       <thead><tr><th scope="col">Analyst</th><th scope="col" class="text-end">Requests created</th><th scope="col" class="text-end">Of those, decided</th><th scope="col" class="text-end">Half decided within</th><th scope="col" class="text-end">Answers corrected</th></tr></thead>
@@ -106,8 +105,8 @@
   </div>
 </section>
 
-<section aria-labelledby="reviewers-title">
-  <h2 class="h5" id="reviewers-title">Reviewers</h2>
+<section class="panel" aria-labelledby="reviewers-title">
+  <h2 class="section-title" id="reviewers-title">Reviewers</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="reviewers-title">
       <thead><tr><th scope="col">Reviewer</th><th scope="col" class="text-end">Decisions</th><th scope="col" class="text-end">Overrides</th><th scope="col" class="text-end">Second reviews</th><th scope="col" class="text-end">Of those, sent back</th><th scope="col" class="text-end">Flags cleared</th></tr></thead>

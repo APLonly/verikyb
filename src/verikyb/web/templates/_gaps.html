@@ -5,8 +5,8 @@
 {% set case = detail.case %}
 {% set waiting = detail.waiting_for %}
 {% set finished = case.report is not none and not detail.running and not detail.failed %}
-<section class="mb-4" aria-labelledby="gaps-title">
-  <h2 id="gaps-title" class="h6 text-uppercase text-body-secondary">Could not be checked</h2>
+<section class="panel" aria-labelledby="gaps-title">
+  <h2 id="gaps-title" class="section-title">Checks not completed</h2>
   {% if detail.running %}
     <p class="small mb-1">The agents are still working: a check that has not finished yet is not listed here.</p>
   {% elif detail.failed %}
@@ -17,7 +17,7 @@
     <p class="small mb-1">The checks have not all run yet.</p>
   {% endif %}
   {% if case.unavailable %}
-    <ul class="small">{% for note in case.unavailable %}<li>{{ note }}</li>{% endfor %}</ul>
+    <ul class="small">{% for note in case.unavailable %}<li>{{ note | plain_note }}</li>{% endfor %}</ul>
   {% elif finished %}
     <p class="small">Every check ran.</p>
   {% endif %}

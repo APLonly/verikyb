@@ -2,13 +2,12 @@
    ownership, geography, sector and portfolio, and what is not computed, and why. #}
 {% from "_macros.html" import cite %}
 {% set ownership = concentration.ownership %}
-{% macro band(low, high) %}{{ "%g" | format(low) }}{% if high != low %}-{{ "%g" | format(high) }}{% endif %}%{% endmacro %}
 
-<section class="mb-4" aria-labelledby="ownership-title">
-  <h2 id="ownership-title" class="h6 text-uppercase text-body-secondary">Ownership</h2>
+<section class="panel" aria-labelledby="ownership-title">
+  <h2 id="ownership-title" class="section-title">Ownership</h2>
   {% if ownership.shareholdings %}
     {% set largest = ownership.shareholdings[0] %}
-    <p>Largest holder: <strong>{{ largest.holder }}</strong>, {{ band(largest.min_pct, largest.max_pct) }}.
+    <p>Largest holder: <strong>{{ largest.holder }}</strong>, {{ percent(largest.min_pct, largest.max_pct) }}.
       HHI {{ "{:,.0f}".format(ownership.hhi_min) }}{% if ownership.hhi_max != ownership.hhi_min %} to {{ "{:,.0f}".format(ownership.hhi_max) }}{% endif %}:
       {% if ownership.highly_concentrated is true %}highly concentrated, even at the low end.
       {%- elif ownership.highly_concentrated is false %}not above the 2,500 line for high concentration, even at the high end.
@@ -17,7 +16,7 @@
       <thead><tr><th scope="col">Direct shareholder</th><th scope="col">Share</th><th scope="col">Source</th></tr></thead>
       <tbody>
         {% for holding in ownership.shareholdings %}
-          <tr><td>{{ holding.holder }}</td><td>{{ band(holding.min_pct, holding.max_pct) }}</td><td>{{ cite(holding.evidence_ids) }}</td></tr>
+          <tr><td>{{ holding.holder }}</td><td>{{ percent(holding.min_pct, holding.max_pct) }}</td><td>{{ cite(holding.evidence_ids) }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -32,8 +31,8 @@
     squares each band's lower bound, the high end its upper bound (at most 10,000).</p>
 </section>
 
-<section class="mb-4" aria-labelledby="geography-title">
-  <h2 id="geography-title" class="h6 text-uppercase text-body-secondary">Geography</h2>
+<section class="panel" aria-labelledby="geography-title">
+  <h2 id="geography-title" class="section-title">Geography</h2>
   <table class="table table-sm small align-top" aria-labelledby="geography-title">
     <thead><tr><th scope="col">Country</th><th scope="col">Parties</th><th scope="col">FATF</th><th scope="col">Source</th></tr></thead>
     <tbody>
@@ -58,8 +57,8 @@
     live), marked when the FATF lists them for a call for action or increased monitoring.</p>
 </section>
 
-<section class="mb-4" aria-labelledby="sector-title">
-  <h2 id="sector-title" class="h6 text-uppercase text-body-secondary">Sector</h2>
+<section class="panel" aria-labelledby="sector-title">
+  <h2 id="sector-title" class="section-title">Sector</h2>
   {% if concentration.sectors %}
     <ul class="small">
       {% for sector in concentration.sectors %}<li>Activity code {{ sector.code }}, {{ ("division " ~ sector.division) if sector.division else "no division (not a numeric code)" }}{{ cite(sector.evidence_ids) }}</li>{% endfor %}
@@ -71,14 +70,14 @@
 </section>
 
 {% if concentration.not_computed %}
-  <section class="mb-4" aria-labelledby="not-computed-title">
-    <h2 id="not-computed-title" class="h6 text-uppercase text-body-secondary">Not computed</h2>
+  <section class="panel" aria-labelledby="not-computed-title">
+    <h2 id="not-computed-title" class="section-title">Not computed</h2>
     <ul class="small text-body-secondary">{% for note in concentration.not_computed %}<li>{{ note }}</li>{% endfor %}</ul>
   </section>
 {% endif %}
 
-<section aria-labelledby="portfolio-title">
-  <h2 id="portfolio-title" class="h6 text-uppercase text-body-secondary">Portfolio</h2>
+<section class="panel" aria-labelledby="portfolio-title">
+  <h2 id="portfolio-title" class="section-title">Portfolio</h2>
   <table class="table table-sm small align-top" aria-labelledby="portfolio-title">
     <thead><tr><th scope="col">Same</th><th scope="col">Value</th><th scope="col">Share of all requests</th><th scope="col">Requests</th></tr></thead>
     <tbody>

@@ -17,6 +17,7 @@ from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import prompt_messages
 from verikyb.llm.structured import complete_structured
 from verikyb.models import DomainModel, Source
+from verikyb.observability.activity import tell
 from verikyb.resolution.matcher import display_name
 from verikyb.sources.http import SourceUnavailableError
 from verikyb.sources.news import NewsArticle
@@ -45,6 +46,7 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
     subjects_of: dict[str, list[str]] = {}  # URL -> every subject whose search returned it
     found, unavailable = [], []
     for subject in subjects:
+        tell(f"Searching the news for {subject}")
         try:
             results = await deps.news.search(subject)
         except SourceUnavailableError as error:

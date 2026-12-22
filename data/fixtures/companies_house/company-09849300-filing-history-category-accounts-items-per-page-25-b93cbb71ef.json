@@ -1,0 +1,185 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/09849300/filing-history?category=accounts&items_per_page=25",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:40:32.198396Z",
+  "synthetic": false,
+  "body": {
+    "filing_history_status": "filing-history-available",
+    "items": [
+      {
+        "transaction_id": "MzU1MzczMDY2MmFkaXF6a2N4",
+        "barcode": "XFDRU7OO",
+        "type": "AA",
+        "date": "2026-10-30",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2025-10-31"
+        },
+        "pages": 5,
+        "action_date": "2025-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzU1MzczMDY2MmFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/RAzj9TM9uHYa2cuzENea2nY9K6o2qbtCPpvbVZHQmrk"
+        }
+      },
+      {
+        "transaction_id": "MzQ3NTY5ODUyNmFkaXF6a2N4",
+        "barcode": "XE7W3DJ7",
+        "type": "AA",
+        "date": "2025-07-30",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2024-10-31"
+        },
+        "pages": 5,
+        "action_date": "2024-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzQ3NTY5ODUyNmFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/b8860E8wWMw7lUnKt4Pze5B9RGYHwJm5nPril8DHVa0"
+        }
+      },
+      {
+        "transaction_id": "MzQ0MTUxMTY4N2FkaXF6a2N4",
+        "barcode": "XDESW6J6",
+        "type": "AA",
+        "date": "2024-10-30",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2023-10-31"
+        },
+        "pages": 5,
+        "action_date": "2023-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzQ0MTUxMTY4N2FkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/7mwtOd5I5NCUJV42msUDIRkg5LHFCbrzc7IUAUGuSqw"
+        }
+      },
+      {
+        "transaction_id": "MzM4Nzk1OTI3MGFkaXF6a2N4",
+        "barcode": "XC8OSYBN",
+        "type": "AA",
+        "date": "2023-07-28",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-total-exemption-full",
+        "description_values": {
+          "made_up_date": "2022-10-31"
+        },
+        "pages": 7,
+        "action_date": "2022-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzM4Nzk1OTI3MGFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/tpLnnR_2xDBeZ4wnykD4H3SfXwRp7YZogcz6-XC2ZsU"
+        }
+      },
+      {
+        "transaction_id": "MzM0NzM4ODQxOWFkaXF6a2N4",
+        "barcode": "XB9EZ3HV",
+        "type": "AA",
+        "date": "2022-07-31",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2021-10-31"
+        },
+        "pages": 3,
+        "action_date": "2021-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzM0NzM4ODQxOWFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/cez7FHqHqEhJpyhwe7SMLlVOE5TheWule_EqH6tY5JQ"
+        }
+      },
+      {
+        "transaction_id": "MzMwOTM5OTM0N2FkaXF6a2N4",
+        "barcode": "XA9WBJ4Z",
+        "type": "AA",
+        "date": "2021-07-31",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2020-10-31"
+        },
+        "pages": 3,
+        "action_date": "2020-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzMwOTM5OTM0N2FkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/OhyRHu63kxuJDM-8blIO510EDnK0M6lj9HW99oOtlOI"
+        }
+      },
+      {
+        "transaction_id": "MzI4MTYxNDY3MmFkaXF6a2N4",
+        "barcode": "X9GGYG0Q",
+        "type": "AA",
+        "date": "2020-10-26",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2019-10-31"
+        },
+        "pages": 3,
+        "action_date": "2019-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzI4MTYxNDY3MmFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/llGnylFt73Id-N5ah2MbBYxpsU5kiKOYrrhR64aMy0k"
+        }
+      },
+      {
+        "transaction_id": "MzI1MjM3OTYwNWFkaXF6a2N4",
+        "barcode": "X8KHATA8",
+        "type": "AA",
+        "date": "2019-12-17",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2018-10-31"
+        },
+        "pages": 4,
+        "action_date": "2018-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzI1MjM3OTYwNWFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/yoVmjpwmPI5yRsqBX7bnvo2ekkaTUyQXbq6zWpoF7Qk"
+        }
+      },
+      {
+        "transaction_id": "MzIxMTA3Mzc5MGFkaXF6a2N4",
+        "barcode": "X7BBQIU1",
+        "type": "AA",
+        "date": "2018-07-31",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2017-10-31"
+        },
+        "pages": 2,
+        "action_date": "2017-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzIxMTA3Mzc5MGFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/-GmPtZe2CNHhLUyAIHv0HPCyX7wJOvzH0_9kx5G8orQ"
+        }
+      },
+      {
+        "transaction_id": "MzE4MTc3MDUyOWFkaXF6a2N4",
+        "barcode": "X6BSPW3E",
+        "type": "AA",
+        "date": "2017-07-30",
+        "category": "accounts",
+        "description": "accounts-with-accounts-type-micro-entity",
+        "description_values": {
+          "made_up_date": "2016-10-31"
+        },
+        "pages": 2,
+        "action_date": "2016-10-31",
+        "links": {
+          "self": "/company/09849300/filing-history/MzE4MTc3MDUyOWFkaXF6a2N4",
+          "document_metadata": "https://document-api.company-information.service.gov.uk/document/jmyqZq52sQE0pKnJadfnNrhBrU6uGnGIYc8uNb452Co"
+        }
+      }
+    ],
+    "items_per_page": 25,
+    "start_index": 0,
+    "total_count": 10
+  }
+}

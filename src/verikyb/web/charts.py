@@ -4,9 +4,10 @@ A missing figure or ratio is None, which Chart.js draws as a gap: never as zero,
 across. Periods run oldest first, as a chart reads left to right. Figures are charted in one
 currency only, the newest period's: a period filed in another is left out of the chart, and named.
 Ratios that are multiples (current ratio, debt to equity) and ratios that are percentages (margins,
-growth) get an axis each, so neither flattens the other.
+growth) get a chart each: on two scales in one chart, lines cross where nothing does.
 """
 
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -24,27 +25,32 @@ def figures_chart(years: list[FinancialYear]) -> dict[str, Any] | None:
         return None
     currency = years[0].currency
     periods = [year for year in reversed(years) if year.currency == currency]
-    datasets = [{"label": label, "data": [_figure(getattr(year, name)) for year in periods]} for name, label in FIGURE_SERIES.items()]
+    drawn, not_filed = _series(FIGURE_SERIES, lambda name: [_figure(getattr(year, name)) for year in periods])
     return {
         "currency": currency,
         "labels": [year.period_end.isoformat() for year in periods],
-        "datasets": [d for d in datasets if any(v is not None for v in d["data"])],
-        "not_filed": [d["label"] for d in datasets if all(v is None for v in d["data"])],  # in no period: said, not drawn as an empty series
+        "datasets": drawn,
+        "not_filed": not_filed,
         "left_out": [f"{year.period_end} ({year.currency})" for year in years if year.currency != currency],
     }
 
 
-def ratios_chart(ratios: list[Ratios]) -> dict[str, Any] | None:
-    """`ratios` newest first; percentages as percent (0.0644 is 6.44)."""
-    if not ratios:
-        return None
+def ratios_charts(ratios: list[Ratios]) -> dict[str, Any] | None:
+    """`ratios` newest first: a chart of the multiples and one of the percentages (0.0644 is 6.44)."""
     periods = list(reversed(ratios))
-    datasets = [{"label": label, "axis": "times", "data": [_number(getattr(r, name)) for r in periods]} for name, label in MULTIPLES.items()]
-    datasets += [{"label": label, "axis": "percent", "data": [_number(getattr(r, name), 100) for r in periods]} for name, label in PERCENTAGES.items()]
-    drawn = [d for d in datasets if any(v is not None for v in d["data"])]
-    if not drawn:
-        return None
-    return {"labels": [r.period_end.isoformat() for r in periods], "datasets": drawn, "not_computed": [d["label"] for d in datasets if d not in drawn]}
+    multiples, no_multiple = _series(MULTIPLES, lambda name: [_number(getattr(r, name)) for r in periods])
+    percentages, no_percentage = _series(PERCENTAGES, lambda name: [_number(getattr(r, name), 100) for r in periods], first_colour=len(MULTIPLES))
+    labels = [r.period_end.isoformat() for r in periods]
+    charts = [{"unit": unit, "labels": labels, "datasets": drawn} for unit, drawn in (("times", multiples), ("%", percentages)) if drawn]
+    return {"charts": charts, "not_computed": no_multiple + no_percentage} if charts else None
+
+
+def _series(names: dict[str, str], values: Callable[[str], list[float | None]], first_colour: int = 0) -> tuple[list[dict[str, Any]], list[str]]:
+    """The series with a value in some period, each in its own colour whatever is drawn beside it; and the
+    names of the rest, which are said, not drawn as empty series."""
+    every: list[dict[str, Any]] = [{"label": label, "colour": colour, "data": values(name)} for colour, (name, label) in enumerate(names.items(), first_colour)]
+    drawn = [series for series in every if any(value is not None for value in series["data"])]
+    return drawn, [series["label"] for series in every if series not in drawn]
 
 
 def _figure(figure: Figure | None) -> float | None:
