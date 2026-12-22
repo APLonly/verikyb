@@ -67,10 +67,89 @@ stages:
           - script: uv run --no-sync mypy
             displayName: Check types
 
+          - bash: |
+              set -euo pipefail
+              uv run --no-sync python - <<'PY'
+              import hashlib
+              import os
+              from importlib.metadata import distribution
+              from pathlib import Path
+
+              # tiktoken names cache entries by URL. Only the SHA-256 below authenticates the bytes.
+              key = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
+              expected = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+              source = distribution("litellm").locate_file("litellm/litellm_core_utils/tokenizers/" + key)
+              if not source.is_file():
+                  raise SystemExit("The locked LiteLLM wheel is missing the cl100k_base tokenizer.")
+              # Some wheels package this text file with Windows line endings.
+              data = source.read_bytes().replace(b"\r\n", b"\n")
+              if hashlib.sha256(data).hexdigest() != expected:
+                  raise SystemExit("The bundled cl100k_base tokenizer failed SHA-256 verification.")
+              cache = Path(os.environ["AGENT_TEMPDIRECTORY"]) / "verikyb-tiktoken"
+              cache.mkdir(mode=0o700)
+              (cache / key).write_bytes(data)
+              PY
+            displayName: Verify the bundled offline tokenizer for pytest
+
+          - bash: |
+              set -euo pipefail
+              export POSTGRES_PASSWORD
+              POSTGRES_PASSWORD=$(python -c 'import secrets; print(secrets.token_hex(32))')
+              echo "##vso[task.setsecret]$POSTGRES_PASSWORD"
+              cid=$(docker run --detach --rm --env POSTGRES_PASSWORD \
+                --cidfile "$AGENT_TEMPDIRECTORY/quality-postgres.cid" \
+                --publish 127.0.0.1::5432 \
+                pgvector/pgvector:0.8.2-pg16-bookworm@sha256:6d5c7b5aa3eb2098a2365f6d8cff723fded9e0e680757908b0b144b47f9c069c)
+              binding=$(docker port "$cid" 5432/tcp)
+              [[ "$binding" =~ ^127\.0\.0\.1:([0-9]+)$ ]] || { echo "Expected a loopback-only database port."; exit 1; }
+
+              uv run --no-sync python - "${BASH_REMATCH[1]}" <<'PY'
+              import os
+              import sys
+              import time
+
+              import psycopg
+
+              url = f"postgresql://postgres:{os.environ['POSTGRES_PASSWORD']}@127.0.0.1:{sys.argv[1]}/postgres"
+              deadline = time.monotonic() + 60
+              while True:
+                  try:
+                      connection = psycopg.connect(url, connect_timeout=2)
+                      break
+                  except psycopg.OperationalError:
+                      if time.monotonic() >= deadline:
+                          sys.exit("Test PostgreSQL did not accept authenticated loopback connections within 60 seconds.")
+                      time.sleep(1)
+
+              with connection:
+                  vector = connection.execute("SELECT default_version FROM pg_available_extensions WHERE name = 'vector'").fetchone()
+                  if connection.info.server_version < 160000 or not vector or tuple(map(int, vector[0].split("."))) < (0, 8):
+                      sys.exit("Tests require PostgreSQL 16+ and pgvector 0.8+.")
+                  print(f"Test PostgreSQL {connection.info.server_version} ready with pgvector {vector[0]}.")
+              print(f"##vso[task.setvariable variable=qualityDatabaseUrl;issecret=true;isreadonly=true]{url}")
+              PY
+            displayName: Start and verify isolated PostgreSQL with pgvector
+            timeoutInMinutes: 5
+
           - script: uv run --no-sync pytest
             displayName: Run tests
             env:
+              VERIKYB_TEST_DATABASE_URL: $(qualityDatabaseUrl)
+              TIKTOKEN_CACHE_DIR: $(Agent.TempDirectory)/verikyb-tiktoken
+              CUSTOM_TIKTOKEN_CACHE_DIR: $(Agent.TempDirectory)/verikyb-tiktoken
               PYTEST_ADDOPTS: '--junitxml=$(Common.TestResultsDirectory)/pytest.xml'
+
+          - bash: |
+              set -euo pipefail
+              cidfile="$AGENT_TEMPDIRECTORY/quality-postgres.cid"
+              if [[ -s "$cidfile" ]]; then
+                cid=$(cat "$cidfile")
+                [[ "$cid" =~ ^[0-9a-f]{64}$ ]]
+                docker rm --force --volumes "$cid"
+              fi
+            displayName: Remove the test database and its volume
+            condition: always()
+            timeoutInMinutes: 2
 
           - task: PublishTestResults@2
             displayName: Publish pytest results
