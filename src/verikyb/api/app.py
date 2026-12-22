@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                 app.state.library = LibraryStore(shared.engine)
                 app.state.indexer = LibraryIndexer(shared.engine, shared.encoders, shared.injection, shared.thresholds.guardrails.document_injection_score)
                 app.state.indexer.resume()  # documents a restart left half indexed, or another model embedded
-                chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
+                chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers are worked out in code
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)
                 warming = asyncio.create_task(_made_ready(shared) if services is None else asyncio.sleep(0))

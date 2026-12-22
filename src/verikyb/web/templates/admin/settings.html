@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf_field, label %}
+{% from "_macros.html" import columns, csrf_field, label %}
 
 {% block title %}Settings · Admin · VeriKYB{% endblock %}
 
@@ -43,6 +43,7 @@
   <h2 class="section-title" id="changes-title">Changes</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="changes-title">
+      {{ columns(24, 20, 22, 17, 17) }}
       <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">Limit</th><th scope="col" class="text-end">From</th><th scope="col" class="text-end">To</th></tr></thead>
       <tbody>
         {% for change in limits.history %}

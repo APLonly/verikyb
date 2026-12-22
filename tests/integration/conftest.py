@@ -26,6 +26,7 @@ from verikyb.config import load_high_risk_countries, load_questionnaire, load_th
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import LLMResult, LLMUnavailableError, ModelTask
 from verikyb.models import Evidence, KYBRequest
+from verikyb.rag.evidence_index import Ranked
 from verikyb.services import Services
 from verikyb.settings import Settings, SourceMode
 from verikyb.sources.news import GdeltNews
@@ -65,8 +66,8 @@ class NoGuidance:
 class InScope:
     """Evidence search in the scope's own order: the real one would download its models."""
 
-    async def search(self, query: str, scope: list[Evidence], limit: int) -> list[Evidence]:
-        return scope[:limit]
+    async def search(self, query: str, scope: list[Evidence], limit: int) -> list[Ranked]:
+        return [Ranked(evidence, 0.0) for evidence in scope[:limit]]
 
 
 @pytest.fixture

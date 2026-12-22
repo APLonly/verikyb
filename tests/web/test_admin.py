@@ -6,15 +6,20 @@ import json
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from html import unescape
 
 import pytest
 from flask.testing import FlaskClient
 from sqlalchemy import Engine, text
 
+from verikyb.accounts.models import NewAccount
+from verikyb.accounts.store import AccountStore
 from verikyb.llm.health import ModelCheck, ModelStatus
 from verikyb.models import Persona, Tab, Workspace
-from verikyb.observability.spend import SPEND, Call, SpendContext, SpendLedger
+from verikyb.observability.spend import SPEND, Call, NewPrice, SpendContext, SpendLedger
 from verikyb.web.api_client import ApiClient
+from verikyb.web.app import STATIC
+from verikyb.web.blueprints.admin import PAGE
 
 from .conftest import TOKEN, csrf_token, finished, sign_in
 
@@ -53,11 +58,44 @@ def test_the_list_shows_every_user_and_filters_in_the_url(admin: FlaskClient) ->
     everyone = admin.get("/admin/users").text
     reviewers = admin.get("/admin/users?role=reviewer").text
 
-    assert "<caption>5 users</caption>" in everyone
+    assert "<caption>5 users, by username.</caption>" in everyone
     assert all(f">{name}</a>" in everyone for name in ("analyst-1", "analyst-2", "reviewer-1", "reviewer-2", "admin-1"))
-    assert "<caption>2 users</caption>" in reviewers
+    assert 'aria-label="Pages"' not in everyone  # one page, so nothing to turn
+    assert "<caption>2 users matching the filters, by username.</caption>" in reviewers
     assert '<option value="reviewer" selected>' in reviewers
     assert ">analyst-1</a>" not in reviewers
+
+
+def _pager(page: str) -> tuple[str, dict[str, str | None]]:
+    """Where the list stands, and the address behind each button; None for one that is off."""
+    pager = page.split('<nav class="pager" aria-label="Pages">')[1].split("</nav>")[0]
+    links = {name: unescape(url) for url, name in re.findall(r'<a class="[^"]*" href="([^"]+)">(\w+)</a>', pager)}
+    return re.findall(r"<span>([^<]+)</span>", pager)[0], {name: links.get(name) for name in ("Previous", "Next")}
+
+
+def test_the_users_come_five_at_a_time_and_next_and_previous_keep_the_filters(admin: FlaskClient, db_engine: Engine) -> None:
+    for n in range(1, 7):
+        AccountStore(db_engine).create(NewAccount(username=f"person-{n}", email=f"person-{n}@example.com", full_name=f"Person {n}", role=Persona.ANALYST), by="admin-1")
+
+    where, turn = _pager(admin.get("/admin/users").text)
+    assert (where, turn["Previous"]) == ("1\u20135 of 11", None)
+    where, turn = _pager(admin.get(turn["Next"] or "").text)
+    assert where == "6\u201310 of 11"
+    last = admin.get(turn["Next"] or "").text
+    assert _pager(last)[0] == "11 of 11"
+    assert _pager(last)[1]["Next"] is None
+    assert re.findall(r'<a href="/admin/users/([\w-]+)">', last) == ["reviewer-2"]
+    assert admin.get("/admin/users?page=9", follow_redirects=True).text == last  # past the end: the last page
+
+    where, turn = _pager(admin.get("/admin/users?role=analyst").text)
+    assert where == "1\u20135 of 8"
+    where, turn = _pager(admin.get(turn["Next"] or "").text)
+    assert where == "6\u20138 of 8"  # still only the analysts
+
+
+def test_every_table_shows_as_many_rows_at_a_time_as_the_users() -> None:
+    """The users come a page at a time from the server; app.js pages every other table."""
+    assert f"const ROWS = {PAGE};" in (STATIC / "app.js").read_text(encoding="utf-8")
 
 
 def test_a_new_user_without_an_email_server_shows_the_temporary_password_once(admin: FlaskClient, api: ApiClient) -> None:
@@ -212,6 +250,30 @@ def test_a_price_set_on_the_page_prices_the_calls_made_since_its_day(admin: Flas
     assert "$0.70" in saved.text  # 2M in at $0.10, 1M out at $0.50
     assert 'data-kind="spend"' in saved.text  # and drawn
     assert "These models were called but have no price" not in saved.text
+
+
+def test_prices_saved_without_a_day_price_the_calls_already_made(admin: FlaskClient, db_engine: Engine) -> None:
+    _spent(db_engine, tokens=(60, 7))  # a test of the connection: far less than a cent
+    for model in ("deepseek-ai/DeepSeek-V3", "deepseek-ai/deepseek-v3"):
+        SpendLedger(db_engine).record(Call("reasoning", model, 1_000_000, 0, None, streamed=False, seconds=1.0))
+
+    for model, price in (("openai/gpt-oss-20b", "0.07"), ("deepseek-ai/DeepSeek-V3", "0.32")):
+        page = admin.post("/admin/prices", data={"model": model, "input": price, "output": "0.30", "effective_from": "", "csrf_token": csrf_token(admin)}, follow_redirects=True).text
+
+    assert "no price" not in page
+    assert "unpriced" not in page
+    assert "$0.64" in page  # both calls, under either name
+    assert "&lt;$0.0001" in page  # the test of the connection: never shown as nothing
+    assert "$0.0000" not in page
+
+
+def test_a_day_that_cost_a_small_part_of_a_cent_is_still_drawn(admin: FlaskClient, db_engine: Engine) -> None:
+    _spent(db_engine, tokens=(60, 7))
+    SpendLedger(db_engine).set_price(NewPrice(model="openai/gpt-oss-20b", input_usd_per_million=0.07, output_usd_per_million=0.30), by="admin-1")
+
+    [chart] = re.findall(r"data-chart='([^']+)'", admin.get("/admin/spend").text)
+
+    assert json.loads(chart)["datasets"][0]["data"][-1] == pytest.approx(0.000006)
 
 
 @pytest.mark.parametrize(("form", "message"), [({"input": "cheap", "output": "1"}, "give both prices as numbers"), ({"input": "-1", "output": "1"}, "a price cannot be negative")])

@@ -1,4 +1,5 @@
-"""Chat history, kept separately for every request, workspace and tab."""
+"""The chat's messages. Each keeps the tab it was asked beside; a conversation is one person's, about
+one request, on all of them."""
 
 from enum import StrEnum
 from typing import Self

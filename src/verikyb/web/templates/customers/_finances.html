@@ -1,11 +1,12 @@
 {# The filed figures, newest period first, each with the element it was filed as and its evidence;
    the ratios computed from them; and a US-listed parent's figures when there is one. A figure the
    filing does not give is missing, never 0; a ratio whose inputs are missing is missing too. #}
-{% from "_macros.html" import chart, figure, label %}
+{% from "_macros.html" import chart, columns, figure, label %}
 
 {% macro figures_table(periods, caption, table_id) %}
-  <table class="table table-sm small align-top" id="{{ table_id }}">
+  <div class="table-responsive"><table class="table table-sm small align-top" id="{{ table_id }}">
     <caption>{{ caption }} Newest period first; under each figure, the element it was filed as.</caption>
+    {{ columns(24) }}
     <thead>
       <tr><th scope="col">Figure</th>{% for year in periods %}<th scope="col">{{ year.period_end }} <span class="text-body-secondary">({{ year.currency }})</span></th>{% endfor %}</tr>
     </thead>
@@ -14,7 +15,7 @@
         <tr><th scope="row" class="fw-normal">{{ label(name) }}</th>{% for year in periods %}<td>{{ figure(year[name]) }}</td>{% endfor %}</tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 {% endmacro %}
 
 {% macro ratio(value, percent=false) -%}
@@ -43,15 +44,16 @@
         </div>
         {% if ratios_charts.not_computed %}<p class="form-text mb-1">Not drawn, as no period's figures allow it: {{ ratios_charts.not_computed | join(", ") }}.</p>{% endif %}
       {% endif %}
-      <table class="table table-sm small" id="ratios-table">
+      <div class="table-responsive"><table class="table table-sm small" id="ratios-table">
         <caption>Computed from the figures above, newest period first.</caption>
+        {{ columns(20, 16, 16, 16, 16, 16) }}
         <thead>
           <tr><th scope="col">Period end</th><th scope="col">Current ratio</th><th scope="col">Debt to equity</th><th scope="col">Operating margin</th><th scope="col">Net margin</th><th scope="col">Revenue growth</th></tr>
         </thead>
         <tbody>
           {% for r in ratios %}
             <tr>
-              <td class="text-nowrap">{{ r.period_end }}</td>
+              <td>{{ r.period_end }}</td>
               <td>{{ ratio(r.current_ratio) }}</td>
               <td>{{ ratio(r.debt_to_equity) }}</td>
               <td>{{ ratio(r.operating_margin, percent=true) }}</td>
@@ -60,7 +62,7 @@
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     {% else %}
       <p class="small text-body-secondary">No ratios could be computed from these figures.</p>
     {% endif %}

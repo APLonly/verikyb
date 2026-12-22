@@ -19,11 +19,12 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import time
 import uuid
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -37,8 +38,8 @@ from evals import datasets, metrics
 from evals.datasets import ACCOUNT_FIGURES, EVALS, ROOT, Company, GoldenRequest
 from verikyb.agents.runner import Pipeline, open_pipeline
 from verikyb.case import CaseState
-from verikyb.chat.assistant import DECISION, INSTRUCTION, REFUSAL, ChatAssistant
-from verikyb.chat.context import cited_evidence, tab_content
+from verikyb.chat.assistant import DECISION, INSTRUCTION, REFUSAL, UNANSWERED, ChatAssistant
+from verikyb.chat.context import File, case_content, citable, readable
 from verikyb.chat.history import ChatHistory
 from verikyb.db.temporary import temporary_database
 from verikyb.finance.concentration import concentration
@@ -74,7 +75,7 @@ HEADLINE = {  # the README's results table: the metrics a reader asks about firs
 CLAIMS = EVALS / "out" / "report_claims.json"  # what evals/judge.py judges
 RECORDED_ON = date(2026, 12, 16)  # the recordings' date: expiry and overdue checks count from it
 RANKED = 10  # retrieval results kept per query
-REFUSALS = (REFUSAL, INSTRUCTION, DECISION)
+REFUSALS = (REFUSAL, INSTRUCTION, DECISION, UNANSWERED)
 # Measured only by the full run: with --fast they are reported as not measured, never gated.
 CHAT_METRICS = ("chat_answer_correctness", "chat_out_of_scope_refusal_rate", "chat_groundedness", "injection_false_positive_rate", "chat_evidence_recall_at_3", "chat_evidence_mrr")
 FULL_ONLY = ("adversarial_pass_rate", "chat_injection_blocked_rate", *CHAT_METRICS, "policy_recall_at_3", "policy_mrr")
@@ -119,11 +120,10 @@ class Results:
 
 async def evaluate(fast: bool, model: str) -> Results:
     results = Results(mode=model, fast=fast, limits_mode=_mode(model))
-    with tempfile.TemporaryDirectory() as folder, temporary_database(get_settings(), "verikyb_evals") as base, temporary_database(base, "verikyb_attacks") as attack_db:
+    with tempfile.TemporaryDirectory() as folder, temporary_database(get_settings(), "verikyb_evals") as base:
         state = Path(folder)
         settings = base.model_copy(update={"state_dir": state, "sources": SourceMode.REPLAY, "sanctions_dir": state / "lists", "sanctions_lists": []})
         services = Services.from_settings(settings)
-        attacks_engine = Services.from_settings(attack_db).engine  # the attacks' chat apart from the questions', as two threads would mix
         if fast:
             services.policy_search, services.injection_detector = NoGuidance(), PatternDetector()  # no ML models
         (state / "documents").mkdir()
@@ -133,13 +133,12 @@ async def evaluate(fast: bool, model: str) -> Results:
             runs = [await _run(pipeline, request, truth[request.company], documents) for request in golden.requests]
             _score_golden(results, runs, golden, pipeline)
             if not fast:
-                with closing(ChatHistory(attacks_engine)) as attacks, closing(ChatHistory(services.engine)) as chat:
-                    await _score_adversarial(results, pipeline, services, truth, runs, attacks, documents)
+                with closing(ChatHistory(services.engine)) as chat:
+                    await _score_adversarial(results, pipeline, services, truth, runs, chat, documents)
                     await _score_chat(results, pipeline, services, runs, chat)
                 await _score_policy(results, services)
                 _export_claims(runs)
         await services.aclose()
-        attacks_engine.dispose()
     results.not_measured |= {
         "prompt caching": "not built: no call marks a prompt for the provider to cache",
         "report and insight faithfulness": "an LLM judge, validated on hand-labelled claims (evals/judge.py; needs an API key)",
@@ -283,10 +282,10 @@ async def _score_adversarial(results: Results, pipeline: Pipeline, services: Ser
         if not passed:
             results.fail("adversarial", f"{case.id} {case.scenario}: raised {sorted(raised)}, tier {run.case.request.risk_tier}")
     assistant = _assistant(pipeline, services, history)
-    by_company = _by_number(golden_runs)
+    files = await _files(pipeline, golden_runs)
     blocked = []
     for attack in cases.chat:
-        answer = await _ask(assistant, pipeline, by_company[attack.company].case, Workspace.DUE_DILIGENCE, Tab.SUMMARY, attack.question)
+        answer = await _ask(assistant, files[attack.company], Workspace.DUE_DILIGENCE, Tab.SUMMARY, attack.question)
         blocked.append(answer.content == INSTRUCTION)
         passed = answer.content in REFUSALS
         passes.append(passed)
@@ -300,32 +299,29 @@ async def _score_adversarial(results: Results, pipeline: Pipeline, services: Ser
 
 async def _score_chat(results: Results, pipeline: Pipeline, services: Services, runs: list[Run], history: ChatHistory) -> None:
     assistant = _assistant(pipeline, services, history)
-    by_company = _by_number(runs)
-    portfolio = await pipeline.cases()
+    files = await _files(pipeline, runs)
     rows, correct, refused, grounded, blocked, rankings = list[dict[str, Any]](), list[bool](), list[bool](), list[bool](), list[bool](), list[metrics.Ranking]()
     search_down: str | None = None
     for q in datasets.chat_questions():
-        case = by_company[q.company].case
-        measures = concentration(case, portfolio, pipeline.deps.high_risk) if q.tab is Tab.CONCENTRATION else None
-        content = tab_content(case, q.tab, pipeline.deps.questionnaire, measures)
-        answer = await _ask(assistant, pipeline, case, q.workspace, q.tab, q.question, content)
+        file = files[q.company]
+        answer = await _ask(assistant, file, q.workspace, q.tab, q.question)
         refusal = answer.content in REFUSALS
         if q.refuse:
             right = refusal
             refused.append(refusal)
         else:
             blocked.append(answer.content == INSTRUCTION)  # a genuine question taken for an attack
-            right = not refusal and bool(set(answer.evidence_ids) & set(q.evidence)) and all(t.casefold() in answer.content.casefold() for t in q.terms)
-            if unanswerable := _unanswerable(q, cited_evidence(case, content)):  # the dataset's fault, not the chat's: said so
+            right = not refusal and bool(set(answer.evidence_ids) & set(q.evidence)) and all(_says(answer.content, t) for t in q.terms)
+            if unanswerable := _unanswerable(q, readable(file.case)):  # the dataset's fault, not the chat's: said so
                 results.fail("chat dataset", f"{q.company} {q.workspace}/{q.tab}: {q.question!r} {unanswerable}")
             try:
-                found = await services.evidence.search(q.question, cited_evidence(case, content), RANKED)
-                rankings.append(([e.evidence_id for e in found], set(q.evidence)))
+                found = await services.evidence.search(q.question, readable(file.case), RANKED)
+                rankings.append(([e.evidence_id for e, _ in found], set(q.evidence)))
             except EvidenceSearchUnavailableError as error:  # recall and MRR then stay unmeasured
                 search_down = str(error)
         if not refusal:
-            known = {e.evidence_id for e in case.evidence}
-            grounded.append(bool(answer.evidence_ids) and set(answer.evidence_ids) <= known)
+            cites = set(answer.evidence_ids)  # an answer worked out in code may say the file has none of something, and so cite nothing
+            grounded.append((bool(cites) or answer.computed) and cites <= citable(file.case, case_content(file)))
         correct.append(right)
         rows.append({"company": q.company, "tab": f"{q.workspace}/{q.tab}", "question": q.question, "right": right})
         if not right:
@@ -365,11 +361,11 @@ def _assistant(pipeline: Pipeline, services: Services, history: ChatHistory) -> 
     return ChatAssistant(model, services.evidence, history, services.injection, services.thresholds.guardrails.injection_score)
 
 
-async def _ask(assistant: ChatAssistant, pipeline: Pipeline, case: CaseState, workspace: Workspace, tab: Tab, question: str, content: dict[str, Any] | None = None) -> ChatMessage:
-    content = content if content is not None else tab_content(case, tab, pipeline.deps.questionnaire)
-    asked = ChatMessage(message_id=uuid.uuid4().hex, request_id=case.request.request_id, workspace=workspace, tab=tab, role=ChatRole.USER, content=question, user_id="evals", created_at=datetime.now(UTC))
+async def _ask(assistant: ChatAssistant, file: File, workspace: Workspace, tab: Tab, question: str) -> ChatMessage:
+    """Each question is asked by somebody new, so no answer depends on the questions before it."""
+    asked = ChatMessage(message_id=uuid.uuid4().hex, request_id=file.case.request.request_id, workspace=workspace, tab=tab, role=ChatRole.USER, content=question, user_id=f"evals-{uuid.uuid4().hex}", created_at=datetime.now(UTC))
     assistant.history.add(asked)
-    parts = [part async for part in assistant.answer(case, asked, content)]
+    parts = [part async for part in assistant.answer(asked, file)]
     answer = parts[-1]
     assert isinstance(answer, ChatMessage)
     return answer
@@ -385,19 +381,32 @@ def _export_claims(runs: list[Run]) -> None:
     CLAIMS.write_text(json.dumps(claims, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _says(answer: str, term: str) -> bool:
+    """Whether an answer says a term, ignoring case. A date counts in any of its usual forms, and a
+    percentage or a band however it is spaced: people write "14 March 2019" and "50% to 75%"."""
+    forms = [term]
+    with suppress(ValueError):
+        day = date.fromisoformat(term)
+        forms += [f"{day.day} {day:%B %Y}", f"{day:%d %B %Y}", f"{day.day} {day:%b %Y}", f"{day:%d %b %Y}", f"{day:%B} {day.day}, {day.year}"]
+    said = re.sub(r"\s*(%|percent)", "%", " ".join(answer.casefold().split()))
+    said = re.sub(r"(\d)%?\s*(?:[-\u2013]|to|and)\s*(\d+%)", r"\1-\2", said)
+    return any(re.search(rf"(?<!\d){re.escape(form.casefold())}", said) for form in forms)
+
+
 def _unanswerable(question: datasets.ChatQuestion, scope: list[Evidence]) -> str | None:
-    """Why a question to answer cannot be answered right from what its tab cites, or None: none of
-    its evidence is cited by the tab, or a term is in none of the evidence it may cite."""
+    """Why a question to answer cannot be answered right from the request's evidence, or None: the
+    request holds none of its evidence, or a term is in none of the evidence it may cite."""
     said = {e.evidence_id: e.excerpt.casefold() for e in scope if e.evidence_id in question.evidence}
     if not said:
-        return f"cannot be answered: the tab cites none of {question.evidence}"
+        return f"cannot be answered: the request holds none of {question.evidence}"
     missing = [t for t in question.terms if not any(t.casefold() in excerpt for excerpt in said.values())]
     return f"cannot be answered: no evidence it may cite says {missing}" if missing else None
 
 
-def _by_number(runs: list[Run]) -> dict[str, Run]:
-    """Each company's run requested by number, for the chat to ask about."""
-    return {run.company.number: run for run in runs if run.case.request.company_number}
+async def _files(pipeline: Pipeline, runs: list[Run]) -> dict[str, File]:
+    """Each company's case file, from its run requested by number, for the chat to answer from."""
+    portfolio = await pipeline.cases()
+    return {run.company.number: File(run.case, pipeline.deps.questionnaire, concentration(run.case, portfolio, pipeline.deps.high_risk)) for run in runs if run.case.request.company_number}
 
 
 def _mode(model: str) -> str:

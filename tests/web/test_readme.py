@@ -1,8 +1,10 @@
-"""The README kept true to the app: its screen map lists every route the UI serves and nothing it
-does not, every tab with the label the page shows, the demo users as they are, and the synthetic
-customers with their scenarios. The make targets, links and paths it names all exist."""
+"""The README and the two documents with its details kept true to the app: the screen map lists every
+route the UI serves and nothing it does not, every tab with the label the page shows, the demo users
+as they are, and docs/running.md the synthetic customers with their scenarios. The make targets,
+links and paths they name all exist."""
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,19 +18,20 @@ from verikyb.web.app import create_app
 from .conftest import WEB_SETTINGS
 
 ROOT = Path(__file__).resolve().parents[2]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+README, RUNNING, SCREEN_MAP = ROOT / "README.md", ROOT / "docs" / "running.md", ROOT / "docs" / "screen-map.md"
+DOCUMENTS = {path: path.read_text(encoding="utf-8") for path in (README, RUNNING, SCREEN_MAP)}
 EXAMPLE_ID = "KYB-01"
 TAB_VIEWS = {Workspace.DUE_DILIGENCE: "due_diligence.workspace", Workspace.CUSTOMER: "customers.workspace"}
 JURISDICTIONS = {"uk_companies": "United Kingdom", "india_companies": "India"}
 
 
-def table(heading: str) -> list[list[str]]:
+def table(heading: str, document: Path = SCREEN_MAP) -> list[list[str]]:
     """The rows of the first table under the heading (any level), each a list of its cells, without
     the header; a cell that is one code span loses its backticks."""
-    match = re.search(rf"^#+ {re.escape(heading)}\n(.*?)(?=^#+ |\Z)", README, re.M | re.S)
-    assert match, f"README has no heading '{heading}'"
+    match = re.search(rf"^#+ {re.escape(heading)}\n(.*?)(?=^#+ |\Z)", DOCUMENTS[document], re.M | re.S)
+    assert match, f"{document.name} has no heading '{heading}'"
     lines = [line for line in match.group(1).splitlines() if line.startswith("|")]
-    assert len(lines) > 2, f"README: no table under '{heading}'"
+    assert len(lines) > 2, f"{document.name}: no table under '{heading}'"
     cells = [[cell.strip() for cell in line.strip().strip("|").split(" | ")] for line in lines[2:]]
     return [[cell[1:-1] if re.fullmatch(r"`[^`]+`", cell) else cell for cell in row] for row in cells]
 
@@ -47,7 +50,7 @@ def listed() -> list[tuple[str, str]]:
 
 
 def pattern(rule: str) -> re.Pattern[str]:
-    """What a URL for the rule looks like in the README: the example request ID, a value an `any`
+    """What a URL for the rule looks like in the screen map: the example request ID, a value an `any`
     allows or its name in angle brackets, and any other part as its name: `<message_id>`."""
     parts = []
     for literal, converter, name in re.findall(r"([^<]*)(?:<(?:(\w+(?:\([^)]*\))?):)?(\w+)>)?", rule):
@@ -102,26 +105,40 @@ def test_the_companies_to_try_are_the_synthetic_customers_with_their_scenarios()
     world = yaml.safe_load((ROOT / "data" / "synthetic" / "companies.yaml").read_text(encoding="utf-8"))
     customers = [[company["name"], label, company.get("number") or company["cin"], company["scenario"]] for key, label in JURISDICTIONS.items() for company in world[key] if "scenario" in company]
     assert len(customers) == 10
-    assert table("Companies to try") == customers
+    assert table("Companies to try", RUNNING) == customers
 
 
 def test_every_make_target_named_exists() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     targets = set(re.findall(r"^([\w-]+):", makefile, re.M))
-    named = set(re.findall(r"(?:`|^)make ([\w-]+)", README, re.M))  # in code: prose may say "run make from Git Bash"
-    assert named, "the README names no make target"
-    assert sorted(named - targets) == []
+    named = {document.name: set(re.findall(r"(?:`|^)make ([\w-]+)", text, re.M)) for document, text in DOCUMENTS.items()}  # in code: prose may say "run make from Git Bash"
+    assert named["README.md"], "the README names no make target"
+    assert {name: sorted(made - targets) for name, made in named.items() if made - targets} == {}
+
+
+def anchors(document: Path) -> set[str]:
+    """What GitHub calls each heading in a link to it."""
+    return {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-") for heading in re.findall(r"^#+ (.+)$", document.read_text(encoding="utf-8"), re.M)}
 
 
 def test_every_link_leads_somewhere() -> None:
-    slugs = {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-") for heading in re.findall(r"^#+ (.+)$", README, re.M)}
-    links = re.findall(r"\]\(([^)\s]+)\)", README)
-    broken = [link for link in links if not link.startswith("http") and (link[1:] not in slugs if link.startswith("#") else not (ROOT / link).exists())]
-    assert links
-    assert broken == []
+    links = [(document, link) for document, text in DOCUMENTS.items() for link in re.findall(r"\]\(([^)\s]+)\)", text) if not link.startswith("http")]
+    assert {document for document, _ in links} >= {README, RUNNING}
+    targets = {}
+    for document, link in links:
+        path, _, anchor = link.partition("#")
+        target = (document.parent / path).resolve() if path else document
+        assert target.exists(), f"{document.name} links to {link}, which is not there"
+        assert not anchor or anchor in anchors(target), f"{document.name} links to {link}, and {target.name} has no such heading"
+        targets[target.relative_to(ROOT).as_posix()] = link
+
+    # A file git ignores is on this machine only: whoever reads the README on GitHub finds no page there.
+    ignored = subprocess.run(["git", "check-ignore", *targets], cwd=ROOT, capture_output=True, text=True, check=False).stdout.split()
+    assert ignored == []
 
 
 def test_every_path_in_the_layout_exists() -> None:
-    paths = [path for row in table("Layout") for path in re.findall(r"`([^`]+)`", row[0]) or [row[0]]]
-    assert len(paths) >= len(table("Layout"))
+    layout = table("Layout", README)
+    paths = [path for row in layout for path in re.findall(r"`([^`]+)`", row[0]) or [row[0]]]
+    assert len(paths) >= len(layout)
     assert [path for path in paths if not (ROOT / path).exists()] == []

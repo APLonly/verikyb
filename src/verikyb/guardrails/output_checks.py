@@ -11,7 +11,7 @@
 - An insight must cite evidence in the case file, and each number it quotes must match the figure
   or ratio computed for the period it names, within 0.5% for rounding in the text; the numbers in
   its text must be backed as a claim's are.
-- A chat answer's citations are read out of its text (cited_ids), for the chat to check against
+- A chat answer's citations are read out of its text (tidied, cited_ids), for the chat to check against
   the evidence the answer could use.
 """
 
@@ -138,15 +138,25 @@ def insight_text_problem(insight: Insight, backed: Backing) -> str | None:
 
 
 CITATION = re.compile(r"\[([^\[\]\n]{1,500})\]")  # what the model writes after a statement: [id] or [id, id]
-EVIDENCE_ID = re.compile(r"[a-z][a-z_]*:\S+")  # "<source>:<key>", as every evidence ID is written
+# "<source>:<key>", as every evidence ID is written, or "case:<part>" for a part of the case file (what
+# a model adds after the part is a place inside it). A label before an ID is not part of it.
+CITED = re.compile(r"(?:\bevidence(?:_ids?)?:\s*)?(case:[a-z_]+|\b[a-z][a-z_]*:[^\s,;\"']+)")
+# What some models write in place of plain brackets, hyphens, spaces and apostrophes, inside an ID too.
+PLAIN = str.maketrans({"\u3010": "[", "\u3011": "]", "\u2010": "-", "\u2011": "-", "\u202f": " ", "\u00a0": " ", "\u2019": "'"})
+
+
+def tidied(text: str) -> str:
+    """A model's answer with its citations written as the prompt asks, [id] or [id, id], so that none
+    is lost for its punctuation: whatever brackets, hyphens, quotes or labels the model puts there."""
+
+    def plain(brackets: re.Match[str]) -> str:
+        ids = CITED.findall(brackets[1])
+        return f"[{', '.join(ids)}]" if ids else brackets[0]
+
+    return CITATION.sub(plain, text.translate(PLAIN))
 
 
 def cited_ids(text: str) -> list[str]:
-    """The evidence IDs an answer cites, in the order it first cites them. Only bracketed tokens
-    shaped like an evidence ID count: "[see above]" or a Markdown link's text are not citations."""
-    found: list[str] = []
-    for brackets in CITATION.findall(text):
-        for token in re.split(r"[,;\s]+", brackets.strip()):
-            if EVIDENCE_ID.fullmatch(token) and token not in found:
-                found.append(token)
-    return found
+    """The evidence IDs an answer cites, in the order it first cites them. Only what is shaped like an
+    ID, in brackets, counts: "[see above]" or a Markdown link's text are not citations."""
+    return list(dict.fromkeys(i for brackets in CITATION.findall(text) for i in CITED.findall(brackets)))

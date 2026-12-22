@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf_field, label %}
+{% from "_macros.html" import columns, csrf_field, label %}
 
 {% block title %}{{ account.username }} · Admin · VeriKYB{% endblock %}
 
@@ -73,6 +73,7 @@
   <h2 id="history-title" class="section-title">History</h2>
   <div class="table-responsive">
     <table class="table table-sm" aria-labelledby="history-title">
+      {{ columns(22, 16, 22, 40) }}
       <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">What</th><th scope="col">Details</th></tr></thead>
       <tbody>
         {% for event in events|reverse %}

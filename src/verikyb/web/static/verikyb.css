@@ -67,8 +67,9 @@ h1.h3, h1.h4 { font-size: 1.625rem; }
 .text-body-secondary { color: var(--bs-secondary-color) !important; }
 .tabular, .text-end, .meter-figures { font-variant-numeric: tabular-nums; }
 
-/* The header */
+/* The header: in a narrow window it takes more lines, so no page is wider than its window */
 .site-header { background-color: var(--nav); padding-block: .5rem; }
+.site-header, .site-header :is(.navbar-nav, .d-flex) { flex-wrap: wrap; }
 .navbar-brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: -.02em; }
 .site-header .nav-link { --bs-navbar-nav-link-padding-x: .8rem; color: #c9d5ea; border-radius: .5rem; font-weight: 500; }
 .site-header .nav-link:hover, .site-header .nav-link:focus-visible { color: #fff; background-color: rgba(255, 255, 255, .08); }
@@ -84,10 +85,11 @@ h1.h3, h1.h4 { font-size: 1.625rem; }
 .card-body { padding: 1.25rem 1.375rem; }
 .login { max-width: 27rem; }
 
-/* Facts in pairs: a label is never broken inside a word, however narrow its card */
+/* Facts in pairs: the labels take the width they need, so each stays on one line */
 dl.row > dt { margin-bottom: .5rem; font-weight: 600; color: #3a475b; }
+dl.row > dd { overflow-wrap: anywhere; }
 @media (min-width: 576px) {
-  dl.row { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr); }
+  dl.row { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); }
   dl.row > * { width: auto; }
 }
 .measure { max-width: 52rem; }  /* a line length that reads easily, in a wide panel */
@@ -104,7 +106,6 @@ dl.row > dt { margin-bottom: .5rem; font-weight: 600; color: #3a475b; }
 .form-control, .form-select, .form-check-input:not(:checked) { border-color: #bcc6d5; background-color: #fff; }
 .form-control:focus, .form-select:focus { border-color: var(--brand); background-color: #fff; box-shadow: 0 0 0 .2rem rgba(29, 78, 216, .18); }
 .form-check-input:checked { background-color: var(--brand); border-color: var(--brand); }
-.pagination { --bs-pagination-active-bg: var(--brand); --bs-pagination-active-border-color: var(--brand); --bs-pagination-bg: #fff; }
 .form-label { font-weight: 550; color: #2b3950; }
 :focus-visible { outline: 3px solid rgba(29, 78, 216, .45); outline-offset: 2px; }
 /* The skip link's target takes focus only to move the keyboard there: no ring around the page. */
@@ -119,17 +120,33 @@ main:focus { outline: none; }
 #page-progress { position: fixed; inset: 0 auto auto 0; height: 3px; width: 0; background: linear-gradient(90deg, #60a5fa, #2dd4bf); z-index: 2000; opacity: 0; }
 #page-progress.is-loading { opacity: 1; width: 90%; transition: width 6s cubic-bezier(.08, .7, .2, 1), opacity .15s; }
 
-/* Tables */
-.table { --bs-table-hover-bg: #f3f6fc; --bs-table-bg: transparent; --bs-table-color: var(--bs-body-color); --bs-table-hover-color: var(--bs-body-color); font-size: .9375rem; }
+/* Tables. The columns are fixed to their shares (columns() in _macros.html), so what is written in a
+   table never changes its shape: a long word, or a badge, wraps inside its own column. Where the
+   columns would get too narrow to read, the table keeps its width and scrolls in its own box. */
+.table { table-layout: fixed; overflow-wrap: break-word; --bs-table-hover-bg: #f3f6fc; --bs-table-bg: transparent; --bs-table-color: var(--bs-body-color); --bs-table-hover-color: var(--bs-body-color); font-size: .9375rem; }
 .table > thead th { font-weight: 600; color: #3a475b; background-color: #f5f7fb; border-bottom: 1px solid var(--line); }
 .table > :not(caption) > * > * { padding: .65rem .75rem; }
 .table-sm > :not(caption) > * > * { padding: .5rem .6rem; }
-.panel:has(> .table) { overflow-x: auto; }
-.panel td { overflow-wrap: break-word; }
+.table :is(.badge, .evidence-id) { white-space: normal; }
+.table:has(> thead > tr > :nth-child(4)) { min-width: 25rem; }
+.table:has(> thead > tr > :nth-child(5)) { min-width: 32rem; }
+.table:has(> thead > tr > :nth-child(6)) { min-width: 43rem; }
+.table-card .table:has(> thead > tr > :nth-child(6)) { min-width: 54rem; }
 :is(.panel, .card-body) .table:last-child { margin-bottom: 0; }  /* the panel has its own space below */
+:is(.panel, .card-body) > .table-responsive:not(:last-child) { margin-bottom: 1rem; }  /* what follows the table does not touch it */
+.table-responsive { position: relative; }  /* holds the hidden text of its chips too: outside it, they would widen the page */
 .table-card { overflow: hidden; }
 .table-card .table { margin-bottom: 0; }
 .table-card caption { padding-inline: .75rem; }
+
+/* Under a long table: which rows it shows, and the buttons for the others (app.js, or pager()) */
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; padding: .625rem .75rem; font-size: .875rem; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; }
+.pager > :first-child { margin-right: .5rem; }
+.table-responsive:has(+ .pager) { margin-bottom: 0 !important; }
+@media print {
+  .table > tbody > tr[hidden] { display: table-row !important; }  /* on paper the table is whole */
+  .pager { display: none; }
+}
 
 /* A chart fills its box: as tall on a wide page as on a narrow one */
 .chart { position: relative; height: 18rem; margin-bottom: .75rem; }

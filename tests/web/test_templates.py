@@ -239,6 +239,12 @@ def test_the_macros_never_guess_a_missing_value(app: Flask, call: str, expected:
     assert expected in html
 
 
+@pytest.mark.parametrize(("amount", "shown"), [(0, "$0.00"), (0.000004, "&lt;$0.0001"), (0.0001, "$0.0001"), (0.0048, "$0.0048"), (0.01, "$0.01"), (0.35, "$0.35"), (1234.5, "$1,234.50")])
+def test_a_small_part_of_a_cent_is_never_shown_as_nothing(app: Flask, amount: float, shown: str) -> None:
+    with app.test_request_context():
+        assert render_template_string('{% from "_macros.html" import usd %}{{ usd(amount) }}', amount=amount) == shown
+
+
 @pytest.mark.parametrize(("tokens", "share", "nearly_full"), [(12_400, "10%", False), (300, "1%", False), (0, "0%", False), (114_000, "89%", True), (140_000, "109%", True)])
 def test_an_answer_says_what_share_of_the_context_it_took_and_what_was_in_it(app: Flask, tokens: int, share: str, nearly_full: bool) -> None:
     use = ContextUse(tokens=tokens, limit=128_000, evidence=14, earlier=2)

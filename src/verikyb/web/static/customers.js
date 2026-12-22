@@ -74,6 +74,7 @@ function drawChart(canvas) {
   Chart.defaults.animation.duration = 300;
   const chart = JSON.parse(canvas.dataset.chart);
   const bars = canvas.dataset.kind !== "ratios"; // amounts and counts are bars, from zero; ratios are lines
+  const spend = canvas.dataset.kind === "spend"; // small parts of a cent: written in full, not as 0 or 5E-5
   const datasets = chart.datasets.map((series, index) => {
     const colour = SERIES[(series.colour ?? index) % SERIES.length];
     return {
@@ -96,10 +97,10 @@ function drawChart(canvas) {
       interaction: { mode: "index", intersect: false },
       scales: {
         x: { grid: { display: false }, ticks: { maxRotation: chart.labels.length > 10 ? 0 : 50 } }, // of many days, only some are named, level
-        y: { beginAtZero: bars, title: { display: true, text: chart.currency || chart.unit } },
+        y: { beginAtZero: bars, title: { display: true, text: chart.currency || chart.unit }, ticks: spend ? { format: { notation: "standard", maximumSignificantDigits: 6 } } : {} },
       },
       // Also for a single series: a line alone does not say which ratio it is. The spend chart's heading does.
-      plugins: { legend: { display: canvas.dataset.kind !== "spend", position: "bottom", labels: { usePointStyle: true, boxHeight: 7 } } },
+      plugins: { legend: { display: !spend, position: "bottom", labels: { usePointStyle: true, boxHeight: 7 } } },
     },
   });
 }

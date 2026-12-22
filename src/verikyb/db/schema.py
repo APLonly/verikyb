@@ -120,7 +120,7 @@ llm_calls = Table(
     Index("llm_calls_by_request", "request_id"),
 )
 
-# What a model costs, from a moment on: a new price is a new row, so past calls keep the price they
+# What a model costs, from a day on: a new price is a new row, so past calls keep the price they
 # were made at. Set by an admin, from the provider's price list.
 model_prices = Table(
     "model_prices",

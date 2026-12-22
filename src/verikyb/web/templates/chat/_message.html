@@ -9,7 +9,7 @@
 {% elif message.role == "user" %}
   <div class="chat-message chat-user" id="message-{{ message.message_id }}">
     <p class="chat-text mb-0">{{ message.content }}</p>
-    <p class="chat-meta mb-0">{{ message.user_id }}, {{ when(message.created_at) }}</p>
+    <p class="chat-meta mb-0">You, {{ when(message.created_at) }}</p>
   </div>
 {% else %}
   {% set declined = not message.evidence_ids and not message.computed %}

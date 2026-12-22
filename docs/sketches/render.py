@@ -3,7 +3,7 @@
     uv run python docs/sketches/render.py
 
 then open docs/sketches/html/index.html in a browser. The sketches are plain Jinja with no API
-and no app behind them: they show what each page in the README's screen map contains, so the
+and no app behind them: they show what each page in docs/screen-map.md contains, so the
 backend knows the fields each page needs. A field the data does not have stops the
 render (StrictUndefined), which keeps the sketches, the data and fields.md in step. So does a
 page that writes an evidence chip or a badge by hand instead of using _macros.html.

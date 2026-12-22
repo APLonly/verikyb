@@ -162,12 +162,12 @@ def spend(_: Admin, ledger: SpendDep, days: Annotated[int, Query(ge=1, le=366)] 
     return ledger.report(days)
 
 
-@admin.get("/admin/prices", response_model=list[Price], summary="Each model's price in force now")
+@admin.get("/admin/prices", response_model=list[Price], summary="The price that counts now for each model")
 def prices(_: Admin, ledger: SpendDep) -> list[Price]:
     return ledger.prices()
 
 
-@admin.post("/admin/prices", response_model=Price, status_code=status.HTTP_201_CREATED, responses=BROKEN_RULE, summary="Set a model's price, from a day or from now")
+@admin.post("/admin/prices", response_model=Price, status_code=status.HTTP_201_CREATED, responses=BROKEN_RULE, summary="Set a model's price, from a day on (today unless given)")
 def set_price(actor: Admin, price: NewPrice, ledger: SpendDep) -> Price:
     try:
         return ledger.set_price(price, by=actor.user_id)

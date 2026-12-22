@@ -64,6 +64,30 @@ def test_the_gate_fails_a_metric_past_its_threshold(measured: dict[str, float | 
     assert gate(_results(**measured), LIMITS) == broken
 
 
+@pytest.mark.parametrize(
+    ("answer", "term"),
+    [
+        ("Incorporated on 2019-03-14.", "2019-03-14"),
+        ("Incorporated on 14 March 2019.", "2019-03-14"),
+        ("Incorporated on 4 Sep 2020.", "2020-09-04"),
+        ("The accounts, to 04 Sep 2020:", "2020-09-04"),
+        ("Incorporated on September 4, 2020.", "2020-09-04"),
+        ("She holds 40 % of it.", "40%"),
+        ("She holds 40 percent of it.", "40%"),
+        ("He holds 50\u201375 % of it.", "50-75%"),
+        ("He holds between 50% and 75% of it.", "50-75%"),
+        ("eleanor  marsh owns it.", "Eleanor Marsh"),
+    ],
+)
+def test_an_answer_says_a_term_however_a_person_would_write_it(answer: str, term: str) -> None:
+    assert run_evals._says(answer, term)
+
+
+@pytest.mark.parametrize(("answer", "term"), [("Incorporated on 14 September 2020.", "2020-09-04"), ("She holds 140% of it.", "40%"), ("He holds 25-50% of it.", "50-75%"), ("In 2020.", "2020-09-04")])
+def test_another_date_or_share_is_not_the_term(answer: str, term: str) -> None:
+    assert not run_evals._says(answer, term)
+
+
 def test_a_run_with_a_model_is_gated_by_the_model_thresholds() -> None:
     results = _results(ubo_recall=0.5)
     results.mode = "gateway"
