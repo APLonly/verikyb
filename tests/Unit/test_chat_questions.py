@@ -1,7 +1,7 @@
 """The chat evaluation's questions (evals/chat/questions.yaml) as written: each is asked of a company
 the evaluation requests by number, on a tab its workspace has, once, and expects an answer to
-check exactly when it is not to be refused. A question its tab cannot answer is reported as the
-dataset's error, and breaks the gate, rather than counting as a wrong answer."""
+check exactly when it is not to be refused. A question the request's evidence cannot answer is
+reported as the dataset's error, and breaks the gate, rather than counting as a wrong answer."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -50,11 +50,11 @@ PROFILE = _evidence("companies_house:99000101:profile", "Larkfield Ventures Ltd 
 QUESTION = ChatQuestion(company="99000101", workspace="customer", tab="risks", question="Who else could be a beneficial owner?", evidence=[OWNERS.evidence_id, "companies_house:99000201:owners"], terms=["tomas varga"])
 
 
-def test_a_question_is_answerable_when_its_tab_cites_evidence_that_says_every_term() -> None:
+def test_a_question_is_answerable_when_the_request_holds_evidence_that_says_every_term() -> None:
     assert _unanswerable(QUESTION, [PROFILE, OWNERS]) is None  # terms ignore case; one of the evidence is enough
-    assert _unanswerable(QUESTION, [PROFILE]) == "cannot be answered: the tab cites none of ['companies_house:99000202:owners', 'companies_house:99000201:owners']"
+    assert _unanswerable(QUESTION, [PROFILE]) == "cannot be answered: the request holds none of ['companies_house:99000202:owners', 'companies_house:99000201:owners']"
     assert _unanswerable(QUESTION.model_copy(update={"terms": ["Tomas Varga", "Eleanor Marsh", "Gideon"]}), [OWNERS]) == "cannot be answered: no evidence it may cite says ['Gideon']"
-    assert _unanswerable(QUESTION.model_copy(update={"terms": ["active"]}), [PROFILE, OWNERS]) == "cannot be answered: no evidence it may cite says ['active']"  # in the tab, but not in evidence it may cite
+    assert _unanswerable(QUESTION.model_copy(update={"terms": ["active"]}), [PROFILE, OWNERS]) == "cannot be answered: no evidence it may cite says ['active']"  # held, but not in evidence it may cite
 
 
 def test_a_question_that_cannot_be_answered_breaks_the_gate() -> None:

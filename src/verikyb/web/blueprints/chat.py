@@ -4,7 +4,7 @@ back as server-sent events of HTML that HTMX puts in the page.
 `thinking` says what the assistant is doing, until the reply begins, and how full the model's context
 is. `token` adds a piece of the reply, escaped: the model's text is shown as text, whatever it
 contains. `answer` then replaces the whole bubble with the answer as stored, which can differ: a
-reply that cites no evidence, or evidence outside the tab, is stored as a refusal. A question
+reply that cites nothing, or a source the request does not hold, is stored as a refusal. A question
 whose answer never arrived (the page moved on mid-answer, or answering failed) opens its stream
 again when the panel is shown; the API answers each question once and replays it after that.
 """
@@ -34,7 +34,8 @@ LOST = "No answer: it could not be finished. Try again."
 
 @dataclass(frozen=True)
 class ChatPanel:
-    """What the panel shows: the tab's thread, its suggestions, and which questions are answered."""
+    """What the panel shows: the reader's own conversation about the request, the same on every tab;
+    the open tab's suggestions; and which questions are answered."""
 
     workspace: Workspace
     request_id: str

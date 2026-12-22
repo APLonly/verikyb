@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chart as draw, label %}
+{% from "_macros.html" import chart as draw, columns, label, usd %}
 
 {% block title %}Reports · Admin · VeriKYB{% endblock %}
 
@@ -12,18 +12,18 @@
 {% endblock %}
 
 {% macro hours(value) %}{% if value is none %}none decided{% elif value < 48 %}{{ value }} hours{% else %}{{ (value / 24) | round(1) }} days{% endif %}{% endmacro %}
-{% macro usd(value) %}${{ "{:,.2f}".format(value) }}{% endmacro %}
 
 {% macro counts(title, rows, table_id, key_label, empty) %}
   <section class="col-md-6 col-xl-4" aria-labelledby="{{ table_id }}-title"><div class="card h-100"><div class="card-body">
     <h2 class="section-title" id="{{ table_id }}-title">{{ title }}</h2>
-    <table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
+    <div class="table-responsive"><table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
+      {{ columns(60, 40) }}
       <thead><tr><th scope="col">{{ key_label }}</th><th scope="col" class="text-end">Requests</th></tr></thead>
       <tbody>
         {% for row in rows %}<tr><td>{{ label(row.key) }}</td><td class="text-end">{{ row.count }}</td></tr>
         {% else %}<tr><td colspan="2" class="text-body-secondary">{{ empty }}</td></tr>{% endfor %}
       </tbody>
-    </table>
+    </table></div>
   </div></div></section>
 {% endmacro %}
 
@@ -71,11 +71,12 @@
   {{ draw("counts", chart, "Requests created and decided each week, oldest first.", "by-week-table") }}
   <details>
     <summary>The numbers, week by week</summary>
-    <table class="table table-sm small" id="by-week-table">
+    <div class="table-responsive"><table class="table table-sm small" id="by-week-table">
       <caption>Requests created, and requests decided, in each week (starting on its Monday, UTC), oldest first.</caption>
+      {{ columns(40, 30, 30) }}
       <thead><tr><th scope="col">Week of</th><th scope="col" class="text-end">Created</th><th scope="col" class="text-end">Decided</th></tr></thead>
       <tbody>{% for row in overview.by_week %}<tr><td>{{ row.week }}</td><td class="text-end">{{ row.created }}</td><td class="text-end">{{ row.submitted }}</td></tr>{% endfor %}</tbody>
-    </table>
+    </table></div>
   </details>
 </section>
 
@@ -84,10 +85,11 @@
   {{ counts("By decision", overview.by_outcome, "by-outcome", "Decision", "No decisions yet.") }}
   <section class="col-md-6 col-xl-4" aria-labelledby="by-risk-title"><div class="card h-100"><div class="card-body">
     <h2 class="section-title" id="by-risk-title">By risk tier</h2>
-    <table class="table table-sm small" aria-labelledby="by-risk-title">
+    <div class="table-responsive"><table class="table table-sm small" aria-labelledby="by-risk-title">
+      {{ columns(28, 36, 36) }}
       <thead><tr><th scope="col">Tier</th><th scope="col" class="text-end">Suggested by the rules</th><th scope="col" class="text-end">Decided by a reviewer</th></tr></thead>
       <tbody>{% for row in overview.by_risk %}<tr><td>{{ label(row.tier) }}</td><td class="text-end">{{ row.suggested }}</td><td class="text-end">{{ row.decided }}</td></tr>{% endfor %}</tbody>
-    </table>
+    </table></div>
   </div></div></section>
 </div>
 
@@ -95,6 +97,7 @@
   <h2 class="section-title" id="analysts-title">Analysts</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="analysts-title">
+      {{ columns(20, 20, 20, 20, 20) }}
       <thead><tr><th scope="col">Analyst</th><th scope="col" class="text-end">Requests created</th><th scope="col" class="text-end">Of those, decided</th><th scope="col" class="text-end">Half decided within</th><th scope="col" class="text-end">Answers corrected</th></tr></thead>
       <tbody>
         {% for person in overview.analysts %}
@@ -109,6 +112,7 @@
   <h2 class="section-title" id="reviewers-title">Reviewers</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="reviewers-title">
+      {{ columns(20, 16, 16, 16, 16, 16) }}
       <thead><tr><th scope="col">Reviewer</th><th scope="col" class="text-end">Decisions</th><th scope="col" class="text-end">Overrides</th><th scope="col" class="text-end">Second reviews</th><th scope="col" class="text-end">Of those, sent back</th><th scope="col" class="text-end">Flags cleared</th></tr></thead>
       <tbody>
         {% for person in overview.reviewers %}

@@ -9,9 +9,10 @@ A call no model answered is kept too, with the reason, apart from the totals: wh
 because nothing worked, the spend page says so.
 
 Dollars are worked out when the spend is read, not when the call is made: the provider's own cost
-if it reported one, otherwise the call's tokens at the price an admin set for that model, in force
-at the time of the call. So a price added later covers the calls made since its date, and a call
-with no price (or no token counts) is shown as unpriced, never as free.
+if it reported one, otherwise the call's tokens at the price an admin set for that model. A price
+counts from the start of its day until the model's next one, and a model's first price also covers
+the calls made before it, as an admin sets it once the calls show which models answer. A call whose
+model has no price (or with no token counts) is shown as unpriced, never as free.
 """
 
 import logging
@@ -22,6 +23,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Engine, func, insert, select, text
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from verikyb.db.engine import at_once
 from verikyb.db.schema import llm_calls, model_prices
@@ -94,7 +96,7 @@ class SpendReport(DomainModel):
     by_request: list[Row]  # the costliest first
     by_purpose: list[Row]
     unpriced_models: list[str]  # models with calls that have no price: an admin should set one
-    prices: list[Price]  # in force now, one per model
+    prices: list[Price]  # the one that counts now for each model that has any
     failed_calls: int = 0  # calls no model answered, over the period: they cost nothing
     last_failure: Failure | None = None
 
@@ -103,31 +105,36 @@ class NewPrice(DomainModel):
     model: str
     input_usd_per_million: float
     output_usd_per_million: float
-    effective_from: date | None = None  # from the start of that day (UTC); none: from now
+    effective_from: date | None = None  # from the start of that day (UTC); none: today
 
 
-# One row per call with its cost: the provider's, or tokens at the price in force at the call's time.
+# Each price with the time it counts for: until the model's next one, and the first from the beginning.
+# Names are compared without capitals, as a provider may answer with both spellings of one model.
+_PRICE_PERIODS = """
+    SELECT *, lower(model) AS name,
+        CASE WHEN lag(id) OVER changes IS NULL THEN '-infinity' ELSE effective_from END AS starts,
+        coalesce(lead(effective_from) OVER changes, 'infinity') AS ends
+    FROM model_prices WINDOW changes AS (PARTITION BY lower(model) ORDER BY effective_from, id)
+"""
+# One row per call with its cost: the provider's, or its tokens at the price that counts at its time.
 # Shared with the admin's reports (overview.py); `:since` and `:until` bound the calls' times.
-COSTED_CALLS = """
+COSTED_CALLS = f"""
     SELECT c.*, CASE
         WHEN c.provider_cost_usd IS NOT NULL THEN c.provider_cost_usd
         WHEN c.input_tokens IS NULL OR c.output_tokens IS NULL OR p.input_usd_per_million IS NULL THEN NULL
         ELSE (c.input_tokens * p.input_usd_per_million + c.output_tokens * p.output_usd_per_million) / 1000000
     END AS cost
     FROM llm_calls c
-    LEFT JOIN LATERAL (
-        SELECT input_usd_per_million, output_usd_per_million FROM model_prices
-        WHERE model = c.model AND effective_from <= c.at ORDER BY effective_from DESC LIMIT 1
-    ) p ON true
+    LEFT JOIN ({_PRICE_PERIODS}) p ON p.name = lower(c.model) AND c.at >= p.starts AND c.at < p.ends
     WHERE c.at >= :since AND c.at < :until AND c.error IS NULL
 """
 _TOTALS = "count(*) AS calls, coalesce(sum(input_tokens), 0) AS input_tokens, coalesce(sum(output_tokens), 0) AS output_tokens, coalesce(sum(cost), 0) AS cost_usd, count(*) FILTER (WHERE cost IS NULL) AS unpriced_calls"
 
-_CUTS = {"day": "to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD')", "model": "model", "user": "user_id", "request": "coalesce(request_id, '(none)')", "purpose": "purpose"}
+_CUTS = {"day": "to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD')", "model": "lower(model)", "user": "user_id", "request": "coalesce(request_id, '(none)')", "purpose": "purpose"}
 _REPORT = f"WITH costed AS MATERIALIZED ({COSTED_CALLS}), period AS (SELECT * FROM costed WHERE at >= :start) " + " UNION ALL ".join(
     [f"SELECT '{part}' AS part, '' AS key, {_TOTALS} FROM costed WHERE at >= :{since}" for part, since in (("today", "today"), ("month", "month"), ("period", "start"))]
     + [f"SELECT '{part}', {key}, {_TOTALS} FROM period GROUP BY 2" for part, key in _CUTS.items()]
-    + [f"SELECT 'unpriced', model, {_TOTALS} FROM period WHERE cost IS NULL AND input_tokens IS NOT NULL GROUP BY 2"]
+    + [f"SELECT 'unpriced', {_CUTS['model']}, {_TOTALS} FROM period WHERE cost IS NULL AND input_tokens IS NOT NULL GROUP BY 2"]
 )
 COSTLIEST = 20  # requests listed
 
@@ -210,18 +217,21 @@ class SpendLedger:
     # Prices
 
     def set_price(self, price: NewPrice, *, by: str) -> Price:
-        """A price from a moment on (the start of a day, or now). Past calls keep the price they
-        were made at, unless the new one starts before them."""
+        """A price from the start of a day (UTC) on, today unless given. Calls made before that day keep
+        the price they had, or take this one if it is the model's first. Saved again for the same
+        day, it replaces what was saved."""
         if price.input_usd_per_million < 0 or price.output_usd_per_million < 0:
             raise ValueError("a price cannot be negative")
         now = self._now()
-        effective = datetime(price.effective_from.year, price.effective_from.month, price.effective_from.day, tzinfo=UTC) if price.effective_from else now
-        saved = Price(model=price.model.strip(), input_usd_per_million=price.input_usd_per_million, output_usd_per_million=price.output_usd_per_million, effective_from=effective, set_by=by, set_at=now)
+        day = price.effective_from or now.date()
+        saved = Price(model=price.model.strip(), input_usd_per_million=price.input_usd_per_million, output_usd_per_million=price.output_usd_per_million, effective_from=datetime(day.year, day.month, day.day, tzinfo=UTC), set_by=by, set_at=now)
         if not saved.model:
             raise ValueError("name the model, as the calls show it")
+        new = postgres_insert(model_prices).values(**saved.model_dump())
         with self._engine.begin() as connection:
-            connection.execute(model_prices.delete().where(model_prices.c.model == saved.model, model_prices.c.effective_from == effective))  # the same moment: replaced
-            connection.execute(insert(model_prices).values(**saved.model_dump()))
+            # Whatever was saved for that day: earlier versions kept the minute a price was set.
+            connection.execute(model_prices.delete().where(func.lower(model_prices.c.model) == func.lower(saved.model), func.date_trunc("day", model_prices.c.effective_from, "UTC") == saved.effective_from))
+            connection.execute(new.on_conflict_do_update(constraint="model_prices_one_per_moment", set_=saved.model_dump(exclude={"model", "effective_from"})))  # the form sent twice at once
         return saved
 
     def prices(self) -> list[Price]:
@@ -231,8 +241,8 @@ class SpendLedger:
     # Helpers
 
     def _prices(self, connection: Any, now: datetime) -> list[Price]:
-        query = select(model_prices).where(model_prices.c.effective_from <= now).order_by(model_prices.c.model, model_prices.c.effective_from.desc()).distinct(model_prices.c.model)
-        rows = connection.execute(query).mappings()
+        query = text(f"SELECT model, input_usd_per_million, output_usd_per_million, effective_from, set_by, set_at FROM ({_PRICE_PERIODS}) prices WHERE starts <= :now AND ends > :now ORDER BY name")
+        rows = connection.execute(query, {"now": now}).mappings()
         return [Price(model=row["model"], input_usd_per_million=float(row["input_usd_per_million"]), output_usd_per_million=float(row["output_usd_per_million"]), effective_from=row["effective_from"], set_by=row["set_by"], set_at=row["set_at"]) for row in rows]
 
 

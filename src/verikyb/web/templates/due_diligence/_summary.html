@@ -3,7 +3,7 @@
    `audit` its events. Nothing missing is hidden: a check that did not run is listed, and an empty
    value says so. A document the injection screening kept from the models is marked on its own
    row, with the text that scored; its open issue links there. #}
-{% from "_macros.html" import address, cite, fact, label, policies, risk_badge, score, status_badge, web_link, when %}
+{% from "_macros.html" import address, cite, columns, fact, label, policies, risk_badge, score, status_badge, web_link, when %}
 {% set case = detail.case %}
 {% set customer = case.customer %}
 {% set waiting = detail.waiting_for %}
@@ -100,7 +100,8 @@
 <section class="panel" aria-labelledby="screening-title">
   <h2 id="screening-title" class="section-title">Screening</h2>
   {% if case.screening_hits %}
-    <table class="table table-sm small align-top" aria-labelledby="screening-title">
+    <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="screening-title">
+      {{ columns(22, 24, 16, 9, 29) }}
       <thead><tr><th scope="col">Screened</th><th scope="col">Matched</th><th scope="col">List</th><th scope="col">Score</th><th scope="col">Adjudication</th></tr></thead>
       <tbody>
         {% for hit in case.screening_hits %}
@@ -113,7 +114,7 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% else %}
     <p class="small text-body-secondary">No candidate matches on the lists searched.</p>
   {% endif %}
@@ -136,7 +137,8 @@
 <section class="panel" aria-labelledby="documents-title">
   <h2 id="documents-title" class="section-title">Documents</h2>
   {% if case.documents %}
-    <table class="table table-sm small align-top" aria-labelledby="documents-title">
+    <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="documents-title">
+      {{ columns(33, 20, 10, 37) }}
       <thead><tr><th scope="col">File</th><th scope="col">Read as</th><th scope="col">Pages</th><th scope="col">What was read</th></tr></thead>
       <tbody>
         {% for document in case.documents %}
@@ -161,7 +163,7 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% elif not case.document_paths %}
     <p class="small text-body-secondary">No documents were uploaded.</p>
   {% endif %}
@@ -171,7 +173,8 @@
   {% endif %}
   {% if case.field_checks %}
     <h3 id="registry-checks-title" class="h6 mt-3">Against the registry</h3>
-    <table class="table table-sm small align-top" aria-labelledby="registry-checks-title">
+    <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="registry-checks-title">
+      {{ columns(20, 17, 22, 22, 19) }}
       <thead><tr><th scope="col">Document</th><th scope="col">Field</th><th scope="col">Document says</th><th scope="col">Registry says</th><th scope="col">Agrees</th></tr></thead>
       <tbody>
         {% for check in case.field_checks %}
@@ -184,7 +187,7 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% endif %}
 </section>
 
@@ -207,12 +210,13 @@
 
 <section class="panel" aria-labelledby="audit-title">
   <h2 id="audit-title" class="section-title">Audit trail</h2>
-  <table class="table table-sm small align-top" aria-labelledby="audit-title">
+  <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="audit-title">
+    {{ columns(19, 17, 17, 27, 20) }}
     <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Change</th><th scope="col">Reason</th></tr></thead>
     <tbody>
       {% for event in audit %}
         <tr>
-          <td class="text-nowrap">{{ when(event.at) }}</td>
+          <td>{{ when(event.at) }}</td>
           <td>{{ event.user_id }} <span class="text-body-secondary">({{ event.persona }})</span></td>
           <td>{{ label(event.action) }}{% if event.target %} <code>{{ event.target }}</code>{% endif %}</td>
           <td>{% if event.action == "run_usage" %}{{ event.new_value | run_usage }}{% else %}{% if event.old_value %}<del>{{ event.old_value | truncate(80) }}</del> &rarr; {% endif %}{{ (event.new_value or "") | truncate(80) }}{% endif %}</td>
@@ -220,5 +224,5 @@
         </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </section>

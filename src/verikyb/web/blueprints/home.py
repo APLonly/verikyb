@@ -11,7 +11,7 @@ from verikyb.web.api_client import ApiError
 from verikyb.web.users import user_api
 
 bp = Blueprint("home", __name__)
-LISTED = 5  # requests in each list
+LATEST = 25  # requests listed as the latest; the rest are under Due diligence
 SEVERITY = {RiskLevel.HIGH: 0, RiskLevel.MEDIUM: 1, RiskLevel.LOW: 2, None: 3}
 
 
@@ -33,8 +33,8 @@ def index() -> str:
         requests=requests,
         by_status=Counter(r.status for r in listed),
         high=sum(r.risk_tier is RiskLevel.HIGH and r.status is not RequestStatus.SUBMITTED for r in listed),
-        waiting=waiting[:LISTED],
-        recent=listed[:LISTED],
+        waiting=waiting,
+        recent=listed[:LATEST],
         RequestStatus=RequestStatus,
     )
 

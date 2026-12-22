@@ -107,8 +107,8 @@ class Services:
 
     @property
     def evidence(self) -> EvidenceSearch:
-        """The chat's search over each request's evidence, within the open tab's scope; records are
-        embedded as searches first need them."""
+        """The chat's search over each request's evidence; records are embedded as searches first
+        need them."""
         if self.evidence_search is None:
             self.evidence_search = EvidenceIndex(self.encoders, self.engine)
         return self.evidence_search

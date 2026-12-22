@@ -1,34 +1,22 @@
 """Answers worked out in code, for when no language model answers: the questions people ask most of a
 case, each recognised by its words and answered from the case file, with its evidence.
 
-A question it does not recognise gets None, and the chat lists the closest evidence instead. Nothing
-here guesses: what the case does not hold is said to be missing.
+A question it does not recognise gets None, and the chat lists the evidence closest to it instead, if
+any is. Nothing here guesses: what the case does not hold is said to be missing.
 """
 
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
 from decimal import Decimal
 
 from verikyb.case import CaseState
-from verikyb.config import HighRiskCountries, Questionnaire
-from verikyb.finance.concentration import Concentration, concentration
+from verikyb.chat.context import File
 from verikyb.graph.profile import profile
 from verikyb.models import FIGURES, Adjudication, AnswerStatus, FlagStatus, InsightKind, RiskFlag, RiskLevel, most_severe_first
 from verikyb.wording import HOLDING_STATUS, LISTS, case_summary, money, percent, plain_note, policy_section, share_held
 
 UNSURE = 0.75  # an answer less certain than this is worth a second look
 TOP = 5  # risks named when the main ones are asked for
-
-
-@dataclass(frozen=True)
-class File:
-    """What the answers are worked out from."""
-
-    case: CaseState
-    questionnaire: Questionnaire
-    high_risk: HighRiskCountries
-    measures: Concentration | None = None
 
 
 def answer(question: str, file: File) -> str | None:
@@ -138,6 +126,7 @@ def _owners(file: File) -> str:
     for edge in analysis.edges:
         by_owner.setdefault(names.get(edge.owner_id, edge.owner_id), []).extend(edge.evidence_ids)
     lines = [f"{h.name}: {share_held(h)}, {HOLDING_STATUS[h.status]}{_cite(by_owner.get(h.name, []))}" for h in analysis.holdings]
+    lines += [f"In a circle, each holding the next: {' → '.join([*circle, circle[0]])}{_cite(i for name in circle for i in by_owner.get(name, []))}" for circle in analysis.cycles]
     return _list("Owners and controllers, largest first:", lines, "No owner is on the register.")
 
 
@@ -167,7 +156,8 @@ def _regulation(file: File) -> str:
         return "The company was not identified in the registers."
     lines = [f"Company register: {registry.status}{_cite(customer.field_sources.get('company_number', []))}"]
     if customer.frn:
-        lines.append(f"FCA: {customer.fca_status or 'status not recorded'} (FRN {customer.frn}), {len(customer.fca_permissions)} permissions{_cite(customer.field_sources.get('fca_status', []))}")
+        since = file.case.fca.firm.status_effective_date if file.case.fca else None
+        lines.append(f"FCA: {customer.fca_status or 'status not recorded'}{f' since {since}' if since else ''} (FRN {customer.frn}), {len(customer.fca_permissions)} permissions{_cite(customer.field_sources.get('fca_status', []))}")
     elif file.case.request.jurisdiction == "GB":
         lines.append("FCA: no registration was found")
     return _list("Regulatory status:", lines, "")
@@ -182,7 +172,8 @@ def _permissions(file: File) -> str:
 
 def _screening(file: File) -> str:
     case = file.case
-    lines = [f"{h.screened_name} ({h.party_role}) against {h.matched_name} on {LISTS.get(h.list_name, h.list_name)}: {h.adjudication.replace('_', ' ')}{_cite(h.evidence_ids)}" for h in case.screening_hits]
+    born = {e.evidence_id: f" (born {e.excerpt.split('; born ')[1]})" for e in case.evidence if "; born " in e.excerpt}  # as the list has it, with its countries
+    lines = [f"{h.screened_name} ({h.party_role}) against {h.matched_name}{next((born[i] for i in h.evidence_ids if i in born), '')} on {LISTS.get(h.list_name, h.list_name)}: {h.adjudication.replace('_', ' ')}{_cite(h.evidence_ids)}" for h in case.screening_hits]
     lines += [f"News about {m.subject}: {m.title} ({'adverse' if m.adverse else 'not assessed'}){_cite(m.evidence_ids)}" for m in case.media if m.adverse is not False]
     searched = [f"{e.excerpt} [{e.evidence_id}]" for e in case.evidence if e.evidence_id.endswith(":summary") and "screen" in e.evidence_id]
     return _list("Screening found:", lines, "Screening found no match and no adverse news." + (f" {searched[0]}" if searched else ""))
@@ -199,7 +190,8 @@ def _financials(file: File) -> str:
         return "No machine-readable accounts were found."
     latest = years[0]
     figures = ((name, getattr(latest, name)) for name in FIGURES)
-    return _list(f"The latest accounts, to {latest.period_end:%d %b %Y}:", (f"{name.replace('_', ' ').capitalize()}: {money(figure.value, latest.currency)}{_cite([figure.evidence_id])}" for name, figure in figures if figure), "The latest accounts give no figures.")
+    earlier = f", with those to {' and '.join(f'{year.period_end:%d %b %Y}' for year in years[1:])} also on file" if years[1:] else ""
+    return _list(f"The latest accounts, to {latest.period_end:%d %b %Y}{earlier}:", (f"{name.replace('_', ' ').capitalize()}: {money(figure.value, latest.currency)}{_cite([figure.evidence_id])}" for name, figure in figures if figure), "The latest accounts give no figures.")
 
 
 def _over_time(file: File, name: str, label: str) -> str:
@@ -240,7 +232,9 @@ def _missing_figures(file: File) -> str:
 def _late(file: File) -> str:
     late = [_flag(f) for f in file.case.flags if "overdue" in f.title.lower() or " late" in f.title.lower()]
     late += [f"{i.text}{_cite(i.evidence_ids)}" for i in file.case.insights if i.kind is InsightKind.LATE_FILINGS]
-    return _list("Late filings:", late, "No filing is late.")
+    registry, customer = file.case.registry, file.case.customer
+    due = f" The next accounts are due by {registry.accounts_next_due:%d %b %Y}{_cite(customer.field_sources.get('company_number', []))}." if registry and customer and registry.accounts_next_due else ""
+    return _list("Late filings:", late, f"No filing is late.{due}")
 
 
 def _insights(file: File) -> str:
@@ -251,23 +245,19 @@ def _removed(file: File) -> str:
     return _list("Removed, because the evidence did not support it:", file.case.critic_notes, "Nothing was removed: every claim is backed by its evidence.")
 
 
-def _measures(file: File) -> Concentration:
-    return file.measures or concentration(file.case, [file.case], file.high_risk)
-
-
 def _concentrated(file: File) -> str:
-    ownership = _measures(file).ownership
+    ownership = file.measures.ownership
     verdict = {True: "highly concentrated", False: "not highly concentrated", None: "of unclear concentration, as the register gives bands only"}[ownership.highly_concentrated]
     return _list(f"Ownership is {verdict}:", (f"{s.holder}: {percent(s.min_pct, s.max_pct)}{_cite(s.evidence_ids)}" for s in ownership.shareholdings), "No owner has a disclosed share, so the concentration cannot be measured.")
 
 
 def _countries(file: File) -> str:
-    exposed = [c for c in _measures(file).countries if c.fatf]
+    exposed = [c for c in file.measures.countries if c.fatf]
     return _list("Parties in countries on a FATF list:", (f"{c.name} ({(c.fatf or '').replace('_', ' ')}): {', '.join(c.parties)}{_cite(c.evidence_ids)}" for c in exposed), "No party is in a country on a FATF list.")
 
 
 def _shares(file: File, dimension: str, what: str) -> str:
-    found = [s for s in _measures(file).portfolio if s.dimension == dimension]
+    found = [s for s in file.measures.portfolio if s.dimension == dimension]
     return _list(f"Requests in the same {what}:", (f"{s.value}: {len(s.request_ids)} of {s.total} ({', '.join(s.request_ids)})" for s in found), f"The company's {what} is not known.")
 
 
@@ -318,17 +308,17 @@ _REPLIES: list[tuple[re.Pattern[str], Callable[[File], str | None]]] = [
         (r"parent", _parent),
         (r"resign|former (director|officer)", lambda file: _officers(file, resigned=True)),
         (r"director|officer|who runs|management", _officers),
-        (r"own(s|ed|er|ers|ership)?\b|control|shareholder|beneficial", _owners),
+        (r"own(s|ed|er|ers|ership)?\b|control|shareholder|beneficial|circular|\bloop\b", _owners),
         (r"regulat|\bfca\b|authori[sz]ed|licen[cs]e", _regulation),
         (r"miss.*(figure|number)|(figure|number)s?.*miss", _missing_figures),
         (r"revenue|turnover|sales", lambda file: _over_time(file, "revenue", "revenue")),
         (r"profit|loss|earning", _profit),
         (r"leverag|debt|gearing|borrow", _leverage),
+        (r"\blate\b|overdue|\bdue\b(?! diligence)|deadline|\bfilings?\b", _late),
         (r"financ|figure|accounts|balance|asset|cash|equity", _financials),
-        (r"late|overdue|filing", _late),
         (r"insight|stand.? out|notable|unusual", _insights),
         (r"decid|decision|status|where does .* stand|submitted", _status),
-        (r"address|incorporat|registered|company number|\blei\b|legal name|identif", _identity),
+        (r"\b(the|its|their|company'?s|office) address|incorporat|registered|company number|\blei\b|legal name|identif", _identity),  # not a person's
         (r"summar|overview|tell me about|what is this|who is (the|this) (customer|company)|describe", lambda file: case_summary(file.case)),
     )
 ]

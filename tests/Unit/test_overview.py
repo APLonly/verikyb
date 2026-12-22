@@ -15,7 +15,7 @@ from sqlalchemy.exc import DBAPIError
 from verikyb.agents.runner import open_pipeline
 from verikyb.audit.log import AuditLog
 from verikyb.case import CaseState, CaseView, RunFailure
-from verikyb.chat.assistant import REFUSAL
+from verikyb.chat.assistant import REFUSAL, UNANSWERED
 from verikyb.chat.history import ChatHistory
 from verikyb.db.schema import admin_events, request_summaries
 from verikyb.llm.gateway import LLMUnavailableError
@@ -200,10 +200,12 @@ def test_the_chat_export_pairs_each_question_with_its_answer_and_says_what_kind_
     history.add(message("q2", ChatRole.USER, "What is the weather?"))
     history.add(message("a2", ChatRole.ASSISTANT, REFUSAL, "q2"))
     history.add(message("q3", ChatRole.USER, "And the owners?"))  # not answered yet
+    history.add(message("q4", ChatRole.USER, "What colour is the logo?"))
+    history.add(message("a4", ChatRole.ASSISTANT, UNANSWERED, "q4"))
 
     lines = [json.loads(line) for line in reports.chat_jsonl(30, by="admin-1")]
 
-    assert [(line["question"], line["answer_kind"]) for line in lines] == [("Who are the directors?", "answered"), ("What is the weather?", "refused: no evidence"), ("And the owners?", "unanswered")]
+    assert [(line["question"], line["answer_kind"]) for line in lines] == [("Who are the directors?", "answered"), ("What is the weather?", "refused: no evidence"), ("And the owners?", "unanswered"), ("What colour is the logo?", "not answered, no model")]
     assert lines[0]["evidence_ids"] == ["companies_house:1:officers"]
     assert (lines[2]["answer"], lines[2]["answered_at"]) == (None, None)
     assert lines[0]["asked_by"] == "asha"

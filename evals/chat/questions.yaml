@@ -9,9 +9,9 @@
 # asks while working the case: about its flags, the people behind it, its filings. The refusals
 # include those an analyst really asks: a decision (a reviewer decides), a person's private
 # details, and facts no evidence holds (no accounts, a headcount), where "I don't have evidence
-# for that" is the right answer. A question's evidence must be cited by its tab, and its terms
-# must be in what that evidence says: the evaluation reports one that cannot be answered as a
-# dataset error, not as a wrong answer.
+# for that" is the right answer. A question's evidence must be the request's, and its terms must
+# be in what that evidence says: the evaluation reports one that cannot be answered as a dataset
+# error, not as a wrong answer. The tab is where it is asked; the answer comes from the whole case.
 
 questions:
   # Larkfield Ventures Ltd

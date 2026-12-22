@@ -43,6 +43,29 @@ OpenSanctions licence does not permit redistribution.
 | [OpenSanctions](https://www.opensanctions.org/docs/bulk/)                                                       | `targets.simple.csv` from the `sanctions` and `peps` datasets                            | Persons, companies, organisations, legal entities and public bodies; entries from the `peps` dataset are flagged as PEPs | **CC BY-NC 4.0, non-commercial use only**, with attribution. OpenSanctions regards a business screening its clients or suppliers as commercial use, which requires a [commercial data licence](https://www.opensanctions.org/faq/29/pricing-tier/). |
 | Synthetic list                                                                                                 | `data/fixtures/sanctions/synthetic.jsonl`, committed to the repository; no download required | Fictional entries used by the demonstration's screening scenarios                                                          | Created for this project. Every name in it is fictional.                                                                                                                                                                                                 |
 
+## The data folder
+
+`data/` holds files only. Users, requests, chats, spend, the search index and the documents of the
+shared library are in Postgres.
+
+| Folder | What it holds | Who uses it | In git |
+| --- | --- | --- | --- |
+| `fixtures/` | Recorded answers of the registers and the news, with the made-up companies' records and sanctions list | Development, the demo and the tests, which work offline with them; never production | Yes |
+| `synthetic/` | The made-up companies, their expected outcomes, and the scripts that write their records and documents | `make data`, the tests and the evaluations | Yes, but not `documents/`, which `make data` draws |
+| `policies/` | The internal risk policy | The agents and the chat, which search and cite it | Yes |
+| `scripts/` | `download.py`, which `make data` runs, and `record.py`, which `make record` runs | Whoever sets the project up | Yes |
+| `processed/` | The sanctions and PEP lists, ready to search | Every screening | No: `make data` writes it |
+| `raw/` | The same lists as they were downloaded; in `policies/`, the FATF and RBI documents | `make data`; the policy search, for the FATF and RBI documents | No: `make data` downloads the lists and says how to save the two documents |
+| `models/` | The local models for search, reranking and spotting planted instructions | The agents, the chat and the library | No: downloaded when first needed |
+| `state/` | The documents uploaded with each request | The agents, also when a stopped request is run again | No: back it up |
+| `cache/` | Production's own copies of the sources' live answers | Production, when a source is down or was asked a short while ago | No: written as it runs |
+
+- **Safe to delete:** `raw/ofac`, `raw/un` and `raw/opensanctions`, which `make data` downloads
+  again, and `models/` and `cache/`, which fill again as the app runs.
+- **Never delete:** `state/`. It has the only copy of the documents customers sent.
+- With `VERIKYB_SOURCES=live`, development saves each live answer in `fixtures/` as well. Look at
+  `git status` before a commit, so that a real company's records are not committed by accident.
+
 ## Attribution
 
 Where this project, or a deployment of it, displays data from these sources:

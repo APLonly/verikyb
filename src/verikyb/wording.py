@@ -55,6 +55,7 @@ EVIDENCE = {
     "news": "News",
     "document": "Document",
     "analyst": "Analyst",
+    "case": "Case file",  # what a chat answer cites for a fact no record stands behind (chat/context.py)
 }
 LISTS = {"ofac_sdn": "OFAC SDN", "un_consolidated": "UN Consolidated", "opensanctions": "OpenSanctions", "opensanctions_sanctions": "OpenSanctions", "opensanctions_peps": "OpenSanctions PEPs", "synthetic": "Demo list"}
 LEGAL_FORMS = {  # Companies House's codes

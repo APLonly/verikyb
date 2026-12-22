@@ -5,7 +5,7 @@ from that run; nothing is copied in by hand.
 
 - **Model:** {% if results.mode == "none" %}none. No API key was set, so every model step fell back
   to code: documents are not read, screening hits stay unadjudicated, reports are assembled from
-  the facts, and the chat lists the closest evidence. The golden risk tiers are what a run *with* a
+  the facts, and the chat answers only what it can work out. The golden risk tiers are what a run *with* a
   model reaches, so tier accuracy is lower here by design.{% else %}the routes in `config/models.yaml`.{% endif %}
 
 - **Sources:** recorded and synthetic fixtures, at the date they were recorded ({{ results.today }});

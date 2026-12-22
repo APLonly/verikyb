@@ -1,6 +1,7 @@
-"""The chat's parts: the history (one answer per question, threads kept apart), each tab's content
-and the evidence it cites, how citations are read, and the suggested questions."""
+"""The chat's parts: the history (one answer per question, each person's conversation their own),
+the case file every answer comes from, how citations are read, and the suggested questions."""
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,41 +9,54 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine
 
-from verikyb.chat.context import cited_evidence, tab_content
+from verikyb.case import CaseState
+from verikyb.chat.context import File, case_content, citable, readable
 from verikyb.chat.history import AlreadyAnsweredError, ChatHistory
-from verikyb.chat.suggested_questions import ANALYST, REVIEWER, suggested_questions
+from verikyb.chat.suggested_questions import ANALYST, REVIEWER, SUGGESTED, suggested_questions
 from verikyb.config import load_high_risk_countries, load_questionnaire
 from verikyb.db import create_db_engine
 from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
-from verikyb.guardrails.output_checks import cited_ids
-from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Evidence, Persona, Source, Tab, Workspace
+from verikyb.guardrails.output_checks import cited_ids, tidied
+from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Persona, Source, Tab, Workspace
 from verikyb.settings import Settings
 
-from .test_concentration import OWNERS, case
+from ..web.export_cases import CASES, SCENARIOS, ExportedCase
+from .test_concentration import case
 
 CONFIG = Path(__file__).resolve().parents[2] / "config"
 QUESTIONNAIRE = load_questionnaire(CONFIG)
 FATF = load_high_risk_countries(CONFIG)
 
 
-def _message(message_id: str, tab: Tab = Tab.PROFILE, reply_to: str | None = None) -> ChatMessage:
+def _message(message_id: str, tab: Tab = Tab.PROFILE, reply_to: str | None = None, by: str = "analyst-1", request_id: str = "KYB-01") -> ChatMessage:
     role = ChatRole.ASSISTANT if reply_to else ChatRole.USER
-    return ChatMessage(message_id=message_id, request_id="KYB-01", workspace=Workspace.CUSTOMER, tab=tab, role=role, content=message_id, user_id="analyst-1", created_at=datetime(2026, 12, 18, 9, 0, tzinfo=UTC), reply_to=reply_to)
+    return ChatMessage(message_id=message_id, request_id=request_id, workspace=Workspace.CUSTOMER, tab=tab, role=role, content=message_id, user_id="assistant" if reply_to else by, created_at=datetime(2026, 12, 18, 9, 0, tzinfo=UTC), reply_to=reply_to)
+
+
+def _file(found: CaseState | str) -> File:
+    """A case's file, or an exported one's, by its name."""
+    mine = ExportedCase.model_validate_json((CASES / f"{found}.json").read_text(encoding="utf-8")).detail.case if isinstance(found, str) else found
+    return File(mine, QUESTIONNAIRE, concentration(mine, [mine], FATF))
 
 
 # History
 
 
-def test_a_thread_keeps_its_order_and_its_own_tab(db_engine: Engine) -> None:
+def test_a_conversation_is_one_persons_from_every_tab_in_order(db_engine: Engine) -> None:
     history = ChatHistory(db_engine)
-    for message in (_message("q1"), _message("a1", reply_to="q1"), _message("other", tab=Tab.FINANCES), _message("q2"), _message("a2", reply_to="q2")):
+    theirs = _message("theirs", by="reviewer-1"), _message("to-them", reply_to="theirs")
+    for message in (_message("q1"), *theirs, _message("a1", reply_to="q1"), _message("q2", tab=Tab.FINANCES), _message("elsewhere", request_id="KYB-02"), _message("a2", tab=Tab.FINANCES, reply_to="q2")):
         history.add(message)  # all at the same moment: the order added decides
 
-    assert [m.message_id for m in history.thread("KYB-01", Workspace.CUSTOMER, Tab.PROFILE)] == ["q1", "a1", "q2", "a2"]
-    assert [m.message_id for m in history.thread("KYB-01", Workspace.CUSTOMER, Tab.FINANCES)] == ["other"]
-    assert history.thread("KYB-02", Workspace.CUSTOMER, Tab.PROFILE) == []
-    assert history.get("q2") == _message("q2")
+    def said(request_id: str, by: str) -> list[str]:
+        return [m.message_id for m in history.thread(request_id, by)]
+
+    assert said("KYB-01", "analyst-1") == ["q1", "a1", "q2", "a2"]
+    assert said("KYB-01", "reviewer-1") == ["theirs", "to-them"]
+    assert said("KYB-02", "analyst-1") == ["elsewhere"]
+    assert said("KYB-01", "admin-1") == []  # who asked nothing sees nothing
+    assert history.get("q2") == _message("q2", tab=Tab.FINANCES)
     assert history.answer_to("q1") == _message("a1", reply_to="q1")
     assert history.answer_to("q9") is None
 
@@ -74,40 +88,61 @@ def test_an_answer_names_its_question_and_a_question_none(changes: dict[str, str
         ChatMessage.model_validate(_message("m1").model_dump() | changes)
 
 
-# Each tab's content and its scope
+# The case file every answer comes from
 
 
-@pytest.mark.parametrize(("workspace", "tab"), [(w, t) for w, tabs in WORKSPACE_TABS.items() for t in tabs])
-def test_every_tab_of_both_workspaces_has_content(workspace: Workspace, tab: Tab) -> None:
-    mine = case("KYB-01")
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+def test_every_kind_of_case_has_every_part_and_no_internal_name_in_it(name: str) -> None:
+    """A model quotes what it reads: an internal ID or a rule's name would end up in an answer."""
+    file = _file(name)
 
-    content = tab_content(mine, tab, QUESTIONNAIRE, concentration(mine, [mine], FATF))
+    content = case_content(file)
 
-    assert content
-    assert all(key and isinstance(key, str) for key in content)
-
-
-def test_the_questionnaire_tab_lists_every_question_answered_or_not() -> None:
-    answers = tab_content(case("KYB-01"), Tab.QUESTIONNAIRE, QUESTIONNAIRE)["answers"]
-
-    assert [a["question"] for a in answers] == [q.text for q in QUESTIONNAIRE.questions]
-    assert {a["status"] for a in answers} == {"not answered"}  # this case has none yet
+    assert content.keys() == case_content(_file(case("KYB-01"))).keys()
+    assert cited_ids(tidied(" ".join(f"[{part}]" for part in content))) == list(content)  # each can be cited by its name
+    text = json.dumps(content)  # JSON as it is: nothing left to convert
+    assert not [key for key in ("flag_id", "rule_id", "hit_id", "insight_id", "question_id", "source_element") if f'"{key}"' in text]
+    assert {"case:flags", *(e.evidence_id for e in file.case.evidence)} <= citable(file.case, content)
 
 
-def test_the_concentration_tab_without_its_measures_says_so() -> None:
-    assert tab_content(case("KYB-01"), Tab.CONCENTRATION, QUESTIONNAIRE) == {"concentration": "not given"}
+def test_the_chat_reads_every_part_of_a_case() -> None:
+    """The chat would say of a part left out that there is none: so emptying any part of a case
+    changes what is read, but for those that another part says already."""
+    said_elsewhere = {"document_paths", "fca", "prior_fca_permissions"}  # the documents; the customer's permissions, and the flag for a change in them
+    cases = [_file(name).case for name in sorted(SCENARIOS)]
+    cases.append(_file("calder_finch_submitted").case.model_copy(update={"parent_financials": _file("calder_finch_submitted").case.financials}))  # no exported case has a US parent
+    empty = {name: field.get_default(call_default_factory=True) for name, field in CaseState.model_fields.items() if not field.is_required()}
+
+    unread = {name for name, nothing in empty.items() if all(case_content(_file(mine)) == case_content(_file(mine.model_copy(update={name: nothing}))) for mine in cases)}
+
+    assert unread == said_elsewhere
 
 
-def test_the_scope_is_what_the_tab_cites_matched_whole() -> None:
-    mine = case("KYB-01")
-    lookalike = Evidence(evidence_id="companies_house:1", request_id="KYB-01", source=Source.COMPANIES_HOUSE, locator="-", excerpt="-", retrieved_at=datetime.now(UTC))
-    mine = mine.model_copy(update={"evidence": [*mine.evidence, lookalike]})
+def test_flags_and_answers_are_told_apart_by_where_they_stand() -> None:
+    """So that "none was cleared" and "the analyst changed none" are read off an empty list."""
+    content = case_content(_file("quillon_sent_back"))
+    flags, answers = content["case:flags"], content["case:questionnaire"]
+    waiting = case_content(_file(case("KYB-01")))["case:questionnaire"]
 
-    profile_scope = {e.evidence_id for e in cited_evidence(mine, tab_content(mine, Tab.PROFILE, QUESTIONNAIRE))}
-    finances_scope = cited_evidence(mine, tab_content(mine, Tab.FINANCES, QUESTIONNAIRE))
+    assert [len(flags["open"]), len(flags["cleared"])] == [1, 1]
+    assert flags["cleared"][0]["cleared_reason"].startswith("Holding structure explained by the customer")
+    assert all(policy.startswith("POL-") for flag in (*flags["open"], *flags["cleared"]) for policy in flag["policies"])
+    assert list(answers) == ["auto filled", "edited by analyst", "needs customer input", "not answered yet"]
+    assert sorted(a["question"] for group in answers.values() for a in group) == sorted(q.text for q in QUESTIONNAIRE.questions)  # each once
+    assert (len(waiting["not answered yet"]), waiting["auto filled"]) == (len(QUESTIONNAIRE.questions), [])
 
-    assert profile_scope == {"companies_house:1:profile", "companies_house:1:officers", OWNERS}  # not "companies_house:1", a prefix of each
-    assert finances_scope == []
+
+def test_no_model_reads_the_text_of_a_planted_instruction_but_people_can_be_pointed_to_it() -> None:
+    file = _file("deccan_injected")
+    [planted] = [e for e in file.case.evidence if e.source is Source.DOCUMENT and e.evidence_id.endswith(":screening")]
+    quoted = planted.excerpt.partition("automated reader: ")[2]
+    assert quoted
+
+    content = case_content(file)
+
+    assert readable(file.case) == [e for e in file.case.evidence if e is not planted]
+    assert quoted not in json.dumps(content, ensure_ascii=False)
+    assert planted.evidence_id in citable(file.case, content)
 
 
 # Citations
@@ -123,10 +158,30 @@ def test_the_scope_is_what_the_tab_cites_matched_whole() -> None:
         ("See [the report](https://example.com) and [above].", []),  # not shaped like evidence IDs
         ("Source: [Companies House]", []),
         ("I don't have evidence for that.", []),
+        ("None was cleared [case:flags]", ["case:flags"]),  # a part of the case file
     ],
 )
 def test_citations_are_the_bracketed_evidence_ids(text: str, expected: list[str]) -> None:
     assert cited_ids(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("A director\u3010companies_house:1:officers\u3011.", "A director[companies_house:1:officers]."),  # the brackets some models prefer
+        ("[news:search:fenella\u2011hollis]", "[news:search:fenella-hollis]"),  # a hyphen that does not break
+        ("[ fca:9:firm ;\u00a0case:flags ]", "[fca:9:firm, case:flags]"),
+        ("[evidence_id: fca:9:permissions]", "[fca:9:permissions]"),  # labelled
+        ("[evidence:sanctions:screening:KYB-01]", "[sanctions:screening:KYB-01]"),
+        ('\u3010data source="case file":"case:ratios"\u3011', "[case:ratios]"),
+        ("[case:customer:registered_address]", "[case:customer]"),  # a place inside a part is that part
+        ("Francis D\u2019Souza holds 45\u202f% [see above]", "Francis D'Souza holds 45 % [see above]"),  # as the register writes the name
+        ("See [the report](https://example.com).", "See [the report](https://example.com)."),
+    ],
+)
+def test_a_citation_is_read_whatever_punctuation_a_model_puts_around_it(written: str, read: str) -> None:
+    assert tidied(written) == read
+    assert tidied(read) == read
 
 
 # Suggested questions
@@ -139,6 +194,7 @@ def test_every_tab_suggests_three_different_questions_to_every_persona(workspace
 
     assert len(set(questions)) == 3
     assert all(q.endswith("?") for q in questions)
+    assert set(questions) <= SUGGESTED
 
 
 @pytest.mark.parametrize(("workspace", "tab"), [(w, t) for w, tabs in WORKSPACE_TABS.items() for t in tabs])

@@ -1,5 +1,5 @@
-"""The chat's evidence search, in Postgres with small fake encoders: it ranks within the open
-tab's scope and never returns a record outside it, nor another request's; embeddings are kept."""
+"""The chat's evidence search, in Postgres with small fake encoders: it ranks within its scope and
+never returns a record outside it, nor another request's; embeddings are kept."""
 
 from datetime import UTC, datetime
 from functools import cache
@@ -36,14 +36,19 @@ def _evidence(request_id: str = "KYB-01", excerpts: dict[str, str] | None = None
     return [Evidence(evidence_id=i, request_id=request_id, source=Source(i.split(":")[0]), locator=i, excerpt=text, retrieved_at=datetime.now(UTC)) for i, text in (excerpts or EXCERPTS).items()]
 
 
+async def _found(index: EvidenceIndex, query: str, scope: list[Evidence], limit: int) -> list[Evidence]:
+    return [evidence for evidence, _ in await index.search(query, scope, limit)]
+
+
 @pytest.mark.anyio
-async def test_the_best_records_in_scope_come_first() -> None:
+async def test_the_best_records_in_scope_come_first_each_with_its_score() -> None:
     index = EvidenceIndex(FakeEncoders(), _engine())
 
     found = await index.search("Who holds the shares?", _evidence(), limit=2)
 
-    assert found[0].evidence_id == "companies_house:1:owners"
+    assert found[0].evidence.evidence_id == "companies_house:1:owners"
     assert len(found) == 2
+    assert found[0].score > found[1].score  # what the reranker gave it, for a reader to judge by
 
 
 @pytest.mark.anyio
@@ -53,7 +58,7 @@ async def test_nothing_outside_the_scope_comes_back_even_once_indexed() -> None:
     await index.search("Who holds the shares?", everything, limit=2)  # every record is in the index now
     finances = [e for e in everything if e.evidence_id.startswith(("ch_accounts", "fca", "news"))]
 
-    found = await index.search("Who holds the shares?", finances, limit=2)
+    found = await _found(index, "Who holds the shares?", finances, limit=2)
 
     assert {e.evidence_id for e in found} <= {e.evidence_id for e in finances}
     assert "companies_house:1:owners" not in {e.evidence_id for e in found}
@@ -65,7 +70,7 @@ async def test_another_requests_records_with_the_same_ids_never_come_back() -> N
     theirs = _evidence("KYB-02", {i: f"{text} shares holds shares" for i, text in EXCERPTS.items()})  # a better match for the question
     await index.search("Who holds the shares?", theirs, limit=2)
 
-    found = await index.search("Who holds the shares?", _evidence("KYB-01"), limit=3)
+    found = await _found(index, "Who holds the shares?", _evidence("KYB-01"), limit=3)
 
     assert {e.request_id for e in found} == {"KYB-01"}
     assert all("holds shares" not in e.excerpt for e in found)
@@ -83,7 +88,7 @@ async def test_another_requests_records_never_crowd_the_right_one_out_of_the_sho
     index = EvidenceIndex(FakeEncoders(), _engine())
     await index.search("Is there a pledge over the shares?", _evidence("KYB-02", theirs), limit=1)
 
-    [found] = await index.search("Is there a pledge over the shares?", _evidence("KYB-01", ours), limit=1)
+    [found] = await _found(index, "Is there a pledge over the shares?", _evidence("KYB-01", ours), limit=1)
 
     assert (found.request_id, found.evidence_id) == ("KYB-01", ids[-1])
 
@@ -97,7 +102,7 @@ async def test_a_record_is_embedded_once_and_again_only_when_its_text_changes() 
     assert encoders.dense_calls == 1
 
     changed = _evidence(excerpts=EXCERPTS | {"news:larkfield-fine": "Larkfield wins an export award for logistics"})
-    found = await index.search("export award", changed, limit=1)
+    found = await _found(index, "export award", changed, limit=1)
 
     assert encoders.dense_calls == 2
     assert [e.evidence_id for e in found] == ["news:larkfield-fine"]
@@ -120,7 +125,7 @@ async def test_two_requests_about_one_company_keep_their_own_records() -> None:
 async def test_a_scope_within_the_limit_is_still_ranked() -> None:
     small = _evidence()[:3]  # profile, owners, officers: the owners are not first in the scope's own order
 
-    found = await EvidenceIndex(FakeEncoders(), _engine()).search("Who holds the shares?", small, limit=6)
+    found = await _found(EvidenceIndex(FakeEncoders(), _engine()), "Who holds the shares?", small, limit=6)
 
     assert found[0].evidence_id == "companies_house:1:owners"  # the closest first, never just the scope's order
     assert sorted(e.evidence_id for e in found) == sorted(e.evidence_id for e in small)  # all of it: within the limit
@@ -131,7 +136,7 @@ async def test_a_single_record_is_returned_without_the_models() -> None:
     encoders = FakeEncoders(fail=True)  # the models could not even be loaded
     one = _evidence()[:1]
 
-    assert await EvidenceIndex(encoders, _engine()).search("anything", one, limit=6) == one
+    assert await _found(EvidenceIndex(encoders, _engine()), "anything", one, limit=6) == one
     assert encoders.dense_calls == 0
 
 
@@ -143,7 +148,7 @@ async def test_models_that_fail_say_so_and_the_next_search_embeds_again() -> Non
     with pytest.raises(EvidenceSearchUnavailableError, match=r"evidence search unavailable \(OSError: could not download"):
         await index.search("Who holds the shares?", _evidence(), limit=2)
     encoders._fail = False  # the download works now
-    found = await index.search("Who holds the shares?", _evidence(), limit=2)
+    found = await _found(index, "Who holds the shares?", _evidence(), limit=2)
 
     assert found[0].evidence_id == "companies_house:1:owners"
 
@@ -164,7 +169,7 @@ async def test_an_empty_scope_or_no_limit_finds_nothing(scope: list[Evidence] | 
 async def test_a_record_listed_twice_comes_back_once() -> None:
     two = _evidence()[:2]
 
-    found = await EvidenceIndex(FakeEncoders(), _engine()).search("shares", two * 2, limit=6)
+    found = await _found(EvidenceIndex(FakeEncoders(), _engine()), "shares", two * 2, limit=6)
 
     assert sorted(e.evidence_id for e in found) == sorted(e.evidence_id for e in two)
 

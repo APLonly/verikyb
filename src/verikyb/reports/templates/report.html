@@ -3,7 +3,7 @@
    same content. Every claim shows its evidence;
    what the critic removed, what was not available and what was withheld are listed, never
    dropped; every item of evidence cited is at the end. #}
-{% from "_macros.html" import cite, risk_badge %}
+{% from "_macros.html" import cite, columns, risk_badge %}
 {% if not report.written %}
   <p class="text-body-secondary">{{ report.not_written }}</p>
 {% else %}
@@ -38,7 +38,8 @@
       <h3 id="report-flags" class="h5">Risk flags</h3>
       <p class="small">Suggested tier from the rules engine: {{ risk_badge(report.suggested_risk) }}</p>
       {% if report.flags %}
-        <table class="table table-sm small align-top" aria-labelledby="report-flags">
+        <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="report-flags">
+          {{ columns(17, 30, 21, 15, 17) }}
           <thead><tr><th scope="col">Severity</th><th scope="col">Flag</th><th scope="col">Rule</th><th scope="col">Policy</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {% for flag in report.flags %}
@@ -51,7 +52,7 @@
               </tr>
             {% endfor %}
           </tbody>
-        </table>
+        </table></div>
       {% else %}
         <p class="small text-body-secondary">No rule raised a flag.</p>
       {% endif %}
@@ -73,14 +74,15 @@
     {% if report.answers %}
       <section class="mb-3" aria-labelledby="report-answers">
         <h3 id="report-answers" class="h5">KYB questionnaire</h3>
-        <table class="table table-sm small align-top" aria-labelledby="report-answers">
+        <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="report-answers">
+          {{ columns(36, 36, 28) }}
           <thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">How it was answered</th></tr></thead>
           <tbody>
             {% for answer in report.answers %}
               <tr><td>{{ answer.question }}</td><td>{{ answer.value }}{{ cite(answer.evidence_ids) }}</td><td>{{ answer.status }}</td></tr>
             {% endfor %}
           </tbody>
-        </table>
+        </table></div>
       </section>
     {% endif %}
 
@@ -93,20 +95,20 @@
 
     <section aria-labelledby="report-evidence">
       <h3 id="report-evidence" class="h5">Evidence cited</h3>
-      <table class="table table-sm small align-top" aria-labelledby="report-evidence">
-        <thead><tr><th scope="col">ID</th><th scope="col">Source</th><th scope="col">Where to find it again</th><th scope="col">Excerpt</th><th scope="col">Retrieved</th></tr></thead>
+      <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="report-evidence">
+        {{ columns(26, 37, 20, 17) }}
+        <thead><tr><th scope="col">Source and ID</th><th scope="col">Excerpt</th><th scope="col">Where to find it again</th><th scope="col">Retrieved</th></tr></thead>
         <tbody>
           {% for item in report.evidence %}
             <tr{% if not item.retrieved %} class="table-warning"{% endif %}>
-              <td><code class="text-break">{{ item.evidence_id }}</code></td>
-              <td>{{ item.source }}</td>
-              <td><code>{{ item.locator }}</code></td>
+              <td>{{ item.source }}<br><code>{{ item.evidence_id }}</code></td>
               <td>{{ item.excerpt }}</td>
-              <td class="text-nowrap">{{ item.retrieved }}</td>
+              <td><code>{{ item.locator }}</code></td>
+              <td>{{ item.retrieved }}</td>
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     </section>
   </article>
 {% endif %}

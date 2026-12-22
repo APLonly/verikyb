@@ -72,6 +72,7 @@ model_list:
       model: openai/openai/gpt-oss-20b
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
+      temperature: 0 # the same question gets the same answer, as nearly as the provider allows
   - model_name: chat-2
     litellm_params:
       model: openai/openai/gpt-5.6-luna
