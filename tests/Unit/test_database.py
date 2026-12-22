@@ -7,12 +7,15 @@ from collections.abc import Iterator
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from psycopg.pq import TransactionStatus
 from pydantic import SecretStr, ValidationError
-from sqlalchemy import Engine, inspect
+from sqlalchemy import Connection, Engine, inspect
 from sqlalchemy.exc import OperationalError
 
 from verikyb import cli
 from verikyb.db import DatabaseNotConfiguredError, WrongEnvironmentError, conninfo, create_db_engine, prepare_database, sqlalchemy_url
+from verikyb.db import engine as database
+from verikyb.db.engine import at_once, warm
 from verikyb.db.migrate import current, head, marked_environment, upgrade_database
 from verikyb.db.schema import metadata
 from verikyb.db.temporary import NoTestDatabaseError, temporary_database
@@ -152,3 +155,95 @@ def test_every_table_is_emptied_between_tests_or_deliberately_kept() -> None:
     """A new table left out of the tests' setup would carry one test's rows into the next."""
     kept = {"users", "verikyb_meta"}  # re-seeded when changed; the environment marker
     assert set(metadata.tables) - set(EMPTIED) - kept == set()
+
+
+# Round trips to a database that may be far away
+
+
+@pytest.fixture
+def engine() -> Iterator[Engine]:
+    """An engine of the test's own on the suite's database, so its pool and listeners are its own."""
+    engine = create_db_engine(Settings())
+    yield engine
+    engine.dispose()
+
+
+def _backend(connection: Connection) -> int:
+    return int(connection.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+
+
+def _transaction(connection: Connection) -> TransactionStatus:
+    """INTRANS: a transaction was begun and must be ended, a trip to the server each."""
+    status: TransactionStatus = connection.connection.dbapi_connection.info.transaction_status  # type: ignore[union-attr]
+    return status
+
+
+def test_a_read_begins_no_transaction_and_leaves_its_connection_fit_for_one(engine: Engine) -> None:
+    with at_once(engine) as connection:
+        read, reading = _backend(connection), _transaction(connection)
+    with engine.begin() as connection:  # a write that needs a transaction, on the same connection
+        wrote, writing = _backend(connection), _transaction(connection)
+
+    assert (reading, writing) == (TransactionStatus.IDLE, TransactionStatus.INTRANS)
+    assert read == wrote
+
+
+def test_a_write_at_once_is_kept_and_writes_that_belong_together_still_fail_together(engine: Engine) -> None:
+    insert = "INSERT INTO settings (key, value, set_by, set_at) VALUES (%s, '1', 'test', now())"
+    with at_once(engine) as connection:
+        connection.exec_driver_sql(insert, ("one",))
+
+    def fails_half_way() -> None:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(insert, ("two",))
+            raise ZeroDivisionError
+
+    with pytest.raises(ZeroDivisionError):
+        fails_half_way()
+
+    with at_once(engine) as connection:
+        assert connection.exec_driver_sql("SELECT key FROM settings").scalars().all() == ["one"]
+
+
+def test_a_connection_just_used_is_not_checked_again_and_a_rested_one_is(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    pings: list[object] = []
+    real = engine.dialect.do_ping
+    monkeypatch.setattr(engine.dialect, "do_ping", lambda connection: pings.append(connection) or real(connection))
+
+    for _ in range(3):
+        with at_once(engine) as connection:
+            _backend(connection)
+    just_used = len(pings)
+    monkeypatch.setattr(database, "REST_SECONDS", -1.0)  # as if it had rested
+    with at_once(engine) as connection:
+        _backend(connection)
+
+    assert (just_used, len(pings)) == (0, 1)
+
+
+def test_a_connection_the_server_closed_while_it_rested_is_replaced_unseen(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A hosted database, or the pooler before it, closes what has been idle."""
+    with at_once(engine) as connection:
+        closed = _backend(connection)
+    other = create_db_engine(Settings())
+    with at_once(other) as connection:
+        connection.exec_driver_sql(f"SELECT pg_terminate_backend({closed})")
+    other.dispose()
+    monkeypatch.setattr(database, "REST_SECONDS", -1.0)
+
+    with at_once(engine) as connection:
+        assert _backend(connection) != closed
+
+
+def test_a_few_connections_are_opened_ahead_of_use(engine: Engine) -> None:
+    warm(engine, 3)
+
+    assert engine.pool.checkedin() == 3  # type: ignore[attr-defined]
+
+
+def test_a_database_that_cannot_be_reached_is_logged_when_warming_and_never_stops_the_start(caplog: pytest.LogCaptureFixture) -> None:
+    nowhere = create_db_engine(Settings(database_url=SecretStr("postgresql://nobody:nothing@127.0.0.1:1/none")))
+
+    warm(nowhere, 2)  # does not raise
+
+    assert "could not be opened ahead of use" in caplog.text

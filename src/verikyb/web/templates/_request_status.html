@@ -1,13 +1,16 @@
-{# The request ID and status in the page header, so both stay visible on every tab. When a run
+{# The request ID and status under the page header, so both stay visible on every tab. When a run
    ends, the live progress replaces exactly this element (id="request-status"), as a tab switch
    does; aria-live has screen readers say the new status. #}
 {% from "_macros.html" import risk_badge, status_badge %}
 {% set kyb = detail.case.request %}
-<div id="request-status" class="navbar-text text-light d-flex align-items-center gap-2" aria-live="polite">
-  <span class="fw-semibold">{{ kyb.request_id }}</span>
-  {{ status_badge(kyb.status) }}
-  {{ risk_badge(kyb.risk_tier) }}
-  {% if detail.running %}<span class="badge text-bg-info">agents running</span>
-  {% elif detail.failed %}<span class="badge text-bg-danger">run stopped</span>
-  {% elif detail.waiting_for %}<span class="badge text-bg-warning">waiting for {{ detail.waiting_for.kind | replace("_", " ") }}</span>{% endif %}
-</div>
+<div class="request-bar"><div class="container">
+  <div id="request-status" class="d-flex flex-wrap align-items-center gap-2 py-2" aria-live="polite">
+    <span class="fw-semibold">{{ kyb.request_id }}</span>
+    <span class="text-body-secondary">{{ kyb.customer_name }}</span>
+    {{ status_badge(kyb.status) }}
+    {{ risk_badge(kyb.risk_tier) }}
+    {% if detail.running %}<span class="badge text-bg-info">agents running</span>
+    {% elif detail.failed %}<span class="badge text-bg-danger">run stopped</span>
+    {% elif detail.waiting_for %}<span class="badge text-bg-warning">waiting for {{ detail.waiting_for.kind | replace("_", " ") }}</span>{% endif %}
+  </div>
+</div></div>

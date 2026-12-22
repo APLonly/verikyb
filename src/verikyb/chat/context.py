@@ -15,6 +15,7 @@ from verikyb.config import Questionnaire
 from verikyb.finance.concentration import Concentration
 from verikyb.graph.profile import profile
 from verikyb.models import Evidence, FlagStatus, Tab, most_severe_first
+from verikyb.wording import plain_note
 
 
 def tab_content(case: CaseState, tab: Tab, questionnaire: Questionnaire, concentration: Concentration | None = None) -> dict[str, Any]:
@@ -30,7 +31,7 @@ def tab_content(case: CaseState, tab: Tab, questionnaire: Questionnaire, concent
                 "open_risk_flags": _dump(f for f in case.flags if f.status is FlagStatus.OPEN),
                 "document_issues": _dump(case.document_issues),
                 "latest_financials": _dump(case.financials[:1]),
-                "not_available": case.unavailable,
+                "not_available": [plain_note(note) for note in case.unavailable],
                 "withheld": case.withheld,
             }
         case Tab.QUESTIONNAIRE:

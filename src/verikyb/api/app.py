@@ -4,6 +4,7 @@ Run with `uvicorn verikyb.api.app:create_app --factory`. The pipeline is opened 
 of the process, and requests run on the background worker.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from verikyb.api.routes import accounts, chat, customers, health, library, reque
 from verikyb.api.worker import Worker
 from verikyb.chat.assistant import ChatAssistant
 from verikyb.chat.history import ChatHistory
+from verikyb.db import warm
 from verikyb.ingestion.pii import mask_logs
 from verikyb.library import LibraryIndexer, LibraryStore
 from verikyb.llm.gateway import LLM, StreamingLLM
@@ -42,6 +44,23 @@ def _accounts(services: Services, settings: Settings) -> AccountStore:
     elif settings.environment is Environment.PRODUCTION and (removed := store.remove_demo_users()):
         logger.warning("removed %d demo accounts: production keeps none", removed)
     return store
+
+
+async def _made_ready(services: Services) -> None:
+    """Opens the database connections and loads the models before anyone waits for them: loading them
+    for the day's first question took ten seconds. In the background, one at a time; requests are
+    served meanwhile. What fails is only logged: whoever needs it next gets the reason."""
+    await asyncio.to_thread(warm, services.engine)
+    for name, load in (
+        ("injection screening", lambda: services.injection.screen("ready")),
+        ("search", lambda: asyncio.to_thread(services.encoders.rerank, "ready", ["ready"])),
+        ("search", lambda: asyncio.to_thread(services.encoders.dense_query, "ready")),
+        ("sanctions lists", lambda: asyncio.to_thread(lambda: services.sanctions)),
+    ):
+        try:
+            await load()
+        except Exception:
+            logger.warning("the %s could not be loaded ahead of use", name, exc_info=True)
 
 
 def create_app(settings: Settings | None = None, *, llm: LLM | None = None, services: Services | None = None, news: NewsSearch | None = None, today: date | None = None) -> FastAPI:
@@ -66,9 +85,11 @@ def create_app(settings: Settings | None = None, *, llm: LLM | None = None, serv
                 chat_model = pipeline.deps.llm if isinstance(pipeline.deps.llm, StreamingLLM) else None  # one that cannot stream: answers list the closest evidence
                 app.state.pipeline, app.state.worker = pipeline, Worker(pipeline.load)
                 app.state.assistant = ChatAssistant(chat_model, shared.evidence, history, shared.injection, shared.thresholds.guardrails.injection_score)
+                warming = asyncio.create_task(_made_ready(shared) if services is None else asyncio.sleep(0))
                 try:
                     yield
                 finally:
+                    await warming
                     await app.state.worker.stop()
                     await app.state.indexer.stop()
                     history.close()

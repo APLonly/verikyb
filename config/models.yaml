@@ -9,10 +9,14 @@
 # MESH_API_KEY: your Mesh API key
 # MESH_API_BASE: Mesh's OpenAI-compatible base URL, ending in /v1
 # OLLAMA_API_BASE: the local model server (default http://localhost:11434)
+#
+# context_tokens: how much the model can take in, by its published limit. Only shown, as how full
+# the context is; leave it out where it is not known.
 
 model_list:
   # Extraction
   - model_name: extraction
+    context_tokens: 131072
     litellm_params:
       model: openai/openai/gpt-oss-20b
       api_base: os.environ/MESH_API_BASE
@@ -23,11 +27,13 @@ model_list:
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: extraction-3
+    context_tokens: 131072
     litellm_params:
       model: openai/meta-llama/llama-3.3-70b-instruct-turbo
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: extraction-local # last resort
+    context_tokens: 131072
     litellm_params:
       model: ollama/llama3.1
       api_base: os.environ/OLLAMA_API_BASE
@@ -49,6 +55,7 @@ model_list:
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: vision-4
+    context_tokens: 200000
     litellm_params:
       model: openai/anthropic/claude-haiku-4.5
       api_base: os.environ/MESH_API_BASE
@@ -60,6 +67,7 @@ model_list:
 
   # Chat
   - model_name: chat
+    context_tokens: 131072
     litellm_params:
       model: openai/openai/gpt-oss-20b
       api_base: os.environ/MESH_API_BASE
@@ -70,32 +78,38 @@ model_list:
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: chat-3
+    context_tokens: 131072
     litellm_params:
       model: openai/meta-llama/llama-3.3-70b-instruct-turbo
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: chat-4
+    context_tokens: 200000
     litellm_params:
       model: openai/anthropic/claude-haiku-4.5
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: chat-local
+    context_tokens: 131072
     litellm_params:
       model: ollama/llama3.1
       api_base: os.environ/OLLAMA_API_BASE
 
   # Reasoning: the judgement calls; tool calling and JSON output required.
   - model_name: reasoning
+    context_tokens: 131072
     litellm_params:
       model: openai/deepseek-ai/deepseek-v3
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: reasoning-2 # a thinking model: slower and uses more tokens
+    context_tokens: 262144
     litellm_params:
       model: openai/qwen/qwen3-235b-a22b-thinking-2507
       api_base: os.environ/MESH_API_BASE
       api_key: os.environ/MESH_API_KEY
   - model_name: reasoning-local
+    context_tokens: 131072
     litellm_params:
       model: ollama/llama3.1
       api_base: os.environ/OLLAMA_API_BASE

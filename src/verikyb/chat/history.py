@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from sqlalchemy import Engine, Select, insert, select
 from sqlalchemy.exc import IntegrityError
 
+from verikyb.db.engine import at_once
 from verikyb.db.schema import chat_messages
 from verikyb.models import ChatMessage, Tab, Workspace
 
@@ -40,7 +41,7 @@ class ChatHistory:
             "message": message.model_dump(mode="json"),
         }
         try:
-            with self._engine.begin() as connection:
+            with at_once(self._engine) as connection:
                 connection.execute(insert(chat_messages).values(**row))
         except IntegrityError as error:
             if message.reply_to is not None and ONE_ANSWER_INDEX in str(error.orig):
@@ -62,7 +63,7 @@ class ChatHistory:
         """Nothing to close: the engine belongs to whoever opened it."""
 
     def _read(self, query: Select[tuple[dict[str, object]]]) -> Iterator[ChatMessage]:
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(query).scalars().all()
         return (ChatMessage.model_validate(row) for row in rows)
 

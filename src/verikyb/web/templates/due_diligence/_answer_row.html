@@ -11,12 +11,13 @@
    API's reason, or none), typed ({"value", "reason"} as sent, or none), saved (bool). #}
 {% from "_macros.html" import cite, csrf_field, label, score, status_badge %}
 {% set waiting = detail.waiting_for %}
-{% set editable = current_user.persona == "analyst" and not detail.running and waiting and waiting.kind == "human_review" %}
+{% set editable = current_user.can_prepare and not detail.running and waiting and waiting.kind == "human_review" %}
 {% set kyb = detail.case.request %}
 <tr id="answer-{{ question.id }}">
   <th scope="row" class="fw-normal">{{ question.text }}<div class="small text-body-secondary">{{ label(question.section) }}</div></th>
   <td>
     {% if answer and answer.value is not none %}{{ answer.value }}{{ cite(answer.evidence_ids) }}
+      {%- if answer.source and not answer.evidence_ids %}<div class="small text-body-secondary">Source: {{ EVIDENCE[answer.source] }}</div>{% endif %}
     {% else %}<span class="text-body-secondary">Not answered yet.</span>{% endif %}
     {# autofocus: saving replaces this row, and the focused button with it; HTMX focuses the
        outcome instead, so the keyboard stays on the answer just edited. #}
@@ -42,12 +43,11 @@
             {%- else %}As it should read in the report.{% endif %} The new answer cites no evidence.</div>
           <label class="form-label small mt-2" for="reason-{{ question.id }}">Reason for the change</label>
           <input class="form-control form-control-sm" id="reason-{{ question.id }}" name="reason" value="{{ typed.reason if typed else '' }}" required maxlength="2000">
-          <button type="submit" class="btn btn-sm btn-primary mt-2">Save</button>
+          <button type="submit" class="btn btn-sm btn-primary mt-2" data-busy="Saving…">Save</button>
         </form>
       </details>
     {% endif %}
   </td>
-  <td class="small">{{ label(answer.source) if answer and answer.source else "none" }}</td>
   <td class="small">{{ (score(answer.confidence) if answer else "") or "none" }}</td>
   <td>{{ status_badge(answer.status) if answer else "none" }}</td>
 </tr>

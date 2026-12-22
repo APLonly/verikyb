@@ -1,0 +1,54 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/09849300/officers?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:39:31.302391Z",
+  "synthetic": false,
+  "body": {
+    "active_count": 1,
+    "etag": "a9ebb2052caf9272acf8342dbe8747bfa7087e8c",
+    "items": [
+      {
+        "etag": "a9ebb2052caf9272acf8342dbe8747bfa7087e8c",
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130",
+          "region": "Essex"
+        },
+        "appointed_on": "2015-10-30",
+        "is_pre_1992_appointment": false,
+        "country_of_residence": "England",
+        "date_of_birth": {
+          "month": 1,
+          "year": 1980
+        },
+        "links": {
+          "self": "/company/09849300/appointments/9d5Di-2-8xtwfS_MVjr5Aqh8xmE",
+          "officer": {
+            "appointments": "/officers/3SsVqFJPUpE3j466CtFjIvyK2nI/appointments"
+          }
+        },
+        "name": "MUGHAL, Asef Rafique",
+        "nationality": "British",
+        "officer_role": "director",
+        "person_number": "202249750003",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-02-12"
+        }
+      }
+    ],
+    "items_per_page": 100,
+    "kind": "officer-list",
+    "links": {
+      "self": "/company/09849300/officers"
+    },
+    "resigned_count": 0,
+    "inactive_count": 0,
+    "start_index": 0,
+    "total_results": 1
+  }
+}

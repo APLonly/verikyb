@@ -1,0 +1,80 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/09849300",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:39:31.120830Z",
+  "synthetic": false,
+  "body": {
+    "accounts": {
+      "accounting_reference_date": {
+        "day": "31",
+        "month": "10"
+      },
+      "last_accounts": {
+        "made_up_to": "2025-10-31",
+        "period_end_on": "2025-10-31",
+        "period_start_on": "2024-11-01",
+        "type": "micro-entity"
+      },
+      "next_accounts": {
+        "due_on": "2027-07-31",
+        "overdue": false,
+        "period_end_on": "2026-10-31",
+        "period_start_on": "2025-11-01"
+      },
+      "next_due": "2027-07-31",
+      "next_made_up_to": "2026-10-31",
+      "overdue": false
+    },
+    "can_file": true,
+    "company_name": "EXL LTD",
+    "company_number": "09849300",
+    "company_status": "active",
+    "confirmation_statement": {
+      "last_made_up_to": "2026-02-01",
+      "next_due": "2027-02-15",
+      "next_made_up_to": "2027-02-01",
+      "overdue": false
+    },
+    "date_of_creation": "2015-10-30",
+    "etag": "6f268b0f8836d3b6e12eb829270cd00dc33c4253",
+    "has_charges": false,
+    "has_insolvency_history": true,
+    "has_super_secure_pscs": false,
+    "jurisdiction": "england-wales",
+    "links": {
+      "charges": "/company/09849300/charges",
+      "filing_history": "/company/09849300/filing-history",
+      "insolvency": "/company/09849300/insolvency",
+      "officers": "/company/09849300/officers",
+      "persons_with_significant_control": "/company/09849300/persons-with-significant-control",
+      "self": "/company/09849300"
+    },
+    "previous_company_names": [
+      {
+        "ceased_on": "2017-06-30",
+        "effective_from": "2016-06-08",
+        "name": "TENTS & TEXTILE WORLD LTD"
+      },
+      {
+        "ceased_on": "2016-06-08",
+        "effective_from": "2015-10-30",
+        "name": "SERVE & SERVE LIMITED"
+      }
+    ],
+    "registered_office_address": {
+      "address_line_1": "130 Green Lane",
+      "country": "England",
+      "locality": "Ilford",
+      "postal_code": "IG1 1YQ",
+      "region": "Essex"
+    },
+    "registered_office_is_in_dispute": false,
+    "sic_codes": [
+      "68100",
+      "68209"
+    ],
+    "type": "ltd",
+    "undeliverable_registered_office_address": false
+  }
+}

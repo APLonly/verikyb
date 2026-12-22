@@ -1,7 +1,8 @@
 """The chat beside every tab of both workspaces. A question goes to the API; its answer streams
 back as server-sent events of HTML that HTMX puts in the page.
 
-`token` adds a piece of the reply, escaped: the model's text is shown as text, whatever it
+`thinking` says what the assistant is doing, until the reply begins, and how full the model's context
+is. `token` adds a piece of the reply, escaped: the model's text is shown as text, whatever it
 contains. `answer` then replaces the whole bubble with the answer as stored, which can differ: a
 reply that cites no evidence, or evidence outside the tab, is stored as a refusal. A question
 whose answer never arrived (the page moved on mid-answer, or answering failed) opens its stream
@@ -16,7 +17,7 @@ from flask import Blueprint, Response, abort, render_template, request, stream_w
 from flask.typing import ResponseReturnValue
 from markupsafe import escape
 
-from verikyb.models import WORKSPACE_TABS, ChatMessage, Tab, Workspace
+from verikyb.models import WORKSPACE_TABS, ChatMessage, Tab, Thinking, Workspace
 from verikyb.web.api_client import ApiClient, ApiError, ApiRejectedError, ApiUnavailableError
 from verikyb.web.sse import sse
 from verikyb.web.users import require_sign_in, user_api
@@ -80,6 +81,8 @@ def answer(workspace: str, request_id: str, tab: str, message_id: str) -> Respon
             for part in api.answer(request_id, chosen, page, message_id):
                 if isinstance(part, str):
                     yield sse("token", str(escape(part)))
+                elif isinstance(part, Thinking):
+                    yield sse("thinking", render_template("chat/_thinking.html", stage=part).strip())
                 else:
                     yield sse("answer", _bubble(part, None))
         except ApiRejectedError as error:

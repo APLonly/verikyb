@@ -100,8 +100,14 @@ def _check(document: Document, field: ExtractedField, registry_value: str, score
 
 def _issue(check: FieldCheck) -> DocumentIssue:
     kind: IssueKind = "address_mismatch" if check.field in ADDRESS_FIELDS else "number_mismatch" if check.field == "cin" else "name_mismatch"
-    detail = f"{DOCUMENT_LABELS[check.document]}, {check.field}: the document says '{check.document_value}', the registry '{check.registry_value}'"
+    detail = f"{_named(check.document)}, {check.field.replace('_', ' ')}: the document says '{check.document_value}', the registry '{check.registry_value}'"
     return DocumentIssue(document=check.document, issue=kind, detail=detail, evidence_ids=check.evidence_ids)
+
+
+def _named(kind: DocumentType) -> str:
+    """The document at the start of a sentence: "Certificate of incorporation", "GST certificate"."""
+    label = DOCUMENT_LABELS[kind]
+    return label[0].upper() + label[1:]
 
 
 def _expired(documents: list[Document], today: date) -> list[DocumentIssue]:
@@ -117,6 +123,6 @@ def _expired(documents: list[Document], today: date) -> list[DocumentIssue]:
             except ValueError:
                 continue
             if expired:
-                detail = f"{DOCUMENT_LABELS[document.doc_type]} {document.filename} was valid until {field.value}"
+                detail = f"{_named(document.doc_type)} {document.filename} was valid until {field.value}"
                 issues.append(DocumentIssue(document=document.doc_type, issue="expired", detail=detail, evidence_ids=[f"{Source.DOCUMENT}:{document.document_id}:{field.name}"]))
     return issues

@@ -1,27 +1,90 @@
 {% extends "base.html" %}
+{% from "_macros.html" import risk_badge, status_badge, when %}
+
+{# A figure that leads to the list behind it. #}
+{% macro stat(label, value, note, href) %}
+  <div class="col-sm-6 col-xl-3">
+    <a class="card stat" href="{{ href }}">
+      <span class="stat-label d-block">{{ label }}</span>
+      <span class="stat-value d-block tabular">{{ value }}</span>
+      <span class="stat-note d-block">{{ note }}</span>
+    </a>
+  </div>
+{% endmacro %}
 
 {% block content %}
-<h1 class="h3 mb-4">KYB workbench</h1>
-<p class="lead">Agents gather and structure the evidence, deterministic rules set the risk tier,
-  and a person makes the decision.</p>
-<section class="card" aria-labelledby="service-status">
-  <div class="card-body">
-    <h2 id="service-status" class="h5 card-title">Service status</h2>
-    {% if health %}
-      <p class="mb-0">
-        <span class="badge text-bg-success">Online</span>
-        API version {{ health.version }}
-      </p>
-    {% elif refused %}
-      <div class="alert alert-warning mb-0" role="alert">
-        <strong>API refused the request.</strong> {{ refused }}
-      </div>
-    {% else %}
-      <div class="alert alert-danger mb-0" role="alert">
-        <strong>API unavailable.</strong> The workbench cannot reach the VeriKYB API service.
-      </div>
-    {% endif %}
+{% if not current_user.is_authenticated %}
+  <section class="hero mb-4" aria-labelledby="welcome-title">
+    <h1 id="welcome-title" class="mb-3">Know who you are doing business with</h1>
+    <p class="fs-5 mb-4">VeriKYB gathers the evidence on a company, screens everyone behind it, and writes the
+      due diligence report. Every fact shows where it comes from, and a person makes the decision.</p>
+    <a class="btn btn-light btn-lg" href="{{ url_for('auth.login') }}">Sign in</a>
+  </section>
+  <div class="row g-3">
+    {% for title, text in (
+        ("Agents gather", "They find the company, trace its owners, screen every name, read its accounts and its documents."),
+        ("Rules rate the risk", "Fixed rules set the suggested risk tier, each with the policy behind it. No model decides."),
+        ("People decide", "A reviewer weighs the evidence and decides. A high-risk approval needs two people."),
+      ) %}
+      <section class="col-md-4" aria-labelledby="step-{{ loop.index }}">
+        <div class="card h-100"><div class="card-body">
+          <p class="mb-2"><span class="step-number" aria-hidden="true">{{ loop.index }}</span></p>
+          <h2 class="h5" id="step-{{ loop.index }}">{{ title }}</h2>
+          <p class="mb-0">{{ text }}</p>
+        </div></div>
+      </section>
+    {% endfor %}
   </div>
-</section>
-<a class="btn btn-primary mt-4" href="{{ url_for('due_diligence.index') }}">Open the due diligence workspace</a>
+{% else %}
+  <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="h3 mb-1">Welcome, {{ (current_user.full_name or current_user.id).split(" ")[0] }}</h1>
+      <p class="text-body-secondary mb-0">Where the work stands today.</p>
+    </div>
+    {% if current_user.can_prepare %}<a class="btn btn-primary" href="{{ url_for('due_diligence.new') }}">New request</a>{% endif %}
+  </div>
+  {% if requests is none %}
+    <div class="alert alert-warning" role="alert">The requests cannot be shown right now. Nothing is lost: reload the page in a moment.</div>
+  {% else %}
+    {% set list = "due_diligence.index" %}
+    <div class="row g-3 mb-4">
+      {{ stat("Ready for review", by_status[RequestStatus.READY_FOR_REVIEW], "waiting for a reviewer", url_for(list, status="ready_for_review")) }}
+      {{ stat("Agents working", by_status[RequestStatus.AGENTS_RUNNING] + by_status[RequestStatus.DRAFT], "or paused for an analyst", url_for(list, status="agents_running")) }}
+      {{ stat("High risk, undecided", high, "suggested by the rules", url_for(list, risk_tier="high")) }}
+      {{ stat("Decided", by_status[RequestStatus.SUBMITTED], "of " ~ requests | length ~ " request" ~ ("" if requests | length == 1 else "s"), url_for(list, status="submitted")) }}
+    </div>
+    <div class="row g-4">
+      <section class="col-lg-6" aria-labelledby="next-title">
+        <h2 id="next-title" class="section-title">{{ "Waiting for your review" if current_user.can_review else "Ready for a reviewer" }}</h2>
+        <div class="card table-card">
+          <table class="table align-middle" aria-labelledby="next-title">
+            <thead><tr><th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Risk tier</th></tr></thead>
+            <tbody>
+              {% for kyb in waiting %}
+                <tr><td><a href="{{ url_for('due_diligence.workspace', request_id=kyb.request_id, tab='summary') }}">{{ kyb.request_id }}</a></td><td>{{ kyb.customer_name }}</td><td>{{ risk_badge(kyb.risk_tier) }}</td></tr>
+              {% else %}
+                <tr><td colspan="3" class="text-body-secondary">Nothing is waiting for a review.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="col-lg-6" aria-labelledby="recent-title">
+        <h2 id="recent-title" class="section-title">Latest requests</h2>
+        <div class="card table-card">
+          <table class="table align-middle" aria-labelledby="recent-title">
+            <thead><tr><th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              {% for kyb in recent %}
+                <tr><td><a href="{{ url_for('due_diligence.workspace', request_id=kyb.request_id, tab='summary') }}">{{ kyb.request_id }}</a></td><td>{{ kyb.customer_name }}</td><td>{{ status_badge(kyb.status) }}</td></tr>
+              {% else %}
+                <tr><td colspan="3" class="text-body-secondary">No requests yet.{% if current_user.can_prepare %} Create the first one with New request.{% endif %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  {% endif %}
+{% endif %}
 {% endblock %}

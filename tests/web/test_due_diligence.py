@@ -15,6 +15,9 @@ import pytest
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
+from verikyb.models import Persona
+from verikyb.web.api_client import ApiClient
+
 from .conftest import TOKEN, csrf_token, sign_in
 
 PDF = b"%PDF-1.4\n% a certificate of incorporation\n"
@@ -28,10 +31,12 @@ def _create(web: FlaskClient, documents: list[tuple[bytes, str]] | None = None, 
 
 
 def _follow(web: FlaskClient) -> list[str]:
-    """The live progress, as the page's stream gets it, to its done event: the lines it adds."""
+    """The live progress, as the page's stream gets it, to its done event: what the panel says the
+    agents are doing, each time it changes."""
     stream = web.get("/due-diligence/KYB-01/events")
     assert stream.mimetype == "text/event-stream"
-    return re.findall(r"^data: (<li .*</li>)$", stream.text, re.MULTILINE)
+    said = re.findall(r'^data: <p class="run-now[^"]*" aria-live="polite">([^<]+?)\s*<', stream.text, re.MULTILINE)
+    return [text for n, text in enumerate(said) if n == 0 or text != said[n - 1]]
 
 
 def _post(web: FlaskClient, action: str, tab: str = "summary", **form: str) -> str:
@@ -62,8 +67,8 @@ def test_from_a_new_request_to_a_submitted_decision(web: FlaskClient) -> None:
 
     steps = _follow(web)
     assert len(steps) > 5
-    assert steps[0].startswith('<li class="run-step">Request accepted ')
-    assert steps[-1].startswith('<li class="run-waiting">Waiting for review ')
+    assert steps[0] == "Accepting the request"
+    assert steps[-1] == "Waiting for review"
     summary = web.get("/due-diligence/KYB-01/summary").text
     assert "sse-connect" not in summary  # the run is over: the page opens no stream
     assert "A reviewer decides." in summary
@@ -77,7 +82,7 @@ def test_from_a_new_request_to_a_submitted_decision(web: FlaskClient) -> None:
 
     # A reviewer reads the draft report, and approves at high risk: it waits for a second reviewer.
     sign_in(web, "reviewer-1")
-    assert "report-draft" in web.get("/due-diligence/KYB-01/report").text
+    assert "Awaiting a decision: this report is not final yet." in web.get("/due-diligence/KYB-01/report").text
     assert _listed(web, "?status=ready_for_review") == ["KYB-01"]
     panel = web.get("/due-diligence/KYB-01/summary").text
     suggested = re.search(r'<option value="(\w+)" selected>', panel.split('id="risk_level"')[1])
@@ -94,17 +99,17 @@ def test_from_a_new_request_to_a_submitted_decision(web: FlaskClient) -> None:
     assert "Signed off: the decision is submitted." in signed
     assert "<strong>Approve</strong>" in signed
     assert "signed off by reviewer-2" in signed
-    assert "report-draft" not in signed
+    assert "Awaiting a decision" not in signed
     assert _listed(web, "?status=submitted") == ["KYB-01"]
 
-    # The final PDF, through the UI, no longer a draft.
+    # The final PDF, through the UI.
     pdf = web.get("/due-diligence/KYB-01/report.pdf")
     assert pdf.mimetype == "application/pdf"
     assert pdf.headers["Content-Disposition"] == "attachment; filename=KYB-01-due-diligence-v1.pdf"
     with pymupdf.open(stream=pdf.data, filetype="pdf") as document:
         text = "".join(page.get_text() for page in document)
     assert "Calder & Finch Payments Ltd" in text
-    assert "DRAFT" not in text
+    assert "Awaiting a decision" not in text
 
     # The audit trail shows who did what, and why.
     trail = _audit(web.get("/due-diligence/KYB-01/summary").text)
@@ -138,17 +143,49 @@ def test_every_page_needs_a_signed_in_user(web: FlaskClient, path: str) -> None:
     assert sent.headers["Location"].startswith("/login?next=")
 
 
-@pytest.mark.parametrize(("user_id", "persona"), [("reviewer-1", "reviewer"), ("admin-1", "admin")])
-def test_only_an_analyst_can_create_a_request_even_by_posting_the_form_directly(web: FlaskClient, user_id: str, persona: str) -> None:
-    sign_in(web, user_id)
+def test_a_reviewer_cannot_create_a_request_even_by_posting_the_form_directly(web: FlaskClient) -> None:
+    sign_in(web, "reviewer-1")
     assert "New request" not in web.get("/due-diligence/").text
     assert 'id="customer_name"' not in web.get("/due-diligence/new").text  # the form is not offered
 
     posted = _create(web, [(PDF, "certificate.pdf")], csrf_token(web))  # but the API is what refuses
 
     assert posted.status_code == 403
-    assert f"a {persona} cannot do this; it needs: analyst" in posted.text
+    assert "a reviewer cannot do this; it needs: analyst, admin" in posted.text
     assert _listed(web) == []
+
+
+def test_an_admin_takes_a_request_from_its_creation_to_its_decision(web: FlaskClient, api: ApiClient) -> None:
+    """An analyst's work and a reviewer's, in the audit trail under the admin's own name; but a
+    high-risk approval still needs a second person."""
+    sign_in(web, "admin-1")
+    assert "New request" in web.get("/due-diligence/").text
+    assert _create(web, token=csrf_token(web)).status_code == 302
+    assert _follow(web)[-1] == "Waiting for review"
+
+    answer = web.put("/due-diligence/KYB-01/answers/nature_of_business", data={"value": "Payment services", "reason": "Per the FCA register"}, headers={"HX-Request": "true", "X-CSRFToken": csrf_token(web)})
+    assert "Saved." in answer.text
+    flag = api.acting_as("admin-1", Persona.ADMIN).request("KYB-01").case.flags[0]
+    assert "Flag cleared, with its reason." in _post(web, f"flags/{flag.flag_id}/clear", reason="Explained by the customer")
+    approved = _post(web, "decision", outcome="approve", risk_level="high", override_reason="Owners abroad, not yet verified")
+    assert "You made this decision, so a different reviewer must sign it off." in approved
+    assert "Sign off as second reviewer" not in approved
+    assert _listed(web, "?status=submitted") == []
+
+    sign_in(web, "reviewer-1")
+    assert "Signed off: the decision is submitted." in _post(web, "second-review", approve="yes")
+
+    trail = [(row[1], " ".join(row[2].split()[:2])) for row in _audit(web.get("/due-diligence/KYB-01/summary").text) if not row[1].startswith("agents")]
+    assert trail == [
+        ("admin-1 (admin)", "Request created"),
+        ("admin-1 (admin)", "Status changed"),
+        ("admin-1 (admin)", "Status changed"),
+        ("admin-1 (admin)", "Answer edited"),
+        ("admin-1 (admin)", "Flag cleared"),
+        ("admin-1 (admin)", "Risk level"),  # overridden
+        ("reviewer-1 (reviewer)", "Second review"),
+        ("admin-1 (admin)", "Decision submitted"),  # known for an admin's, though recorded at the reviewer's sign-off
+    ]
 
 
 def test_a_form_without_its_csrf_token_is_refused_and_nothing_is_created(web: FlaskClient) -> None:

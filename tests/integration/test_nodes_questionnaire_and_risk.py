@@ -123,6 +123,7 @@ async def test_each_answer_cites_evidence_or_says_it_is_missing(assess: Callable
     assert {q for q, a in answers.items() if a.status is AnswerStatus.NEEDS_CUSTOMER_INPUT} == {"trading_names", "website", "source_of_funds", "expected_volumes"}
     assert answers["fca_status"].value == "FRN 9900006: Authorised"
     assert answers["ubos"].value == "Fenella Hollis (75-100%)"
+    assert answers["legal_form"].value == "Private limited company"  # the registry says "ltd"
     _every_fact_is_backed(case)
 
 

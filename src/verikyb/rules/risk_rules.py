@@ -16,6 +16,7 @@ from verikyb.case import NEWS_SEARCH, NEWS_SEARCH_FAILED, OTHER_COMPANY, UNSCREE
 from verikyb.config import HighRiskCountries, Thresholds
 from verikyb.models import Adjudication, DomainModel, HitKind, RiskCategory, RiskLevel, Source
 from verikyb.models.common import CitedIds
+from verikyb.wording import LISTS, share_held
 
 INTERNAL_POLICY = "verikyb-internal-risk-policy"
 AUTHORISED_STATUSES = {"authorised", "registered", "eea authorised", "ep authorised"}
@@ -115,7 +116,7 @@ def incomplete_checks(case: CaseState, context: RuleContext) -> list[Finding]:
 
 def possible_owners(case: CaseState, _: RuleContext) -> list[Finding]:
     holdings = case.ownership.holdings if case.ownership else []
-    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=owner_evidence_ids(case), title=f"Possible beneficial owner {h.name}: {h.min_pct:g}-{h.max_pct:g}%, which may be above the threshold") for h in holdings if h.status == "possible_ubo"]
+    return [Finding(severity=RiskLevel.MEDIUM, evidence_ids=owner_evidence_ids(case), title=f"Possible beneficial owner {h.name}: {share_held(h)}{', which may be above the threshold' if h.max_pct else ''}") for h in holdings if h.status == "possible_ubo"]
 
 
 def no_beneficial_owner(case: CaseState, _: RuleContext) -> list[Finding]:
@@ -141,7 +142,7 @@ def _screening_findings(case: CaseState, kind: HitKind, adjudication: Adjudicati
     company one of the directors serves, False for hits on anyone else, None for every hit."""
     severity = RiskLevel.HIGH if adjudication is Adjudication.TRUE_MATCH else RiskLevel.MEDIUM
     return [
-        Finding(severity=severity, evidence_ids=hit.evidence_ids, title=f"{hit.screened_name} ({hit.party_role}) {'matches' if severity is RiskLevel.HIGH else 'may match'} {hit.matched_name} on {hit.list_name}")
+        Finding(severity=severity, evidence_ids=hit.evidence_ids, title=f"{hit.screened_name} ({hit.party_role}) {'matches' if severity is RiskLevel.HIGH else 'may match'} {hit.matched_name} on {LISTS[hit.list_name]}")
         for hit in case.screening_hits
         if hit.kind is kind and hit.adjudication is adjudication and (other_company is None or hit.party_role.startswith(OTHER_COMPANY) == other_company)
     ]

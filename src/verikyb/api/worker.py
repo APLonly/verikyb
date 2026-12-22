@@ -1,9 +1,10 @@
 """Runs requests in the background, and streams their progress to anyone watching.
 
-Demo mode runs each request as an asyncio task inside the API process, so the call that starts a
-run returns at once and the run carries on without it. Each finished step is kept and fanned out
-to every listener: a page opened mid-run gets the steps so far, then the live ones. Every stream
-ends with one `done` event saying how the run ended.
+Each request runs as an asyncio task inside the API process, so the call that starts a run returns
+at once and the run carries on without it. Each step that starts, what is being done in it (the
+source asked, the model called) and each step that ends is kept and fanned out to every listener: a
+page opened mid-run gets everything so far, then the live events. Every stream ends with one `done`
+event saying how the run ended.
 
 A restart loses the runs in progress (their checkpoints keep what was done) and the steps kept for
 listeners; a queue backed by Redis, surviving restarts and spreading across processes, is not built.
@@ -14,11 +15,13 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from weakref import WeakValueDictionary
 
 from verikyb.agents.runner import Progress, WrongStepError
 from verikyb.api.schemas import ProgressEvent
 from verikyb.case import CaseView
 from verikyb.models import RequestStatus
+from verikyb.observability.activity import ACTIVITY, Activity
 
 logger = logging.getLogger(__name__)
 Work = Callable[[Progress], Awaitable[CaseView]]  # told each step as it finishes; returns the request as it ended
@@ -54,7 +57,7 @@ class Worker:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._history: dict[str, list[ProgressEvent]] = {}  # the last run's events, per request
         self._listeners: dict[str, list[asyncio.Queue[ProgressEvent]]] = {}
-        self._acting: set[str] = set()  # requests a person is changing right now
+        self._acting: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()  # requests a person is changing right now; a lock lasts while someone holds or waits for it
 
     def submit(self, request_id: str, work: Work) -> None:
         if self.is_running(request_id):
@@ -70,17 +73,14 @@ class Worker:
     @asynccontextmanager
     async def acting_on(self, request_id: str) -> AsyncIterator[None]:
         """For a change a person waits for (an edit, a decision): one at a time per request, and
-        never during a run. Without it, two reviewers deciding at once could both find the request
-        waiting for review, and the second decision would land on the next question."""
+        never during a run. A second one, such as another answer saved right after the first, waits
+        for it, and must then look at the request again: without that, two reviewers deciding at once
+        could both find it waiting for review, and the second decision would land on the next question."""
         if self.is_running(request_id):
             raise WrongStepError(f"the agents are working on {request_id}; wait for them to pause")
-        if request_id in self._acting:
-            raise WrongStepError(f"{request_id} is being changed; try again when that is done")
-        self._acting.add(request_id)
-        try:
+        turn = self._acting.setdefault(request_id, asyncio.Lock())
+        async with turn:
             yield
-        finally:
-            self._acting.discard(request_id)
 
     async def stop(self) -> None:
         """At shutdown: cancel the runs still going and wait for them; each tells its listeners
@@ -104,7 +104,7 @@ class Worker:
         try:
             if not self.is_running(request_id):
                 for event in past:
-                    if event.kind == "step":
+                    if event.kind != "done":
                         yield event
                 yield ending(await self._load(request_id))
                 return
@@ -124,7 +124,11 @@ class Worker:
         async def progress(step: str) -> None:
             self._publish(request_id, ProgressEvent(kind="step", step=step, label=STEP_LABELS.get(step, step.replace("_", " ").capitalize()), at=_now()))
 
+        def doing(activity: Activity) -> None:
+            self._publish(request_id, ProgressEvent(kind="start" if activity.step else "doing", step=activity.step, label=activity.text or STEP_LABELS.get(activity.step or "", "Working"), use=activity.use, at=_now()))
+
         last = _done("stopped", "The agents stopped before finishing")
+        watched = ACTIVITY.set(doing)
         try:
             last = ending(await work(progress))
         except Exception as error:
@@ -132,6 +136,7 @@ class Worker:
             logger.exception("the background run of %s failed", request_id)
             last = _done("failed", f"The run stopped: {type(error).__name__}: {error}")
         finally:  # cancelled at shutdown included: listeners always get their done event
+            ACTIVITY.reset(watched)
             self._publish(request_id, last)
             del self._tasks[request_id]  # in the same step as done, so no listener sees one without the other
 

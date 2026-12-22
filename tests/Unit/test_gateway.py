@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -201,8 +203,16 @@ def test_no_model_id_is_written_in_the_code(config_dir: Path) -> None:
     assert not found
 
 
-def test_importing_litellm_does_not_load_a_developers_env_file() -> None:
-    assert os.environ["LITELLM_MODE"] != "DEV"
+def test_importing_litellm_does_not_load_a_developers_env_file(tmp_path: Path) -> None:
+    """In a new process, beside a .env, with nothing of the package imported but its first file: the UI
+    reaches LiteLLM without importing verikyb.llm, and took development's settings from there."""
+    (tmp_path / ".env").write_text("VERIKYB_SOURCES=replay\n", encoding="utf-8")
+    environment = {name: value for name, value in os.environ.items() if not name.startswith(("LITELLM_", "VERIKYB_"))}
+    code = "import os, verikyb, litellm; print(os.environ.get('VERIKYB_SOURCES'), os.environ['LITELLM_LOCAL_MODEL_COST_MAP'])"
+
+    found = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=environment, capture_output=True, text=True, check=True)
+
+    assert found.stdout.split() == ["None", "True"]
 
 
 CHAT_CHAIN = ["chat", "chat-2", "chat-3", "chat-4", "chat-local"]

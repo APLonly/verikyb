@@ -100,6 +100,22 @@ def test_the_same_case_always_gets_the_same_findings() -> None:
     assert evaluate(case, CONTEXT) == evaluate(case, CONTEXT)
 
 
+def test_a_flag_says_who_what_share_and_which_list_as_people_do() -> None:
+    [owner] = clean_case().ownership.holdings  # type: ignore[union-attr]
+    possible = owner.model_copy(update={"status": "possible_ubo", "exact": False})
+    holdings = [possible.model_copy(update={"min_pct": 12.5, "max_pct": 42.1875}), possible.model_copy(update={"name": "Bo Ek", "min_pct": 0.0, "max_pct": 0.0, "control_only": True})]
+    case = clean_case(screening_hits=[hit("needs_review", role="director", name="Ann Lee")])
+    assert case.ownership is not None
+
+    titles = [finding.title for finding in evaluate(case.model_copy(update={"ownership": case.ownership.model_copy(update={"holdings": holdings})}), CONTEXT)]
+
+    assert titles == [
+        "Possible beneficial owner Ann Lee: 12.5-42.2%, which may be above the threshold",
+        "Possible beneficial owner Bo Ek: control without a disclosed share",
+        "Ann Lee (director) may match Ann Lee on Demo list",
+    ]
+
+
 # Missing information is never clean
 
 

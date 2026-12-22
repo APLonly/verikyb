@@ -1,9 +1,10 @@
-{# The bubble a question's answer streams into. Each `token` event appends a piece of text, already
-   escaped; the `answer` event replaces the whole bubble with the answer as stored, then closes the
-   stream (sse-close), or the browser would reconnect and ask for it again. Two elements, because
-   one event appends inside and the other replaces the whole. #}
+{# The bubble a question's answer streams into. `thinking` events say what the assistant is doing;
+   each `token` event appends a piece of the answer, already escaped, and hides that line (its style
+   is in verikyb.css); the `answer` event replaces the whole bubble with the answer as stored, then
+   closes the stream (sse-close), or the browser would reconnect and ask for it again. #}
 <div class="chat-message chat-assistant" aria-busy="true" hx-ext="sse" sse-close="answer" sse-swap="answer" hx-swap="outerHTML"
      sse-connect="{{ url_for('chat.answer', workspace=workspace, request_id=request_id, tab=tab, message_id=message_id) }}">
+  <div class="chat-thinking" role="status" sse-swap="thinking" hx-swap="innerHTML">{% with stage = {"text": "Reading your question", "context": none} %}{% include "chat/_thinking.html" %}{% endwith %}</div>
   <p class="chat-text mb-0" sse-swap="token" hx-swap="beforeend"></p>
   <noscript><p class="small mb-0">The answer streams in with JavaScript on; reload the page to see it once stored.</p></noscript>
 </div>

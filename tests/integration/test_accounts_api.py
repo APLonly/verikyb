@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
+from verikyb.llm.gateway import LLMGateway, LLMUnavailableError, ModelTask
 from verikyb.observability.spend import SPEND, Call, SpendContext
 
 ADMIN = {"X-User-Id": "admin-1", "X-Persona": "admin"}
@@ -150,13 +151,13 @@ async def test_without_demo_mode_no_demo_account_is_offered_or_signed_in(open_ap
 
 
 @pytest.mark.anyio
-async def test_the_assignee_filter_lists_the_active_analysts(open_api: Callable[..., Any]) -> None:
+async def test_the_assignee_filter_lists_everyone_active_who_can_create_a_request(open_api: Callable[..., Any]) -> None:
     async with open_api() as http:
         await _create(http)
         await http.patch("/admin/accounts/analyst-2", headers=ADMIN, json={"active": False})
         analysts = (await http.get("/accounts/analysts", headers=_as("reviewer-1", "reviewer"))).json()
 
-    assert analysts == ["analyst-1", "asha"]
+    assert analysts == ["admin-1", "analyst-1", "asha"]
 
 
 # What the models cost
@@ -185,12 +186,55 @@ async def test_the_admin_reads_the_spend_and_sets_a_price(open_api: Callable[...
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("method", "path"), [("GET", "/admin/spend"), ("GET", "/admin/prices"), ("POST", "/admin/prices")])
+@pytest.mark.parametrize(("method", "path"), [("GET", "/admin/spend"), ("GET", "/admin/prices"), ("POST", "/admin/prices"), ("GET", "/admin/models"), ("POST", "/admin/models/check")])
 async def test_only_an_admin_sees_or_sets_what_the_models_cost(open_api: Callable[..., Any], method: str, path: str) -> None:
     async with open_api() as http:
         refused = await http.request(method, path, headers=_as("reviewer-1", "reviewer"), json={"model": "m", "input_usd_per_million": 1, "output_usd_per_million": 1})
 
     assert refused.status_code == 403
+
+
+# Whether the language models answer
+
+QUESTION = [{"role": "user", "content": "Reply with the word: ok"}]
+VISION_CHAIN = frozenset({"vision", "vision-2", "vision-3", "vision-4", "vision-local"})  # the task's model and every fallback
+
+
+@pytest.mark.anyio
+async def test_the_admin_sees_whether_the_models_answer_by_the_last_call_made(open_api: Callable[..., Any], fake_gateway: Callable[..., LLMGateway]) -> None:
+    gateway = fake_gateway(failing=VISION_CHAIN)
+    async with open_api(llm=gateway) as http:
+        unused = (await http.get("/admin/models", headers=ADMIN)).json()
+        with pytest.raises(LLMUnavailableError):
+            await gateway.complete(ModelTask.VISION, QUESTION)
+        refused = (await http.get("/admin/models", headers=ADMIN)).json()
+        await gateway.complete(ModelTask.CHAT, QUESTION)
+        working = (await http.get("/admin/models", headers=ADMIN)).json()
+
+    assert unused == {"working": None, "problem": None, "at": None}
+    assert (refused["working"], refused["problem"]) == (False, "the model provider had an error of its own")
+    assert (working["working"], working["problem"]) == (True, None)
+
+
+@pytest.mark.anyio
+async def test_the_check_asks_every_tasks_model_and_says_which_answered(open_api: Callable[..., Any], fake_gateway: Callable[..., LLMGateway]) -> None:
+    async with open_api(llm=fake_gateway(failing=VISION_CHAIN)) as http:
+        checks = {c["task"]: c for c in (await http.post("/admin/models/check", headers=ADMIN)).json()}
+
+    assert set(checks) == set(ModelTask)
+    assert {task: c["problem"] for task, c in checks.items()} == {"extraction": None, "reasoning": None, "chat": None, "vision": "the model provider had an error of its own"}
+    assert checks["vision"]["model"] is None
+    assert all(checks[task]["model"] for task in ("extraction", "reasoning", "chat"))
+
+
+@pytest.mark.anyio
+async def test_a_service_started_without_its_models_has_nothing_to_check(open_api: Callable[..., Any]) -> None:
+    async with open_api() as http:
+        status = (await http.get("/admin/models", headers=ADMIN)).json()
+        checks = await http.post("/admin/models/check", headers=ADMIN)
+
+    assert status["working"] is None
+    assert (checks.status_code, checks.json()) == (200, [])
 
 
 # How much one run may use

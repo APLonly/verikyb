@@ -11,6 +11,7 @@ On resume the node runs again from the top, with each answered `interrupt` retur
 so before its last `interrupt` it does nothing but ask and validate, and nothing is repeated.
 """
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any, Self
 
@@ -22,13 +23,14 @@ from verikyb.case import CaseState, HumanReviewPause, ReturnedReview, SecondRevi
 from verikyb.models import Decision, DomainModel, FlagStatus, Persona, RiskLevel
 from verikyb.models.request import Reviewer
 
-SET_BY_CODE = ("request_id", "suggested_risk_level", "decided_at", "second_reviewer")
+SET_BY_CODE = ("request_id", "suggested_risk_level", "decided_at", "second_reviewer", "signed_off_as")
 
 
 class SecondReview(DomainModel):
     """The second reviewer's answer: sign the decision off, or send it back with a reason."""
 
     reviewer: Reviewer
+    persona: Persona = Persona.REVIEWER  # or an admin
     approve: bool = True
     reason: str | None = None
 
@@ -39,17 +41,23 @@ class SecondReview(DomainModel):
         return self
 
 
-async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
+def review_pause(case: CaseState) -> HumanReviewPause:
+    """What a case ready for review asks the reviewer."""
     request = case.request
-    suggested = request.risk_tier or RiskLevel.HIGH  # without a tier from the rules, never low
     returned = case.returned_reviews[-1] if case.returned_reviews else None
-    first_question = HumanReviewPause(
+    return HumanReviewPause(
         request_id=request.request_id,
-        suggested_risk_level=suggested,
+        suggested_risk_level=request.risk_tier or RiskLevel.HIGH,  # without a tier from the rules, never low
         flags=sum(flag.status is FlagStatus.OPEN for flag in case.flags),
         returned_by=returned.returned_by if returned else None,
         returned_reason=returned.reason if returned else None,
     )
+
+
+async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
+    request = case.request
+    first_question = review_pause(case)
+    suggested = first_question.suggested_risk_level
     decision = None
     while decision is None:
         answer = interrupt(interrupt_payload(first_question))
@@ -69,19 +77,19 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         if review and review.reviewer == decision.decided_by:
             review, error = None, "the second reviewer must be a different person"
         if review and not review.approve:
-            return _send_back(case, decision, review, deps)
+            return await _send_back(case, decision, review, deps)
         if review:
-            signed, error = _validated(Decision, {**decision.model_dump(), "second_reviewer": review.reviewer})
+            signed, error = _validated(Decision, {**decision.model_dump(), "second_reviewer": review.reviewer, "signed_off_as": review.persona})
             decision = signed or decision
         second_question = second_question.model_copy(update={"error": error})
     return {"decision": decision}
 
 
-def _send_back(case: CaseState, decision: Decision, review: SecondReview, deps: Deps) -> dict[str, Any]:
+async def _send_back(case: CaseState, decision: Decision, review: SecondReview, deps: Deps) -> dict[str, Any]:
     """Records the return; after the last `interrupt`, so this runs once."""
     assert review.reason is not None
     returned = ReturnedReview(first_reviewer=decision.decided_by, outcome=decision.outcome, risk_level=decision.risk_level, returned_by=review.reviewer, reason=review.reason.strip())
-    deps.audit.record(case.request.request_id, review.reviewer, Persona.REVIEWER, "second_review_returned", target="decision", old_value=f"{decision.outcome} at {decision.risk_level} risk by {decision.decided_by}", reason=returned.reason)
+    await asyncio.to_thread(deps.audit.record, case.request.request_id, review.reviewer, review.persona, "second_review_returned", target="decision", old_value=f"{decision.outcome} at {decision.risk_level} risk by {decision.decided_by}", reason=returned.reason)
     return {"returned_reviews": [*case.returned_reviews, returned]}
 
 

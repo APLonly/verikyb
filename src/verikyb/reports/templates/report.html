@@ -1,14 +1,13 @@
 {# The due diligence report as a page. `report` is a ReportView: the same model the PDF is built
    from (reports/pdf.py), with every text already worked out, so the page and the PDF show the
-   same content. Watermarked DRAFT until the decision is submitted. Every claim shows its evidence;
+   same content. Every claim shows its evidence;
    what the critic removed, what was not available and what was withheld are listed, never
    dropped; every item of evidence cited is at the end. #}
 {% from "_macros.html" import cite, risk_badge %}
 {% if not report.written %}
   <p class="text-body-secondary">{{ report.not_written }}</p>
 {% else %}
-  <article class="report position-relative{% if report.is_draft %} report-draft{% endif %}" aria-labelledby="report-title">
-    {% if report.is_draft %}<div class="report-watermark" aria-hidden="true">DRAFT</div>{% endif %}
+  <article class="report panel" aria-labelledby="report-title">
     <header class="mb-3">
       <h2 id="report-title" class="h4 mb-1">{{ report.customer_name }}</h2>
       <p class="small text-body-secondary mb-1">
@@ -99,7 +98,7 @@
         <tbody>
           {% for item in report.evidence %}
             <tr{% if not item.retrieved %} class="table-warning"{% endif %}>
-              <td>{{ cite([item.evidence_id]) }}</td>
+              <td><code class="text-break">{{ item.evidence_id }}</code></td>
               <td>{{ item.source }}</td>
               <td><code>{{ item.locator }}</code></td>
               <td>{{ item.excerpt }}</td>

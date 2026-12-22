@@ -20,6 +20,7 @@ from verikyb.llm.prompts import prompt_messages
 from verikyb.llm.structured import complete_structured
 from verikyb.models import Adjudication, AnswerStatus, DomainModel, HitKind, QuestionnaireAnswer, Source
 from verikyb.resolution.matcher import display_name
+from verikyb.wording import legal_form, percent, share_held
 
 Found = tuple[str, Source, list[str], float]  # value, source, evidence IDs, confidence
 Resolver = Callable[[CaseState], Found | None]
@@ -141,7 +142,7 @@ def _ubos(case: CaseState) -> Found | None:
     if case.ownership is None or case.registry is None:
         return None
     holdings = [h for h in case.ownership.holdings if h.status in {"ubo", "possible_ubo"}]
-    text = "; ".join(f"{h.name} ({h.min_pct:g}%)" if h.exact else f"{h.name} ({h.min_pct:g}-{h.max_pct:g}%{', needs review' if h.status == 'possible_ubo' else ''})" for h in holdings)
+    text = "; ".join(f"{h.name} ({share_held(h)}{', needs review' if h.status == 'possible_ubo' else ''})" for h in holdings)
     return text or "None identified", registry_source(case.request.jurisdiction), owner_evidence_ids(case), 0.9
 
 
@@ -150,7 +151,7 @@ def _pscs(case: CaseState) -> Found | None:
         return None
     names = {party.party_id: party.name for party in case.ownership.parties}
     direct = [e for e in case.ownership.edges if e.owned_id == case.ownership.customer_id]
-    text = "; ".join(f"{names[e.owner_id]} ({e.min_pct:g}-{e.max_pct:g}%)" if e.min_pct is not None and e.max_pct is not None else f"{names[e.owner_id]} (control)" for e in direct)
+    text = "; ".join(f"{names[e.owner_id]} ({percent(e.min_pct, e.max_pct)})" if e.min_pct is not None and e.max_pct is not None else f"{names[e.owner_id]} (control)" for e in direct)
     ids = sorted({i for e in direct for i in e.evidence_ids}) or [_profile(case)[1]]  # none registered: the profile says so
     return text or "None registered", registry_source(case.request.jurisdiction), ids, 1.0
 
@@ -217,7 +218,7 @@ RESOLVERS: dict[str, Resolver] = {
     "lei": _lei,
     "registered_address": _address,
     "incorporation_date": _registry_value(lambda c: c.registry and c.registry.incorporated_on),
-    "legal_form": _registry_value(lambda c: c.registry and c.registry.legal_form),
+    "legal_form": _registry_value(lambda c: c.registry and legal_form(c.registry.legal_form)),
     "countries_of_operation": _countries,
     "fca_status": _fca_status,
     "fca_permissions": _fca_permissions,

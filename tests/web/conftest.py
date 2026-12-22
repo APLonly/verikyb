@@ -1,6 +1,7 @@
 """The UI's tests against the real API, in process, over the real pipeline offline: no network,
 no model, the same answers every run. `web` is a browser on the UI; `sign_in` makes it a demo user."""
 
+import html
 import re
 import time
 from collections.abc import Callable, Iterator
@@ -29,6 +30,7 @@ from ..Unit.test_policy_search import FakeEncoders
 DEMO_USERS = {username: User(username, role, username, is_demo=True) for username, role in DEMO_ACCOUNTS}
 WEB_SETTINGS = Settings(web_secret_key=SecretStr("test-secret"), web_secure_cookies=False)  # the test client speaks plain HTTP
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
+CHIP = re.compile(r'<span class="evidence-id" title="([^"]+)">')  # one source's records, a line each
 
 
 @pytest.fixture
@@ -99,6 +101,11 @@ def with_accounts(handler: Callable[[httpx.Request], httpx.Response]) -> Callabl
         return handler(request)
 
     return answer
+
+
+def cited(markup: str) -> set[str]:
+    """Every evidence ID the source chips of a page, or of a part of one, stand for."""
+    return {evidence_id for title in CHIP.findall(markup) for evidence_id in html.unescape(title).split("\n")}
 
 
 def csrf_token(web: FlaskClient) -> str:

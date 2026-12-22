@@ -5,6 +5,7 @@ MCP client, such as Claude Desktop (docs/mcp.md). No tool can change, approve or
 none takes a request ID, and none writes anywhere.
 """
 
+import asyncio
 import functools
 import re
 from collections.abc import Awaitable, Callable
@@ -98,7 +99,7 @@ def create_server(services: Services) -> MCPServer:
         """Sanctions and PEP list entries whose name or alias resembles this name, and which lists
         were searched; a list named in lists_missing was not checked."""
         limits = services.thresholds.screening
-        candidates = services.sanctions.search(name, kind, limits.candidate_score, limits.max_candidates)
+        candidates = await asyncio.to_thread(lambda: services.sanctions.search(name, kind, limits.candidate_score, limits.max_candidates))
         searched, missing = services.sanctions_coverage
         return ScreeningResult(candidates=candidates, lists_searched=list(searched), lists_missing=list(missing))
 

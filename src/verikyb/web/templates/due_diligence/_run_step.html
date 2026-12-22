@@ -1,4 +1,0 @@
-{# One line of the live progress list: a step the agents finished, or, last, how the run ended.
-   `kind` is "step", a done event's outcome (waiting, submitted, failed, stopped), or "lost" when
-   the live status itself broke off; verikyb.css marks the last kinds. #}
-<li class="run-{{ kind }}">{{ label }} <time class="text-body-secondary" datetime="{{ at.isoformat() }}">{{ at.strftime("%H:%M:%S") }} UTC</time></li>

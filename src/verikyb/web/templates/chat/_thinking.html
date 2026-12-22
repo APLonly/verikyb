@@ -1,0 +1,3 @@
+{# What the assistant is doing, until its answer begins. `stage` is a Thinking. #}
+{% from "_macros.html" import share_of -%}
+<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{{ stage.text }}{% if stage.context %} <span class="chat-meta">{% if stage.context.limit %}(context {{ share_of(stage.context.tokens, stage.context.limit) }} full){% else %}({{ "{:,}".format(stage.context.tokens) }} tokens){% endif %}</span>{% endif %}</span>

@@ -7,10 +7,10 @@ reason when it refuses.
 """
 
 import io
+import json
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import closing
-from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, get_args
 
@@ -19,10 +19,11 @@ from flask.typing import ResponseReturnValue
 from werkzeug.datastructures import MultiDict
 from werkzeug.routing import BaseConverter
 
-from verikyb.api.schemas import Jurisdiction, ProgressEvent, RequestDetail
-from verikyb.models import WORKSPACE_TABS, DecisionOutcome, RequestStatus, RiskLevel, Tab, Workspace
-from verikyb.web.api_client import ApiClient, ApiRejectedError, ApiUnavailableError
+from verikyb.api.schemas import RUN_STEPS, Jurisdiction, RequestDetail
+from verikyb.models import WORKSPACE_TABS, AuditEvent, DecisionOutcome, RequestStatus, RiskLevel, Tab, Workspace
+from verikyb.web.api_client import ApiClient, ApiRejectedError, ApiUnavailableError, at_once
 from verikyb.web.blueprints.chat import chat_panel
+from verikyb.web.progress import RunView
 from verikyb.web.sse import sse
 from verikyb.web.users import require_sign_in, user_api
 
@@ -47,8 +48,11 @@ class RequestIdConverter(BaseConverter):
 
 @bp.context_processor
 def _choices() -> dict[str, Any]:
-    """The drop-downs' options come from the models, never typed into the HTML."""
-    return {"RequestStatus": RequestStatus, "RiskLevel": RiskLevel, "DecisionOutcome": DecisionOutcome, "jurisdictions": JURISDICTIONS, "NONE_OF_THEM": NONE_OF_THEM}
+    """The drop-downs' options come from the models, never typed into the HTML; the jurisdictions
+    are those this deployment offers (production has no India registry)."""
+    offered = current_app.extensions["verikyb_settings"].jurisdictions
+    jurisdictions = {code: name for code, name in JURISDICTIONS.items() if code in offered}
+    return {"RequestStatus": RequestStatus, "RiskLevel": RiskLevel, "DecisionOutcome": DecisionOutcome, "jurisdictions": jurisdictions, "NONE_OF_THEM": NONE_OF_THEM}
 
 
 @bp.get("/")
@@ -60,8 +64,9 @@ def index() -> str:
     status, risk_tier = _choice(RequestStatus, filters["status"]), _choice(RiskLevel, filters["risk_tier"])
     ignored = [f"{name.replace('_', ' ')} {filters[name]!r}" for name, value in (("status", status), ("risk_tier", risk_tier)) if filters[name] and value is None]
     filters |= {"status": status or "", "risk_tier": risk_tier or ""}
-    requests = user_api().requests(status=status, risk_tier=risk_tier, assignee=filters["assignee"] or None, q=filters["q"] or None)
-    return render_template("due_diligence/index.html", requests=requests, filters=filters, ignored=ignored, assignees=_assignees(filters["assignee"]))
+    api = user_api()
+    requests, analysts = at_once(lambda: api.requests(status=status, risk_tier=risk_tier, assignee=filters["assignee"] or None, q=filters["q"] or None), api.analysts)
+    return render_template("due_diligence/index.html", requests=requests, filters=filters, ignored=ignored, assignees=_assignees(analysts, filters["assignee"]))
 
 
 @bp.get("/new")
@@ -99,15 +104,15 @@ def request_home(request_id: str) -> ResponseReturnValue:
 def workspace(request_id: str, tab: str) -> str:
     """One request: the status in the header, the tabs, and this tab's content."""
     api = user_api()
-    detail = api.request(request_id)
+    detail, chat = at_once(lambda: api.request(request_id), lambda: chat_panel(api, request_id, Workspace.DUE_DILIGENCE, Tab(tab)))
     context: dict[str, Any]
     if tab == Tab.SUMMARY:
-        context = {"audit": api.audit(request_id)}
+        audit = api.audit(request_id)
+        context = {"audit": audit, "run": last_run(audit)}
     elif tab == Tab.QUESTIONNAIRE:
         context = {"questions": api.questionnaire(), "answers": {answer.question_id: answer for answer in detail.case.answers}}
     else:
         context = {"report": api.report(request_id)}
-    chat = chat_panel(api, request_id, Workspace.DUE_DILIGENCE, Tab(tab))
     return render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=chat, **context)
 
 
@@ -198,46 +203,56 @@ def report_pdf(request_id: str) -> Response:
 
 @bp.get("/<request_id:request_id>/events")
 def events(request_id: str) -> Response:
-    """The run's progress as server-sent events of HTML, which HTMX adds to the page as they come:
-    `step` for each step the agents finish, then one `done`, on which the page closes the stream
-    and refreshes once.
+    """The run's progress as server-sent events of HTML: `progress` with the whole panel, drawn again
+    at each event, then one `done` with how the run ended, on which the page closes the stream and
+    refreshes once.
 
     The answer is always a stream that ends with `done`, also when the API refuses or breaks off:
     an error status, or a stream that ends without `done`, would make the browser reconnect, again
     and again, and the person would watch a list that never moves. Instead the last line says the
     live status was lost, and the refresh shows the request as it is."""
     api = user_api()  # before the generator: the client needs the signed-in user
+    run = RunView()
+
+    def lost(message: str) -> str:
+        """The done event for a live status that broke off: the run itself may well carry on."""
+        run.lost(f"{message} The agents may still be working; reload the page to check.")
+        return _panel("done", run)
 
     def stream() -> Iterator[str]:
         try:
             # closing(): when the browser goes away, the stream from the API is closed with it.
             with closing(api.events(request_id)) as progress:
                 for event in progress:
-                    yield _run_step(event)
+                    run.add(event)
+                    yield _panel("done" if event.kind == "done" else "progress", run)
         except ApiRejectedError as error:
-            yield _lost(f"Live status refused: {error.reason}.")
+            yield lost(f"Live status refused: {error.reason}.")
         except ApiUnavailableError as error:
             logger.warning("live status of %s broke off: %s", request_id, error)
-            yield _lost("Live status lost: the API could not be reached.")
+            yield lost("Live status lost: the API could not be reached.")
         except Exception:  # a streamed answer cannot become an error page; the browser must still get done
             logger.exception("live status of %s failed", request_id)
-            yield _lost("Live status failed.")
+            yield lost("Live status failed.")
 
     return Response(stream_with_context(stream()), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-def _run_step(event: ProgressEvent) -> str:
-    return sse(event.kind, _line(event.outcome or "step", event.label, event.at))  # "step" or "done", as the API names them
+def _panel(name: str, run: RunView) -> str:
+    """The progress panel as it is now, without blank lines, which would be empty data lines."""
+    drawn = render_template("due_diligence/_run_progress.html", run=run)
+    return sse(name, "\n".join(line.strip() for line in drawn.splitlines() if line.strip()))
 
 
-def _lost(message: str) -> str:
-    """The done event for a live status that broke off: the run itself may well carry on."""
-    return sse("done", _line("lost", f"{message} The agents may still be working; reload the page to check.", datetime.now(UTC)))
-
-
-def _line(kind: str, label: str, at: datetime) -> str:
-    """One `<li>` for the list, without the blank lines around it, which would be empty data lines."""
-    return render_template("due_diligence/_run_step.html", kind=kind, label=label, at=at).strip()
+def last_run(audit: list[AuditEvent]) -> dict[str, Any] | None:
+    """What the agents' runs of this request did, from the usage each left in the audit trail: the
+    steps and how long each took, over every run (one that paused for a person is two)."""
+    runs = [json.loads(event.new_value) for event in audit if event.action == "run_usage" and event.new_value]
+    steps = {step: seconds for run in runs for step, seconds in run.get("steps", {}).items() if step in RUN_STEPS}
+    if not steps:
+        return None
+    totals = {name: sum(run.get(name, 0) for run in runs) for name in ("seconds", "llm_calls", "input_tokens", "output_tokens", "tool_calls", "cost_usd")}
+    return {"steps": [(RUN_STEPS[step], steps.get(step)) for step in RUN_STEPS], "longest": max(steps.values()), **totals}
 
 
 def _act(request_id: str, action: Callable[[ApiClient], RequestDetail], done: Callable[[RequestDetail], str]) -> ResponseReturnValue:
@@ -277,10 +292,9 @@ def _choice[E: StrEnum](kind: type[E], value: str) -> E | None:
         return None
 
 
-def _assignees(chosen: str) -> list[str]:
+def _assignees(analysts: list[str], chosen: str) -> list[str]:
     """Requests are assigned to the analyst who created them. One assigned to someone else (from
     the CLI) is still filtered on when the URL names them, so the drop-down keeps that name."""
-    analysts = user_api().analysts()
     return analysts if not chosen or chosen in analysts else [*analysts, chosen]
 
 

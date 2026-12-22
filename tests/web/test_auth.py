@@ -88,7 +88,9 @@ class FakeApi:
             account = self.accounts[body["username"]]
             account.update(must_change_password=False, auth_version=account["auth_version"] + 1)
             return httpx.Response(200, json=account)
-        return httpx.Response(200, json={"status": "ok", "version": "1"})
+        if path == "/requests":  # the first page, once signed in
+            return httpx.Response(200, json={"requests": []})
+        return httpx.Response(404, json={"detail": f"this fake API has no {path}"})
 
 
 def _app(settings: Settings = SETTINGS, fake: FakeApi | None = None) -> Flask:

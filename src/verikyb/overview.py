@@ -21,13 +21,16 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Engine, insert, select, text
+from sqlalchemy import Engine, insert, null, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
+from verikyb.audit.log import REQUEST_CREATED, request_as_created
 from verikyb.case import CaseView
 from verikyb.chat.assistant import DECISION, INSTRUCTION, NO_MODEL, REFUSAL
-from verikyb.db.schema import admin_events, request_summaries
-from verikyb.models import DomainModel, FlagStatus, RequestStatus
+from verikyb.db.engine import at_once
+from verikyb.db.schema import admin_events, audit_events, request_summaries
+from verikyb.finance.concentration import PortfolioEntry, portfolio_entry
+from verikyb.models import DomainModel, FlagStatus, KYBRequest, RequestStatus
 from verikyb.observability.spend import COSTED_CALLS
 
 logger = logging.getLogger(__name__)
@@ -75,17 +78,38 @@ class RequestSummaries:
         except Exception:
             logger.exception("the summary of %s could not be written", view.case.request.request_id)
 
+    def behind(self, request_id: str) -> None:
+        """The request is about to change: until it is summarised again, lists read the case itself."""
+        with at_once(self._engine) as connection:
+            connection.execute(update(request_summaries).where(request_summaries.c.request_id == request_id).values(request=null(), portfolio=null()))
+
+    def requests(self) -> tuple[list[KYBRequest], list[str]]:
+        """Every request, newest first, as last summarised, and which of them have no summary to go by
+        now (a run is changing them, or they were never summarised): those are as they were created."""
+        created = select(audit_events.c.event, request_summaries.c.request).join_from(audit_events, request_summaries, audit_events.c.request_id == request_summaries.c.request_id, isouter=True)
+        with at_once(self._engine) as connection:
+            rows = connection.execute(created.where(audit_events.c.action == REQUEST_CREATED).order_by(audit_events.c.seq.desc())).all()
+        listed = [KYBRequest.model_validate(row.request) if row.request else request_as_created(row.event) for row in rows]
+        return listed, [request.request_id for request, row in zip(listed, rows, strict=True) if not row.request]
+
+    def portfolio(self) -> list[PortfolioEntry]:
+        """What the portfolio measures compare, for every request that has a summary."""
+        with at_once(self._engine) as connection:
+            return [PortfolioEntry.model_validate(row) for row in connection.execute(select(request_summaries.c.portfolio).where(request_summaries.c.portfolio.is_not(None))).scalars()]
+
     def missing(self, request_ids: list[str]) -> list[str]:
         """Those of the requests that have no summary yet."""
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             known = set(connection.execute(select(request_summaries.c.request_id)).scalars())
         return [request_id for request_id in request_ids if request_id not in known]
 
     def _row(self, view: CaseView) -> dict[str, Any]:
         case, request = view.case, view.case.request
         decision = case.decision
-        with self._engine.connect() as connection:
-            submitted = connection.execute(text("SELECT max(at) FROM audit_events WHERE request_id = :id AND action = :action"), {"id": request.request_id, "action": SUBMITTED_ACTION}).scalar_one()
+        submitted = None
+        if request.status == RequestStatus.SUBMITTED:
+            with at_once(self._engine) as connection:
+                submitted = connection.execute(text("SELECT max(at) FROM audit_events WHERE request_id = :id AND action = :action"), {"id": request.request_id, "action": SUBMITTED_ACTION}).scalar_one()
         return {
             "request_id": request.request_id,
             "customer_name": request.customer_name[:200],
@@ -101,18 +125,20 @@ class RequestSummaries:
             "override_reason": decision.override_reason if decision else None,
             "decided_by": decision.decided_by if decision else None,
             "second_reviewer": decision.second_reviewer if decision else None,
-            "submitted_at": submitted if request.status == RequestStatus.SUBMITTED else None,
+            "submitted_at": submitted,
             "sent_back": len(case.returned_reviews),
             "flags": len(case.flags),
             "open_flags": sum(flag.status is FlagStatus.OPEN for flag in case.flags),
             "failed_step": view.failed.step if view.failed else None,
             "updated_at": self._now(),
+            "request": request.model_dump(mode="json"),
+            "portfolio": portfolio_entry(case).model_dump(mode="json"),
         }
 
     def _upsert(self, row: dict[str, Any]) -> None:
         statement = postgres_insert(request_summaries).values(**row)
         statement = statement.on_conflict_do_update(index_elements=[request_summaries.c.request_id], set_={name: statement.excluded[name] for name in row if name != "request_id"})
-        with self._engine.begin() as connection:
+        with at_once(self._engine) as connection:
             connection.execute(statement)
 
 
@@ -178,7 +204,7 @@ class OverviewReports:
     def report(self, days: int = 30) -> Overview:
         """The requests created in the last `days` days, today included."""
         since, until = self._period(days)
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = [dict(row) for row in connection.execute(select(request_summaries).where(request_summaries.c.created_at >= since, request_summaries.c.created_at < until)).mappings()]
             activity = self._activity(connection, since, until)
             # Every call ever made for the period's requests: the calls' times are unbounded, the
@@ -240,7 +266,7 @@ class OverviewReports:
             LEFT JOIN (SELECT request_id, sum(cost) AS cost_usd, count(*) FILTER (WHERE cost IS NULL) AS unpriced_calls FROM ({COSTED_CALLS}) costed GROUP BY request_id) spent ON spent.request_id = s.request_id
             WHERE s.created_at >= :from AND s.created_at < :to ORDER BY s.created_at
         """)
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(query, {"since": ALL_TIME, "until": FOREVER, "from": since, "to": until}).mappings().all()
         out = io.StringIO()
         writer = csv.writer(out)
@@ -260,7 +286,7 @@ class OverviewReports:
             FROM chat_messages q LEFT JOIN chat_messages a ON a.reply_to = q.message_id
             WHERE q.role = 'user' AND q.created_at >= :since AND q.created_at < :until ORDER BY q.seq
         """)
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(query, {"since": since, "until": until}).mappings().all()
         self._record(by, "chat_exported", {"days": days, "questions": len(rows)})
         for row in rows:
@@ -285,7 +311,7 @@ class OverviewReports:
             )
 
     def _record(self, actor: str, action: str, details: dict[str, Any]) -> None:
-        with self._engine.begin() as connection:
+        with at_once(self._engine) as connection:
             connection.execute(insert(admin_events).values(at=self._now(), actor=actor, action=action, details=details))
 
 

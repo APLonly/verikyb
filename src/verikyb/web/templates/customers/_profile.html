@@ -7,8 +7,8 @@
 {% set customer = case.customer %}
 {% set sources = customer.field_sources if customer else {} %}
 
-<section class="mb-4" aria-labelledby="hierarchy-title">
-  <h2 id="hierarchy-title" class="h6 text-uppercase text-body-secondary">Corporate hierarchy</h2>
+<section class="panel" aria-labelledby="hierarchy-title">
+  <h2 id="hierarchy-title" class="section-title">Corporate hierarchy</h2>
   {% if profile.nodes %}
     {# The graph, drawn by customers.js from this JSON (tojson escapes quotes and angle brackets, so
        no name can leave the attribute); the table below holds the same links, for screen readers
@@ -32,8 +32,8 @@
   {% endif %}
 </section>
 
-<section class="mb-4" aria-labelledby="psc-title">
-  <h2 id="psc-title" class="h6 text-uppercase text-body-secondary">Persons with significant control</h2>
+<section class="panel" aria-labelledby="psc-title">
+  <h2 id="psc-title" class="section-title">Persons with significant control</h2>
   {% if direct %}
     <ul class="small">
       {% for link in direct %}<li>{{ names[link.owner] }}: {{ link.label }}{{ cite(link.evidence_ids) }}</li>{% endfor %}
@@ -43,8 +43,8 @@
   {% endif %}
 </section>
 
-<section class="mb-4" aria-labelledby="officers-title">
-  <h2 id="officers-title" class="h6 text-uppercase text-body-secondary">Directors and officers</h2>
+<section class="panel" aria-labelledby="officers-title">
+  <h2 id="officers-title" class="section-title">Directors and officers</h2>
   <table class="table table-sm small align-top" aria-labelledby="officers-title">
     <thead>
       <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Appointed</th><th scope="col">Born</th><th scope="col">Nationality</th><th scope="col">Lives in</th><th scope="col">Source</th></tr>
@@ -54,8 +54,8 @@
         <tr{% if officer.resigned_on %} class="text-body-secondary"{% endif %}>
           <td>{{ officer.name }}{% if officer.resigned_on %} <span class="badge text-bg-light">resigned {{ officer.resigned_on }}</span>{% endif %}</td>
           <td>{{ officer.role }}</td>
-          <td>{{ officer.appointed_on or "not given" }}</td>
-          <td>{{ officer.born or "not given" }}</td>
+          <td class="text-nowrap">{{ officer.appointed_on or "not given" }}</td>
+          <td class="text-nowrap">{{ officer.born or "not given" }}</td>
           <td>{{ officer.nationality or "not given" }}</td>
           <td>{{ officer.country_of_residence or "not given" }}</td>
           <td>{{ cite(officer.evidence_ids) or "none" }}</td>
@@ -69,27 +69,31 @@
 
 <div class="row g-3">
   <section class="col-md-6" aria-labelledby="identifiers-title">
-    <h2 id="identifiers-title" class="h6 text-uppercase text-body-secondary">Identifiers and address</h2>
-    <dl class="row small">
-      {{ fact("Legal name", customer.legal_name if customer else none, sources.get("legal_name")) }}
-      {{ fact("Company number", customer.company_number if customer else none, sources.get("company_number")) }}
-      {{ fact("LEI", customer.lei if customer else none, sources.get("lei")) }}
-      {{ fact("FCA FRN", customer.frn if customer else none, sources.get("frn")) }}
-      {{ fact("Legal form", customer.legal_form if customer else none, sources.get("legal_form")) }}
-      {{ fact("Incorporated", customer.incorporation_date if customer else none, sources.get("incorporation_date")) }}
-      {{ fact("Registered address", address(customer.registered_address) if customer else none, sources.get("registered_address")) }}
-    </dl>
+    <div class="card h-100"><div class="card-body">
+      <h2 id="identifiers-title" class="section-title">Identifiers and address</h2>
+      <dl class="row small mb-0">
+        {{ fact("Legal name", customer.legal_name if customer else none, sources.get("legal_name")) }}
+        {{ fact("Company number", customer.company_number if customer else none, sources.get("company_number")) }}
+        {{ fact("LEI", customer.lei if customer else none, sources.get("lei")) }}
+        {{ fact("FCA FRN", customer.frn if customer else none, sources.get("frn")) }}
+        {{ fact("Legal form", (customer.legal_form if customer else none) | legal_form, sources.get("legal_form")) }}
+        {{ fact("Incorporated", customer.incorporation_date if customer else none, sources.get("incorporation_date")) }}
+        {{ fact("Registered address", address(customer.registered_address) if customer else none, sources.get("registered_address")) }}
+      </dl>
+    </div></div>
   </section>
   {% if case.request.jurisdiction == "GB" %}
     <section class="col-md-6" aria-labelledby="permissions-title">
-      <h2 id="permissions-title" class="h6 text-uppercase text-body-secondary">FCA permissions{{ cite(sources.get("fca_permissions")) }}</h2>
-      {% if customer and customer.fca_permissions %}
-        <ul class="small">{% for permission in customer.fca_permissions %}<li>{{ permission }}</li>{% endfor %}</ul>
-      {% elif customer and customer.frn %}
-        <p class="small text-body-secondary">None listed on the FCA register.</p>
-      {% else %}
-        <p class="small text-body-secondary">Not on the FCA register.</p>
-      {% endif %}
+      <div class="card h-100"><div class="card-body">
+        <h2 id="permissions-title" class="section-title">FCA permissions{{ cite(sources.get("fca_permissions")) }}</h2>
+        {% if customer and customer.fca_permissions %}
+          <ul class="small mb-0">{% for permission in customer.fca_permissions %}<li>{{ permission }}</li>{% endfor %}</ul>
+        {% elif customer and customer.frn %}
+          <p class="small text-body-secondary mb-0">None listed on the FCA register.</p>
+        {% else %}
+          <p class="small text-body-secondary mb-0">Not on the FCA register.</p>
+        {% endif %}
+      </div></div>
     </section>
   {% endif %}
 </div>

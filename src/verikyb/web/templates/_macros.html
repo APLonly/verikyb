@@ -9,8 +9,12 @@
   "concentration": "Concentration",
 } %}
 
-{# Evidence chips, one per ID. None or [] prints nothing, so a field with no source is still safe. #}
-{% macro cite(ids) %}{% for id in ids or [] %} <span class="evidence-id">{{ id }}</span>{% endfor %}{% endmacro %}
+{# Where a fact comes from: a chip for each source, with the IDs of its records for whoever points at
+   it, and for a screen reader. None or [] prints nothing, so a field with no source is still safe. #}
+{% macro cite(ids) %}{% for source, found in ids | by_source %} <span class="evidence-id" title="{{ found | join("\n") }}">{{ source }}{% if found | length > 1 %} ×{{ found | length }}{% endif %}<span class="visually-hidden"> ({{ found | join(", ") }})</span></span>{% endfor %}{% endmacro %}
+
+{# The policies a flag rests on, by their section: "POL-3.3, POL-3.1". #}
+{% macro policies(citations) %}<span title="{{ citations | join("\n") }}">{{ citations | map("policy_section") | join(", ") }}</span>{% endmacro %}
 
 {# A word from an enum: "edited_by_analyst" -> "Edited by analyst". #}
 {% macro label(value) %}{{ (value | replace("_", " ")) | capitalize }}{% endmacro %}
@@ -55,7 +59,25 @@
 {% macro score(value) %}{{ "%.2f" | format(value) if value is not none else "" }}{% endmacro %}
 
 {# A moment, in UTC, as people read it: "16 Dec 2026 14:05". #}
-{% macro when(value) %}{{ value.strftime("%d %b %Y %H:%M") if value else "" }}{% endmacro %}
+{% macro when(value) %}{{ value | utc if value else "" }}{% endmacro %}
+
+{# A share in whole percent; a trace of something is 1%, not none. #}
+{% macro share_of(used, total) %}{{ [1, (100 * used / total) | round | int] | max if used else 0 }}%{% endmacro %}
+
+{# How much of something is used: a bar, and the same in figures, which is what a screen reader reads.
+   Nearly full, it changes colour; the figures say it too. #}
+{% macro meter(used, total, name, figures, limit=true) -%}
+  {% set share = [100, 100 * used / total] | min if total else 0 %}
+  <div class="meter-figures"><span>{{ name }}</span><span>{{ figures }}</span></div>
+  <div class="meter{{ ' is-high' if limit and share >= 85 }}" aria-hidden="true"><span style="width: {{ "%.1f" | format(share) }}%"></span></div>
+{%- endmacro %}
+
+{# A chart, drawn by customers.js from data the server worked out: a gap where a value is missing. The
+   table it names, below it, holds the same numbers. #}
+{% macro chart(kind, data, description, table_id) %}
+  <div class="chart"><canvas role="img" aria-label="{{ description }} The table below has the same numbers." aria-describedby="{{ table_id }}"
+          data-kind="{{ kind }}" data-chart='{{ data | tojson }}'></canvas></div>
+{% endmacro %}
 
 {# A link only to the web: a URL from a source that is not http(s) (javascript:, data:) is shown
    as text, never followed. #}

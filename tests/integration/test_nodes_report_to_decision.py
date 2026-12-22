@@ -2,6 +2,7 @@
 a reviewer and the decision it records."""
 
 import json
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -15,10 +16,15 @@ from litellm.types.llms.openai import AllMessageValues
 from verikyb.agents import critic
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import decision, human_review, report_writer
-from verikyb.case import CaseState, ReturnedReview
+from verikyb.case import CaseState, CaseView, ReturnedReview
+from verikyb.config import load_questionnaire
 from verikyb.guardrails.output_checks import supported
 from verikyb.llm.gateway import LLMResult, ModelTask
 from verikyb.models import Claim, Decision, DecisionOutcome, FlagStatus, KYBRequest, Report, ReportSection, RequestStatus, RiskCategory, RiskFlag, RiskLevel
+from verikyb.reports.render import report_view
+from verikyb.wording import case_summary
+
+from .conftest import ROOT
 
 SCENARIOS = [
     ("Larkfield Ventures Ltd", "99000101"),
@@ -35,8 +41,8 @@ SCENARIOS = [
 def report(assess: Callable[..., Any], deps_factory: Callable[..., Deps], run_node: Callable[..., Any]) -> Callable[..., Any]:
     """Runs the pipeline on a request, then the report writer (with `llm`, if given) and the critic."""
 
-    async def run(name: str, number: str | None, llm: Any = None) -> CaseState:
-        case = await assess(name, number)
+    async def run(name: str, number: str | None, llm: Any = None, jurisdiction: str = "GB") -> CaseState:
+        case = await assess(name, number, jurisdiction)
         deps = deps_factory(llm=llm)
         case = await run_node(report_writer.run, case, deps)
         return await run_node(critic.run, case, deps)
@@ -47,6 +53,12 @@ def report(assess: Callable[..., Any], deps_factory: Callable[..., Deps], run_no
 def _claims(case: CaseState) -> dict[str, list[Claim]]:
     assert case.report is not None
     return {section.title: section.claims for section in case.report.sections}
+
+
+def _not_completed(case: CaseState) -> list[str]:
+    """What the report page lists under "Checks not completed"."""
+    notes = {group.title: group.lines for group in report_view(CaseView(case=case, waiting_for=None), load_questionnaire(ROOT / "config")).notes}
+    return notes["Checks not completed"]
 
 
 # The report and the critic
@@ -64,7 +76,9 @@ async def test_without_a_model_every_scenario_gets_a_report_whose_claims_cite_ev
     assert all(supported(claim, known) for claims in _claims(case).values() for claim in claims)
     assert list(_claims(case)) == [title for title in report_writer.SECTIONS if title in _claims(case)]  # in order
     assert "Risk assessment" in _claims(case)  # every scenario raises a flag
-    assert case.report.summary.endswith("without a language model.")
+    assert case.report.summary == case_summary(case)  # the case in words
+    assert not re.search(r"Error|https?://|answered \d|\bNone\b|_", case.report.summary)  # and in nothing but words
+    assert f"{len(_not_completed(case))} checks were not completed" in case.report.summary  # as many as the report lists
     assert any(note.startswith("report writer: ") for note in case.unavailable)
     assert case.critic_notes == []  # nothing to remove, and every citation in the case resolves
     assert case.request.status is RequestStatus.READY_FOR_REVIEW
@@ -75,21 +89,49 @@ async def test_the_code_report_says_what_was_searched_and_what_was_not(report: C
     case = await report("Larkfield Ventures Ltd", "99000101")
 
     [screened, news] = _claims(case)["Screening and adverse media"]
-    assert "lists searched: synthetic; 0 candidate matches" in screened.text  # not a bare "no match"
+    assert "lists searched: Demo list; 0 candidate matches" in screened.text  # not a bare "no match"
     assert screened.evidence_ids == ["sanctions:screening:KYB-01"]
     assert news.text == "No adverse news found in 3 news searches."
-    assert case.report is not None
-    assert "Not available: " in case.report.summary
-    assert "sanctions lists not searched (not downloaded)" in case.report.summary
+    assert any(line.startswith("Sanctions lists not searched (not downloaded)") for line in _not_completed(case))
 
 
 @pytest.mark.anyio
 async def test_each_holding_cites_the_ownership_records_on_its_own_paths(report: Callable[..., Any]) -> None:
     case = await report("Quillon Trade Finance Ltd", "99000102")
 
-    claims = {claim.text.split(" holds ")[0]: claim.evidence_ids for claim in _claims(case)["Ownership and control"]}
+    owners = _claims(case)["Ownership and control"]
+    claims = {claim.text.split(" holds ")[0]: claim.evidence_ids for claim in owners}
+    assert [claim.text for claim in owners][:2] == ["Priya Raman holds 25-50% (beneficial owner).", "Gideon Ashworth holds 12.5-42.2% (possible beneficial owner)."]
     assert claims["Priya Raman"] == ["companies_house:99000102:owners"]  # held directly
     assert claims["Gideon Ashworth"] == ["companies_house:99000102:owners", "companies_house:99000204:owners", "companies_house:99000205:owners"]
+
+
+@pytest.mark.anyio
+async def test_the_worst_risk_comes_first_whatever_order_the_rules_ran_in(report: Callable[..., Any]) -> None:
+    case = await report("Quillon Trade Finance Ltd", "99000102")
+
+    levels = [claim.text.split(":")[0] for claim in _claims(case)["Risk assessment"]]
+
+    assert [flag.severity.upper() for flag in case.flags] == ["MEDIUM", "HIGH"]
+    assert levels == ["HIGH", "MEDIUM"]
+
+
+@pytest.mark.anyio
+async def test_an_indian_company_s_status_reads_on_in_its_sentence(report: Callable[..., Any]) -> None:
+    case = await report("Deccan Polymer Works Private Limited", "U22209MH2017PTC990110", jurisdiction="IN")
+
+    [identity] = _claims(case)["Identity and registration"]
+    assert identity.text == "Deccan Polymer Works Private Limited is registered under number U22209MH2017PTC990110, incorporated 2017-02-15, status active."
+
+
+@pytest.mark.anyio
+async def test_a_possible_match_names_its_list_as_people_do(report: Callable[..., Any]) -> None:
+    case = await report("Brookmere Analytics Ltd", "99000104")
+    [hit] = case.screening_hits
+
+    lines = [claim.text for claim in _claims(case)["Screening and adverse media"]]
+
+    assert f"{hit.screened_name} ({hit.party_role}) against {hit.matched_name} on Demo list: needs review." in lines
 
 
 @pytest.mark.anyio
@@ -110,7 +152,8 @@ async def test_a_company_not_in_the_registry_still_gets_a_report_of_why(report: 
     assert list(_claims(case)) == ["Risk assessment"]
     assert flag.evidence_ids == ["companies_house:search:nonexistent-widgets"]
     assert case.report is not None
-    assert "Not available: registry: " in case.report.summary
+    assert case.report.summary.startswith("Nonexistent Widgets Ltd was not identified in the company registers, so the checks that need a registry record could not be made. ")
+    assert "Report: the AI model was not available, so it was written from the facts alone." in _not_completed(case)
 
 
 class ReportModel:

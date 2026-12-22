@@ -10,7 +10,8 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:49.825186Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T12:23:08.919350Z"
       },
       "document_paths": [
         "D:\\Project\\15. verikyb\\data\\synthetic\\documents\\U22209MH2017PTC990110_certificate_of_incorporation.pdf",
@@ -91,7 +92,7 @@
             "india_registry:U22209MH2017PTC990110:profile"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:49.909615Z"
+        "last_refreshed": "2026-12-22T12:23:09.126471Z"
       },
       "officers": [
         {
@@ -139,7 +140,7 @@
           "sha256": "eb3c4078a54ab49e5f3e182346520fda7137b97614d0eb55a72ccf74cb7b3da3",
           "page_count": 1,
           "uploaded_by": "analyst-1",
-          "uploaded_at": "2026-12-18T12:22:58.977535Z",
+          "uploaded_at": "2026-12-22T12:23:17.737474Z",
           "fields": [
             {
               "name": "company_name",
@@ -194,7 +195,7 @@
           "sha256": "c169be3b97ba81ea4aa568e5d9776a560e3a11f828263d7167f0f812a43d4a27",
           "page_count": 1,
           "uploaded_by": "analyst-1",
-          "uploaded_at": "2026-12-18T12:22:59.104777Z",
+          "uploaded_at": "2026-12-22T12:23:17.862177Z",
           "fields": [
             {
               "name": "gstin",
@@ -256,7 +257,7 @@
           "sha256": "fb5d9b2ab009a0f3451f0078748eef06fcceb111b04b8cc153d50aac24b7d970",
           "page_count": 1,
           "uploaded_by": "analyst-1",
-          "uploaded_at": "2026-12-18T12:22:59.170577Z",
+          "uploaded_at": "2026-12-22T12:23:17.931282Z",
           "fields": [
             {
               "name": "pan",
@@ -290,7 +291,7 @@
           "sha256": "d6d1310911253bfaec972fb095fbbef4dcea9eda2fb9497258254f4808bc83e7",
           "page_count": 1,
           "uploaded_by": "analyst-1",
-          "uploaded_at": "2026-12-18T12:22:59.324355Z",
+          "uploaded_at": "2026-12-22T12:23:18.071349Z",
           "fields": [
             {
               "name": "company_name",
@@ -525,7 +526,7 @@
         {
           "document": "certificate_of_incorporation",
           "issue": "address_mismatch",
-          "detail": "certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "detail": "Certificate of incorporation, registered office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
           "evidence_ids": [
             "document:DOC-eb3c4078a54a:registered_office",
             "india_registry:U22209MH2017PTC990110:profile"
@@ -745,7 +746,7 @@
         {
           "question_id": "legal_form",
           "status": "auto_filled",
-          "value": "Private Limited Company",
+          "value": "Private limited company",
           "source": "india_registry",
           "evidence_ids": [
             "india_registry:U22209MH2017PTC990110:profile"
@@ -811,7 +812,7 @@
         {
           "question_id": "pscs",
           "status": "auto_filled",
-          "value": "Vikram Joshi (52-52%); Neha Kulkarni (40-40%); Anil Deshpande (8-8%)",
+          "value": "Vikram Joshi (52%); Neha Kulkarni (40%); Anil Deshpande (8%)",
           "source": "india_registry",
           "evidence_ids": [
             "india_registry:U22209MH2017PTC990110:owners"
@@ -925,7 +926,7 @@
           "rule_id": "documents.mismatch",
           "category": "filing",
           "severity": "medium",
-          "title": "certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
+          "title": "Certificate of incorporation, registered office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'",
           "evidence_ids": [
             "document:DOC-eb3c4078a54a:registered_office",
             "india_registry:U22209MH2017PTC990110:profile"
@@ -956,14 +957,14 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-18T12:22:59.401511Z",
-        "summary": "Deccan Polymer Works Private Limited: the rules engine suggests a medium risk tier with 2 risk flags. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; financials: no free filings source for this jurisdiction; nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "generated_at": "2026-12-22T12:23:18.166889Z",
+        "summary": "Deccan Polymer Works Private Limited (number U22209MH2017PTC990110) is a private limited company, incorporated on 15 February 2017. Its registry status is active. The rules suggest a medium risk tier: 2 open flags. First to look at: Certificate of incorporation, registered office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'; GST certificate, address: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'. It is owned by Vikram Joshi (52%), Neha Kulkarni (40%), Anil Deshpande (8%). Screening found no sanctions or PEP match that needs review. 5 checks were not completed; the report lists them.",
         "sections": [
           {
             "title": "Identity and registration",
             "claims": [
               {
-                "text": "Deccan Polymer Works Private Limited is registered under number U22209MH2017PTC990110, incorporated 2017-02-15, status Active.",
+                "text": "Deccan Polymer Works Private Limited is registered under number U22209MH2017PTC990110, incorporated 2017-02-15, status active.",
                 "evidence_ids": [
                   "india_registry:U22209MH2017PTC990110:profile"
                 ]
@@ -974,19 +975,19 @@
             "title": "Ownership and control",
             "claims": [
               {
-                "text": "Vikram Joshi holds 52-52% (ubo).",
+                "text": "Vikram Joshi holds 52% (beneficial owner).",
                 "evidence_ids": [
                   "india_registry:U22209MH2017PTC990110:owners"
                 ]
               },
               {
-                "text": "Neha Kulkarni holds 40-40% (ubo).",
+                "text": "Neha Kulkarni holds 40% (beneficial owner).",
                 "evidence_ids": [
                   "india_registry:U22209MH2017PTC990110:owners"
                 ]
               },
               {
-                "text": "Anil Deshpande holds 8-8% (below threshold).",
+                "text": "Anil Deshpande holds 8% (below the threshold).",
                 "evidence_ids": [
                   "india_registry:U22209MH2017PTC990110:owners"
                 ]
@@ -997,7 +998,7 @@
             "title": "Screening and adverse media",
             "claims": [
               {
-                "text": "Sanctions and PEP screening: Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: synthetic; 0 candidate matches.",
+                "text": "Sanctions and PEP screening: Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: Demo list; 0 candidate matches.",
                 "evidence_ids": [
                   "sanctions:screening:KYB-01"
                 ]
@@ -1016,7 +1017,7 @@
             "title": "Risk assessment",
             "claims": [
               {
-                "text": "MEDIUM: certificate of incorporation, registered_office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'.",
+                "text": "MEDIUM: Certificate of incorporation, registered office: the document says 'Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India', the registry 'Survey No. 52, Hinjewadi Phase 2, 411057'.",
                 "evidence_ids": [
                   "document:DOC-eb3c4078a54a:registered_office",
                   "india_registry:U22209MH2017PTC990110:profile"
@@ -1045,7 +1046,7 @@
           "source": "india_registry",
           "locator": "india_registry/U22209MH2017PTC990110/profile",
           "excerpt": "Deccan Polymer Works Private Limited (U22209MH2017PTC990110), Active, incorporated 2017-02-15; registered office Survey No. 52, Hinjewadi Phase 2, 411057; activity codes 22209; accounts overdue: False; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:49.884776Z"
+          "retrieved_at": "2026-12-22T12:23:09.078370Z"
         },
         {
           "evidence_id": "india_registry:U22209MH2017PTC990110:officers",
@@ -1053,7 +1054,7 @@
           "source": "india_registry",
           "locator": "india_registry/U22209MH2017PTC990110/officers",
           "excerpt": "Vikram Joshi (Director); Neha Kulkarni (Director)",
-          "retrieved_at": "2026-12-18T12:22:49.900067Z"
+          "retrieved_at": "2026-12-22T12:23:09.109041Z"
         },
         {
           "evidence_id": "gleif:U22209MH2017PTC990110",
@@ -1061,7 +1062,7 @@
           "source": "gleif",
           "locator": "gleif/U22209MH2017PTC990110",
           "excerpt": "No LEI is registered with GLEIF for company number U22209MH2017PTC990110",
-          "retrieved_at": "2026-12-18T12:22:49.909600Z"
+          "retrieved_at": "2026-12-22T12:23:09.126438Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:company_name",
@@ -1069,7 +1070,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/company_name",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: company_name = Deccan Polymer Works Private Limited",
-          "retrieved_at": "2026-12-18T12:22:58.977646Z"
+          "retrieved_at": "2026-12-22T12:23:17.737644Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:cin",
@@ -1077,7 +1078,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/cin",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: cin = U22209MH2017PTC990110",
-          "retrieved_at": "2026-12-18T12:22:58.977661Z"
+          "retrieved_at": "2026-12-22T12:23:17.737658Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:pan",
@@ -1085,7 +1086,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/pan",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: pan = AAPCD9904P",
-          "retrieved_at": "2026-12-18T12:22:58.977667Z"
+          "retrieved_at": "2026-12-22T12:23:17.737664Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:roc",
@@ -1093,7 +1094,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/roc",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: roc = RoC-Pune",
-          "retrieved_at": "2026-12-18T12:22:58.977672Z"
+          "retrieved_at": "2026-12-22T12:23:17.737669Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:incorporation_date",
@@ -1101,7 +1102,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/incorporation_date",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: incorporation_date = 2017-02-15",
-          "retrieved_at": "2026-12-18T12:22:58.977678Z"
+          "retrieved_at": "2026-12-22T12:23:17.737674Z"
         },
         {
           "evidence_id": "document:DOC-eb3c4078a54a:registered_office",
@@ -1109,7 +1110,7 @@
           "source": "document",
           "locator": "document/DOC-eb3c4078a54a/registered_office",
           "excerpt": "U22209MH2017PTC990110_certificate_of_incorporation.pdf, page 1: registered_office = Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
-          "retrieved_at": "2026-12-18T12:22:58.977683Z"
+          "retrieved_at": "2026-12-22T12:23:17.737679Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:gstin",
@@ -1117,7 +1118,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/gstin",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: gstin = 27AAPCD9904P1ZQ",
-          "retrieved_at": "2026-12-18T12:22:59.104834Z"
+          "retrieved_at": "2026-12-22T12:23:17.862234Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:legal_name",
@@ -1125,7 +1126,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/legal_name",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: legal_name = Deccan Polymer Works Private Limited",
-          "retrieved_at": "2026-12-18T12:22:59.104845Z"
+          "retrieved_at": "2026-12-22T12:23:17.862245Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:trade_name",
@@ -1133,7 +1134,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/trade_name",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: trade_name = Deccan Polymer Works Private Limited",
-          "retrieved_at": "2026-12-18T12:22:59.104850Z"
+          "retrieved_at": "2026-12-22T12:23:17.862251Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:constitution",
@@ -1141,7 +1142,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/constitution",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: constitution = Private Limited Company",
-          "retrieved_at": "2026-12-18T12:22:59.104855Z"
+          "retrieved_at": "2026-12-22T12:23:17.862257Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:address",
@@ -1149,7 +1150,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/address",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: address = Plot 14, MIDC Bhosari, Pune, Maharashtra 411026, India",
-          "retrieved_at": "2026-12-18T12:22:59.104859Z"
+          "retrieved_at": "2026-12-22T12:23:17.862262Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:liability_date",
@@ -1157,7 +1158,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/liability_date",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: liability_date = 2017-07-01",
-          "retrieved_at": "2026-12-18T12:22:59.104864Z"
+          "retrieved_at": "2026-12-22T12:23:17.862268Z"
         },
         {
           "evidence_id": "document:DOC-c169be3b97ba:registration_type",
@@ -1165,7 +1166,7 @@
           "source": "document",
           "locator": "document/DOC-c169be3b97ba/registration_type",
           "excerpt": "U22209MH2017PTC990110_gst_certificate.pdf, page 1: registration_type = Regular",
-          "retrieved_at": "2026-12-18T12:22:59.104869Z"
+          "retrieved_at": "2026-12-22T12:23:17.862273Z"
         },
         {
           "evidence_id": "document:DOC-fb5d9b2ab009:pan",
@@ -1173,7 +1174,7 @@
           "source": "document",
           "locator": "document/DOC-fb5d9b2ab009/pan",
           "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: pan = AAPCD9904P",
-          "retrieved_at": "2026-12-18T12:22:59.170634Z"
+          "retrieved_at": "2026-12-22T12:23:17.931331Z"
         },
         {
           "evidence_id": "document:DOC-fb5d9b2ab009:name",
@@ -1181,7 +1182,7 @@
           "source": "document",
           "locator": "document/DOC-fb5d9b2ab009/name",
           "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: name = Deccan Polymer Works Private Limited",
-          "retrieved_at": "2026-12-18T12:22:59.170647Z"
+          "retrieved_at": "2026-12-22T12:23:17.931342Z"
         },
         {
           "evidence_id": "document:DOC-fb5d9b2ab009:incorporation_date",
@@ -1189,7 +1190,7 @@
           "source": "document",
           "locator": "document/DOC-fb5d9b2ab009/incorporation_date",
           "excerpt": "U22209MH2017PTC990110_pan_card.pdf, page 1: incorporation_date = 2017-02-15",
-          "retrieved_at": "2026-12-18T12:22:59.170656Z"
+          "retrieved_at": "2026-12-22T12:23:17.931348Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:company_name",
@@ -1197,7 +1198,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/company_name",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: company_name = Deccan Polymer Works Private Limited",
-          "retrieved_at": "2026-12-18T12:22:59.324422Z"
+          "retrieved_at": "2026-12-22T12:23:18.071418Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:cin",
@@ -1205,7 +1206,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/cin",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: cin = U22209MH2017PTC990110",
-          "retrieved_at": "2026-12-18T12:22:59.324431Z"
+          "retrieved_at": "2026-12-22T12:23:18.071429Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:as_at",
@@ -1213,7 +1214,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/as_at",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: as_at = 2026-03-31",
-          "retrieved_at": "2026-12-18T12:22:59.324437Z"
+          "retrieved_at": "2026-12-22T12:23:18.071434Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:valid_until",
@@ -1221,7 +1222,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/valid_until",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: valid_until = 2027-03-31",
-          "retrieved_at": "2026-12-18T12:22:59.324441Z"
+          "retrieved_at": "2026-12-22T12:23:18.071439Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_1_name",
@@ -1229,7 +1230,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_1_name",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_name = Vikram Joshi",
-          "retrieved_at": "2026-12-18T12:22:59.324446Z"
+          "retrieved_at": "2026-12-22T12:23:18.071444Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_1_shares",
@@ -1237,7 +1238,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_1_shares",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_shares = 5200",
-          "retrieved_at": "2026-12-18T12:22:59.324451Z"
+          "retrieved_at": "2026-12-22T12:23:18.071451Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_1_pct",
@@ -1245,7 +1246,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_1_pct",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_1_pct = 52.0",
-          "retrieved_at": "2026-12-18T12:22:59.324456Z"
+          "retrieved_at": "2026-12-22T12:23:18.071456Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_2_name",
@@ -1253,7 +1254,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_2_name",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_name = Neha Kulkarni",
-          "retrieved_at": "2026-12-18T12:22:59.324461Z"
+          "retrieved_at": "2026-12-22T12:23:18.071460Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_2_shares",
@@ -1261,7 +1262,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_2_shares",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_shares = 4000",
-          "retrieved_at": "2026-12-18T12:22:59.324466Z"
+          "retrieved_at": "2026-12-22T12:23:18.071467Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_2_pct",
@@ -1269,7 +1270,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_2_pct",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_2_pct = 40.0",
-          "retrieved_at": "2026-12-18T12:22:59.324471Z"
+          "retrieved_at": "2026-12-22T12:23:18.071472Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_3_name",
@@ -1277,7 +1278,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_3_name",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_name = Anil Deshpande",
-          "retrieved_at": "2026-12-18T12:22:59.324476Z"
+          "retrieved_at": "2026-12-22T12:23:18.071481Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_3_shares",
@@ -1285,7 +1286,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_3_shares",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_shares = 800",
-          "retrieved_at": "2026-12-18T12:22:59.324481Z"
+          "retrieved_at": "2026-12-22T12:23:18.071486Z"
         },
         {
           "evidence_id": "document:DOC-d6d131091125:shareholder_3_pct",
@@ -1293,7 +1294,7 @@
           "source": "document",
           "locator": "document/DOC-d6d131091125/shareholder_3_pct",
           "excerpt": "U22209MH2017PTC990110_shareholding_extract.pdf, page 1: shareholder_3_pct = 8.0",
-          "retrieved_at": "2026-12-18T12:22:59.324486Z"
+          "retrieved_at": "2026-12-22T12:23:18.071491Z"
         },
         {
           "evidence_id": "india_registry:U22209MH2017PTC990110:owners",
@@ -1301,15 +1302,15 @@
           "source": "india_registry",
           "locator": "india_registry/U22209MH2017PTC990110/owners",
           "excerpt": "Vikram Joshi 52%; Neha Kulkarni 40%; Anil Deshpande 8%",
-          "retrieved_at": "2026-12-18T12:22:59.335903Z"
+          "retrieved_at": "2026-12-22T12:23:18.082188Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
           "request_id": "KYB-01",
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
-          "excerpt": "Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-18T12:22:59.385318Z"
+          "excerpt": "Screened 4 of 4 parties: Deccan Polymer Works Private Limited, Vikram Joshi, Neha Kulkarni, Anil Deshpande; lists searched: Demo list; 0 candidate matches",
+          "retrieved_at": "2026-12-22T12:23:18.146846Z"
         },
         {
           "evidence_id": "news:search:deccan-polymer-works",
@@ -1317,7 +1318,7 @@
           "source": "news",
           "locator": "news/search/deccan-polymer-works",
           "excerpt": "News search for 'Deccan Polymer Works Private Limited': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:59.387163Z"
+          "retrieved_at": "2026-12-22T12:23:18.149161Z"
         },
         {
           "evidence_id": "news:search:vikram-joshi",
@@ -1325,7 +1326,7 @@
           "source": "news",
           "locator": "news/search/vikram-joshi",
           "excerpt": "News search for 'Vikram Joshi': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:59.388044Z"
+          "retrieved_at": "2026-12-22T12:23:18.150100Z"
         },
         {
           "evidence_id": "news:search:neha-kulkarni",
@@ -1333,7 +1334,7 @@
           "source": "news",
           "locator": "news/search/neha-kulkarni",
           "excerpt": "News search for 'Neha Kulkarni': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:59.388888Z"
+          "retrieved_at": "2026-12-22T12:23:18.150864Z"
         }
       ],
       "unavailable": [
@@ -1359,23 +1360,23 @@
   },
   "audit": [
     {
-      "event_id": "dca932f80263486d89302ad338cbbc31",
+      "event_id": "6872e1ac61d74dbf9161e14432c098f5",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:49.825250Z",
+      "at": "2026-12-22T12:23:08.919452Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Deccan Polymer Works Private Limited\",\"company_number\":\"U22209MH2017PTC990110\",\"jurisdiction\":\"IN\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:49.825186Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Deccan Polymer Works Private Limited\",\"company_number\":\"U22209MH2017PTC990110\",\"jurisdiction\":\"IN\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T12:23:08.919350Z\"}",
       "reason": null
     },
     {
-      "event_id": "898bada65e6e4de99cb1be4f4adf676d",
+      "event_id": "70a4388782f2425686bfb7f0385ec250",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:49.859533Z",
+      "at": "2026-12-22T12:23:09.049223Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -1383,15 +1384,27 @@
       "reason": null
     },
     {
-      "event_id": "423690956b6145dcb3bb12a0aa40c26b",
+      "event_id": "28893e72bd9442fd9e591b9cb24f8895",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:59.404246Z",
+      "at": "2026-12-22T12:23:18.173850Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
       "new_value": "ready_for_review",
+      "reason": null
+    },
+    {
+      "event_id": "636fefcbbaf74abb8c09a45ab7661a49",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T12:23:18.192435Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 9.15, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 11, \"tools\": [\"lookup_company\", \"get_officers\", \"gleif_parents\", \"get_psc\", \"ownership_paths\", \"screen_name\", \"screen_name\", \"screen_name\", \"screen_name\", \"search_policy\", \"search_policy\"], \"steps\": {\"intake\": 0.02, \"entity_resolver\": 0.07, \"document_agent\": 8.94, \"registry_verifier\": 0.02, \"ownership_investigator\": 0.03, \"screening_agent\": 0.03, \"adverse_media_agent\": 0.0, \"financials_agent\": 0.0, \"questionnaire_filler\": 0.01, \"risk_officer\": 0.01, \"report_writer\": 0.0, \"critic\": 0.01}}",
       "reason": null
     }
   ]

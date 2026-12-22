@@ -47,6 +47,8 @@ ROUTES = {
     ("GET", "/admin/spend"): "spend",
     ("GET", "/admin/prices"): "prices",
     ("POST", "/admin/prices"): "set_price",
+    ("GET", "/admin/models"): "model_status",
+    ("POST", "/admin/models/check"): "check_models",
     ("GET", "/admin/run-limits"): "run_limits",
     ("PUT", "/admin/run-limits"): "set_run_limits",
     ("GET", "/admin/overview"): "overview",
@@ -133,7 +135,7 @@ def test_confirming_the_company_and_retrying_reach_their_routes(api: ApiClient) 
 @pytest.mark.parametrize(
     ("acting", "status", "reason"),
     [
-        (("reviewer-1", Persona.REVIEWER), 403, "a reviewer cannot do this; it needs: analyst"),
+        (("reviewer-1", Persona.REVIEWER), 403, "a reviewer cannot do this; it needs: analyst, admin"),
         (None, 401, "the X-User-Id and X-Persona headers are needed"),
     ],
 )

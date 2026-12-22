@@ -10,13 +10,13 @@ from sqlalchemy import Engine
 
 from verikyb.chat.context import cited_evidence, tab_content
 from verikyb.chat.history import AlreadyAnsweredError, ChatHistory
-from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
+from verikyb.chat.suggested_questions import ANALYST, REVIEWER, suggested_questions
 from verikyb.config import load_high_risk_countries, load_questionnaire
 from verikyb.db import create_db_engine
 from verikyb.finance.concentration import concentration
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.guardrails.output_checks import cited_ids
-from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Evidence, Source, Tab, Workspace
+from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Evidence, Persona, Source, Tab, Workspace
 from verikyb.settings import Settings
 
 from .test_concentration import OWNERS, case
@@ -132,9 +132,28 @@ def test_citations_are_the_bracketed_evidence_ids(text: str, expected: list[str]
 # Suggested questions
 
 
-def test_every_tab_of_both_workspaces_suggests_three_questions() -> None:
-    assert {w: set(tabs) for w, tabs in SUGGESTED_QUESTIONS.items()} == {w: set(tabs) for w, tabs in WORKSPACE_TABS.items()}
-    assert all(len(set(questions)) == 3 and all(q.endswith("?") for q in questions) for tabs in SUGGESTED_QUESTIONS.values() for questions in tabs.values())
+@pytest.mark.parametrize("persona", list(Persona))
+@pytest.mark.parametrize(("workspace", "tab"), [(w, t) for w, tabs in WORKSPACE_TABS.items() for t in tabs])
+def test_every_tab_suggests_three_different_questions_to_every_persona(workspace: Workspace, tab: Tab, persona: Persona) -> None:
+    questions = suggested_questions(workspace, tab, persona)
+
+    assert len(set(questions)) == 3
+    assert all(q.endswith("?") for q in questions)
+
+
+@pytest.mark.parametrize(("workspace", "tab"), [(w, t) for w, tabs in WORKSPACE_TABS.items() for t in tabs])
+def test_the_questions_change_with_the_persona(workspace: Workspace, tab: Tab) -> None:
+    """An analyst prepares the case and a reviewer decides on it: each is offered their own first; an
+    admin, who does both, gets some of each."""
+    analyst, reviewer, admin = (suggested_questions(workspace, tab, persona) for persona in (Persona.ANALYST, Persona.REVIEWER, Persona.ADMIN))
+
+    assert analyst == list(ANALYST[workspace][tab])
+    assert reviewer == list(REVIEWER[workspace][tab])
+    assert analyst[0] != reviewer[0]
+    assert set(analyst) != set(reviewer)
+    assert set(admin) <= {*analyst, *reviewer}
+    assert set(admin) & set(analyst)
+    assert set(admin) & set(reviewer)
 
 
 # The injection patterns read whole instructions, not words

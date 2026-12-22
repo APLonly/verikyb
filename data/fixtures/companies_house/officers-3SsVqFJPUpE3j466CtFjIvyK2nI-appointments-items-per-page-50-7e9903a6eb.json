@@ -1,0 +1,256 @@
+{
+  "url": "https://api.company-information.service.gov.uk/officers/3SsVqFJPUpE3j466CtFjIvyK2nI/appointments?items_per_page=50",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:39:31.483281Z",
+  "synthetic": false,
+  "body": {
+    "active_count": 3,
+    "date_of_birth": {
+      "month": 1,
+      "year": 1980
+    },
+    "etag": "602f7cbe718e377c7aad39fb2cf4300a9099cda1",
+    "inactive_count": 4,
+    "is_corporate_officer": false,
+    "items": [
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1XL",
+          "premises": "91"
+        },
+        "appointed_on": "2025-08-01",
+        "appointed_to": {
+          "company_name": "LASANI BIRYANI LTD",
+          "company_number": "15354899",
+          "company_status": "active"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/15354899"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "identity_verification_details": {
+          "appointment_verification_statement_due_on": "2026-08-19"
+        }
+      },
+      {
+        "address": {
+          "address_line_1": "Barnes Road",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 2XE",
+          "premises": "2"
+        },
+        "appointed_on": "2025-04-21",
+        "appointed_to": {
+          "company_name": "UNITY FOR ALL LTD",
+          "company_number": "16397311",
+          "company_status": "dissolved"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/16397311"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "identity_verification_details": {
+          "appointment_verification_statement_due_on": "2026-05-04"
+        }
+      },
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "United Kingdom",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130"
+        },
+        "appointed_on": "2024-04-18",
+        "appointed_to": {
+          "company_name": "PROPERTEY LTD",
+          "company_number": "15658816",
+          "company_status": "dissolved"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/15658816"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "identity_verification_details": {
+          "anti_money_laundering_supervisory_bodies": [
+            "Chartered Institute of Management Accountants (CIMA)"
+          ],
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-02-23",
+          "authorised_corporate_service_provider_name": "AUDITAX FINANCIAL LTD ACSP",
+          "identity_verified_on": "2026-01-27",
+          "preferred_name": "Asef Rafique Mughal"
+        }
+      },
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130"
+        },
+        "appointed_on": "2022-12-05",
+        "appointed_to": {
+          "company_name": "MIGHTYTECHSERVICES LIMITED",
+          "company_number": "14524260",
+          "company_status": "dissolved"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/14524260"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director"
+      },
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130"
+        },
+        "appointed_on": "2022-07-05",
+        "appointed_to": {
+          "company_name": "EXLAUTO LTD",
+          "company_number": "14215052",
+          "company_status": "dissolved"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/14215052"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director"
+      },
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "United Kingdom",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130"
+        },
+        "appointed_on": "2021-10-29",
+        "appointed_to": {
+          "company_name": "PROP80 LIMITED",
+          "company_number": "13712743",
+          "company_status": "active"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/13712743"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-01-20"
+        }
+      },
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130",
+          "region": "Essex"
+        },
+        "appointed_on": "2015-10-30",
+        "appointed_to": {
+          "company_name": "EXL LTD",
+          "company_number": "09849300",
+          "company_status": "active"
+        },
+        "name": "Asef Rafique MUGHAL",
+        "country_of_residence": "England",
+        "is_pre_1992_appointment": false,
+        "links": {
+          "company": "/company/09849300"
+        },
+        "name_elements": {
+          "forename": "Asef",
+          "title": "Mr",
+          "other_forenames": "Rafique",
+          "surname": "MUGHAL"
+        },
+        "nationality": "British",
+        "officer_role": "director",
+        "identity_verification_details": {
+          "appointment_verification_end_on": "9999-12-31",
+          "appointment_verification_start_on": "2026-02-12"
+        }
+      }
+    ],
+    "items_per_page": 50,
+    "kind": "personal-appointment",
+    "links": {
+      "self": "/officers/3SsVqFJPUpE3j466CtFjIvyK2nI/appointments"
+    },
+    "name": "Asef Rafique MUGHAL",
+    "resigned_count": 0,
+    "start_index": 0,
+    "total_results": 7
+  }
+}

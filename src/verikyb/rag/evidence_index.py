@@ -14,14 +14,14 @@ ranking), so the scope's own order is never passed off as one. A single record n
 """
 
 import asyncio
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
-from sqlalchemy import Engine, select, text
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Engine, select
 
+from verikyb.db.engine import at_once
 from verikyb.db.schema import evidence_vectors
 from verikyb.models import Evidence
-from verikyb.rag.hybrid import Encoders, check_dimensions, fused, reranked, text_hash, vector_literal
+from verikyb.rag.hybrid import Encoders, check_dimensions, fused, reranked, text_hash, upsert
 
 
 class EvidenceSearchUnavailableError(Exception):
@@ -60,23 +60,26 @@ class EvidenceIndex:
         request_id, model = scope[0].request_id, self._encoders.model_id
         by_id = {e.evidence_id: e for e in scope}
         texts = {e.evidence_id: _text(e) for e in scope}
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             stored = {row.evidence_id: (row.text_hash, row.model) for row in connection.execute(select(evidence_vectors.c.evidence_id, evidence_vectors.c.text_hash, evidence_vectors.c.model).where(evidence_vectors.c.request_id == request_id, evidence_vectors.c.evidence_id.in_(list(by_id))))}
         changed = [evidence_id for evidence_id, value in texts.items() if stored.get(evidence_id) != (text_hash(value), model)]
         if changed:  # embedded before anything is written: a failure embeds them again next time
             vectors = self._encoders.dense([texts[evidence_id] for evidence_id in changed])
             with self._engine.begin() as connection:
-                for evidence_id, vector in zip(changed, vectors, strict=True):
-                    row = {"request_id": request_id, "evidence_id": evidence_id, "text": texts[evidence_id], "text_hash": text_hash(texts[evidence_id]), "model": model}
-                    statement = insert(evidence_vectors).values(**row, embedding=text("CAST(:vector AS vector)").bindparams(vector=vector_literal(vector)))
-                    connection.execute(statement.on_conflict_do_update(index_elements=[evidence_vectors.c.request_id, evidence_vectors.c.evidence_id], set_={**row, "embedding": statement.excluded.embedding}))
+                rows = [{"request_id": request_id, "evidence_id": i, "text": texts[i], "text_hash": text_hash(texts[i]), "model": model} for i in changed]
+                upsert(connection, evidence_vectors, ("request_id", "evidence_id"), rows, vectors)
         if not query.strip():
             return []
         vector = self._encoders.dense_query(query)
         with self._engine.begin() as connection:
             keys = fused(connection, table="evidence_vectors", key="evidence_id", where="request_id = :request AND evidence_id = ANY(:ids)", params={"request": request_id, "ids": list(by_id)}, query=query, vector=vector)
-            rows = connection.execute(select(evidence_vectors.c.evidence_id, evidence_vectors.c.text).where(evidence_vectors.c.request_id == request_id, evidence_vectors.c.evidence_id.in_(keys))).all() if keys else []
-        return [by_id[row.evidence_id] for row, _ in reranked(self._encoders, query, rows, keys, "evidence_id", limit)]
+        records = [Record(key, texts[key]) for key in keys]
+        return [by_id[record.evidence_id] for record, _ in reranked(self._encoders, query, records, keys, "evidence_id", limit)]
+
+
+class Record(NamedTuple):
+    evidence_id: str
+    text: str
 
 
 def _text(evidence: Evidence) -> str:

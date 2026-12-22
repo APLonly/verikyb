@@ -8,7 +8,7 @@
 <div class="row g-3 mb-4">
   <section class="col-md-6" aria-labelledby="identifiers-title">
     <div class="card h-100"><div class="card-body">
-      <h2 id="identifiers-title" class="h6 text-uppercase text-body-secondary">Identifiers</h2>
+      <h2 id="identifiers-title" class="section-title">Identifiers</h2>
       <dl class="row small mb-0">
         {{ fact("Company number", customer.company_number if customer else none, sources.get("company_number")) }}
         {{ fact("LEI", customer.lei if customer else none, sources.get("lei")) }}
@@ -19,7 +19,7 @@
   </section>
   <section class="col-md-6" aria-labelledby="regulatory-title">
     <div class="card h-100"><div class="card-body">
-      <h2 id="regulatory-title" class="h6 text-uppercase text-body-secondary">Regulatory status</h2>
+      <h2 id="regulatory-title" class="section-title">Regulatory status</h2>
       <dl class="row small mb-0">
         {{ fact("Registry status", case.registry.status if case.registry else none, sources.get("company_number")) }}
         {% if case.request.jurisdiction == "GB" %}
@@ -35,8 +35,8 @@
   </section>
 </div>
 
-<section class="mb-4" aria-labelledby="key-financials-title">
-  <h2 id="key-financials-title" class="h6 text-uppercase text-body-secondary">Key financials</h2>
+<section class="panel" aria-labelledby="key-financials-title">
+  <h2 id="key-financials-title" class="section-title">Key financials</h2>
   {% if latest %}
     <table class="table table-sm small align-top">
       <caption>The latest reported period, ending {{ latest.period_end }}, in {{ latest.currency }}. A figure the filing does not give shows as missing, never 0.</caption>
@@ -51,8 +51,8 @@
   {% endif %}
 </section>
 
-<section class="mb-4" aria-labelledby="top-risks-title">
-  <h2 id="top-risks-title" class="h6 text-uppercase text-body-secondary">Top risks</h2>
+<section class="panel" aria-labelledby="top-risks-title">
+  <h2 id="top-risks-title" class="section-title">Top risks</h2>
   {% if top_risks %}
     <ul class="list-unstyled small">
       {% for flag in top_risks %}

@@ -15,7 +15,7 @@
   <div class="alert alert-warning" role="alert">
     <p>The email could not be sent: {{ issued.email_error }}.</p>
     <p class="mb-2">Give {{ account.full_name }} this temporary password yourself, in person or by phone. It is shown only now,
-      and stops working on {{ account.password_expires_at.strftime("%d %B %Y") if account.password_expires_at else "its expiry date" }}.</p>
+      and stops working on {{ account.password_expires_at | utc("%d %B %Y") if account.password_expires_at else "its expiry date" }}.</p>
     <p class="mb-1">Username: <code>{{ account.username }}</code></p>
     <p class="mb-0">Temporary password: <code class="fs-5" aria-label="Temporary password">{{ issued.temporary_password }}</code></p>
   </div>

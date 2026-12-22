@@ -1,7 +1,7 @@
 """The KYB pipeline as a LangGraph state graph, from intake to the reviewer's decision.
 
 Every node is a plain async function `run(case, deps) -> changes`. The checkpointer saves the case
-after each node (SQLite in demo mode), so a request pauses at an interrupt (an unclear registry
+after each node, so a request pauses at an interrupt (an unclear registry
 match, or human review) and resumes from the same point later, even in another process.
 """
 
@@ -18,6 +18,7 @@ from verikyb.agents import critic, screening_agent_raw_sdk
 from verikyb.agents.deps import Deps
 from verikyb.agents.nodes import adverse_media, decision, documents, entity_resolver, financials, human_review, intake, ownership, questionnaire, registry_verifier, report_writer, risk_officer
 from verikyb.case import CaseState
+from verikyb.observability.activity import tell
 from verikyb.observability.tracing import span
 
 HUMAN_REVIEW, DECISION = "human_review", "decision"
@@ -46,6 +47,22 @@ STEPS: tuple[tuple[str, Node], ...] = (
     (HUMAN_REVIEW, human_review.run),
     (DECISION, decision.run),
 )
+
+# What each step does, for whoever watches the run.
+DOING = {
+    "intake": "Accepting the request",
+    "entity_resolver": "Finding the company in the registers",
+    "document_agent": "Reading the uploaded documents",
+    "registry_verifier": "Comparing the documents with the registry",
+    "ownership_investigator": "Tracing who owns and controls the company",
+    "screening_agent": "Checking everyone against sanctions and PEP lists",
+    "adverse_media_agent": "Searching the news",
+    "financials_agent": "Collecting the filed accounts",
+    "questionnaire_filler": "Filling in the KYB questionnaire",
+    "risk_officer": "Applying the risk rules",
+    "report_writer": "Writing the due diligence report",
+    "critic": "Checking every claim against the evidence",
+}
 
 
 def build_graph(deps: Deps) -> StateGraph[CaseState]:
@@ -77,6 +94,7 @@ def checkpoint_serializer() -> JsonPlusSerializer:
 
 def _bind(name: str, step: Node, deps: Deps) -> GraphNode:
     async def node(state: CaseState) -> dict[str, Any]:
+        tell(DOING.get(name, ""), step=name)
         with span(name, "chain"):  # each step a span inside the run's trace
             return await step(state, deps)
 

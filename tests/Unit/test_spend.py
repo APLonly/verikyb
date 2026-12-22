@@ -166,6 +166,20 @@ def test_a_ledger_that_cannot_be_written_never_costs_anyone_their_answer(caplog:
     assert "could not be recorded in the spend ledger" in caplog.text
 
 
+def test_a_failure_is_over_once_a_later_call_was_answered(ledger: SpendLedger, clock: Clock) -> None:
+    refused = Call("chat", "", None, None, None, True, 0.5, error="the model provider refused the API key")
+    reports = []
+    for call in (refused, _call(), refused):
+        ledger.record(call)
+        reports.append(ledger.report(7))
+        clock.now += timedelta(hours=1)
+
+    failures = [report.last_failure for report in reports]
+    assert [failure.answered_since for failure in failures if failure] == [False, True, False]
+    assert [report.failed_calls for report in reports] == [1, 1, 2]
+    assert [report.today.calls for report in reports] == [0, 1, 1]  # a call nobody answered is not one of the calls paid for
+
+
 def test_one_requests_whole_spend(ledger: SpendLedger, clock: Clock) -> None:
     _record(ledger, _call(cost=0.5), request="KYB-01")
     clock.now += timedelta(days=200)  # long ago, still counted
