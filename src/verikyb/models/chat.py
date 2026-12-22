@@ -13,6 +13,23 @@ class ChatRole(StrEnum):
     ASSISTANT = "assistant"
 
 
+class ContextUse(DomainModel):
+    """What an answer's prompt held, against what the model can take in. Tokens are counted before the
+    call: an estimate, within a tenth or so."""
+
+    tokens: int
+    limit: int | None = None  # what the model can take in; None when config/models.yaml does not say
+    evidence: int = 0  # evidence records in it
+    earlier: int = 0  # earlier messages of the conversation in it
+
+
+class Thinking(DomainModel):
+    """What the assistant is doing, before it has anything to show for it."""
+
+    text: str
+    context: ContextUse | None = None
+
+
 class ChatMessage(DomainModel):
     message_id: str
     request_id: RequestId
@@ -24,6 +41,8 @@ class ChatMessage(DomainModel):
     user_id: str
     created_at: AwareDatetime
     reply_to: str | None = None  # an answer's question
+    context: ContextUse | None = None  # on an answer a model wrote
+    computed: bool = False  # an answer worked out from the case file in code, as no model answered
 
     @model_validator(mode="after")
     def _tab_belongs_to_workspace(self) -> Self:

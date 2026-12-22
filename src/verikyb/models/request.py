@@ -39,6 +39,7 @@ class KYBRequest(DomainModel):
     risk_tier: RiskLevel | None = Field(default=None, description="Set by the rules engine only")
     assignee: str | None = None
     created_by: str
+    created_as: Persona = Persona.ANALYST  # or an admin, who may do an analyst's work: the audit trail says which
     created_at: AwareDatetime
 
 
@@ -49,8 +50,10 @@ class Decision(DomainModel):
     risk_level: RiskLevel
     override_reason: str | None = None
     decided_by: Reviewer
+    decided_as: Persona = Persona.REVIEWER  # or an admin, who may do a reviewer's work
     decided_at: AwareDatetime
     second_reviewer: Reviewer | None = None
+    signed_off_as: Persona = Persona.REVIEWER  # the second reviewer's
 
     @property
     def is_override(self) -> bool:

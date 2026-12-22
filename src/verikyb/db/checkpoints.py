@@ -9,7 +9,7 @@ queries, on any event loop, and a slow database never blocks the loop.
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Any
 
 from langgraph.checkpoint.base import CheckpointTuple
@@ -18,15 +18,20 @@ from langgraph.checkpoint.serde.base import SerializerProtocol
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from verikyb.db.engine import conninfo
+from verikyb.db.engine import KEEPALIVE, conninfo
 from verikyb.settings import Settings
 
 _SET_UP: set[str] = set()  # databases whose checkpoint tables this process has created or checked
 
 
 class ThreadedPostgresSaver(PostgresSaver):
-    """`PostgresSaver` for async callers. The sync checkpointer serialises its own calls with a
-    lock, so the worker threads never share a cursor."""
+    """`PostgresSaver` for async callers. Each call takes a connection of its own from the pool, so
+    the lock the sync checkpointer holds around every call, for those who share one connection, is
+    not needed: with it, one request's run made every page wait for its writes."""
+
+    def __init__(self, pool: ConnectionPool[Any], serde: SerializerProtocol) -> None:
+        super().__init__(pool, serde=serde)
+        self.lock = nullcontext()  # type: ignore[assignment]
 
     async def aget_tuple(self, *args: Any, **kwargs: Any) -> CheckpointTuple | None:
         return await asyncio.to_thread(self.get_tuple, *args, **kwargs)
@@ -57,9 +62,9 @@ def open_checkpointer(settings: Settings, serde: SerializerProtocol) -> Iterator
     Its tables are created or brought up to date once per process. Prepared statements are off,
     as for the engine, so a pooler in transaction mode works."""
     info = conninfo(settings)
-    pool = ConnectionPool(info, min_size=1, max_size=settings.db_pool_size, kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row}, open=True)
+    pool = ConnectionPool(info, min_size=min(2, settings.db_pool_size), max_size=settings.db_pool_size, kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row, **KEEPALIVE}, open=True)
     try:
-        saver = ThreadedPostgresSaver(pool, serde=serde)  # type: ignore[arg-type]
+        saver = ThreadedPostgresSaver(pool, serde)
         if info not in _SET_UP:
             saver.setup()
             _SET_UP.add(info)

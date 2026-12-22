@@ -1,6 +1,7 @@
 """The chat assistant: answers cite the open tab's evidence, checked in code; no evidence, or a
 citation outside the tab, is a refusal; instructions and requests for a decision are not
-answered; a question is answered once."""
+answered; a question is answered once. It says what it is doing while it does it, and how full the
+model's context is; without a model, common questions are answered from the case file."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -16,19 +17,22 @@ from verikyb.case import CaseState
 from verikyb.chat.assistant import DECISION, INSTRUCTION, NO_MODEL, REFUSAL, ChatAssistant, asks_for_decision
 from verikyb.chat.context import tab_content
 from verikyb.chat.history import ChatHistory
-from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
-from verikyb.config import load_questionnaire
+from verikyb.chat.suggested_questions import ANALYST, REVIEWER
+from verikyb.chat.without_model import File
+from verikyb.config import load_high_risk_countries, load_questionnaire
 from verikyb.db import create_db_engine
 from verikyb.guardrails.injection import DATA_RULE, PatternDetector
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
-from verikyb.models import ChatMessage, ChatRole, Evidence, Tab, Workspace
+from verikyb.models import ChatMessage, ChatRole, Evidence, Tab, Thinking, Workspace
 from verikyb.rag.evidence_index import EvidenceSearchUnavailableError
 from verikyb.settings import Settings
 
 from .test_concentration import OWNERS, case
 
 PROFILE, OFFICERS = "companies_house:1:profile", "companies_house:1:officers"
-QUESTIONNAIRE = load_questionnaire(Path(__file__).resolve().parents[2] / "config")
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+QUESTIONNAIRE, FATF = load_questionnaire(CONFIG), load_high_risk_countries(CONFIG)
+UNCOMMON = "What colour is the company's logo?"  # not one that is worked out from the case file
 
 
 class Model:
@@ -75,17 +79,18 @@ def _question(text: str, tab: Tab = Tab.PROFILE, at: datetime | None = None, mes
     return ChatMessage(message_id=message_id, request_id="KYB-01", workspace=Workspace.CUSTOMER, tab=tab, role=ChatRole.USER, content=text, user_id="analyst-1", created_at=at or datetime.now(UTC))
 
 
-async def _ask(assistant: ChatAssistant, question: ChatMessage, mine: CaseState | None = None) -> tuple[list[str], ChatMessage]:
+def _answering(assistant: ChatAssistant, question: ChatMessage, mine: CaseState | None = None) -> AsyncIterator[str | Thinking | ChatMessage]:
     mine = mine or case("KYB-01")
+    return assistant.answer(mine, question, tab_content(mine, question.tab, QUESTIONNAIRE), File(mine, QUESTIONNAIRE, FATF))
+
+
+async def _ask(assistant: ChatAssistant, question: ChatMessage, mine: CaseState | None = None) -> tuple[list[str], ChatMessage]:
+    """The pieces streamed, and the answer stored, which comes last."""
     assistant.history.add(question)
-    pieces, stored = [], None
-    async for item in assistant.answer(mine, question, tab_content(mine, question.tab, QUESTIONNAIRE)):
-        if isinstance(item, str):
-            pieces.append(item)
-        else:
-            stored = item
-    assert stored is not None, "the stored answer comes last"
-    return pieces, stored
+    items = [item async for item in _answering(assistant, question, mine)]
+    assert isinstance(items[-1], ChatMessage), "the stored answer comes last"
+    assert not any(isinstance(item, ChatMessage) for item in items[:-1])
+    return [item for item in items if isinstance(item, str)], items[-1]
 
 
 # Citations, checked in code
@@ -137,9 +142,19 @@ async def test_the_scope_is_the_open_tabs_evidence(tmp_path: Path) -> None:
 async def test_a_tab_that_cites_no_evidence_is_refused_without_a_model(tmp_path: Path) -> None:
     model = Model(f"Owned by Eleanor Marsh [{OWNERS}].")
 
+    pieces, stored = await _ask(_assistant(tmp_path, model), _question(UNCOMMON, tab=Tab.FINANCES))
+
+    assert (pieces, stored.content, stored.computed) == ([], REFUSAL, False)
+    assert model.prompts == []
+
+
+@pytest.mark.anyio
+async def test_what_an_empty_tab_lacks_is_said_not_refused(tmp_path: Path) -> None:
+    model = Model(f"Owned by Eleanor Marsh [{OWNERS}].")
+
     pieces, stored = await _ask(_assistant(tmp_path, model), _question("How has revenue changed?", tab=Tab.FINANCES))
 
-    assert (pieces, stored.content) == ([], REFUSAL)
+    assert (pieces, stored.content, stored.computed) == ([], "The accounts filed do not give revenue.", True)
     assert model.prompts == []
 
 
@@ -187,31 +202,40 @@ def test_questions_about_a_decision_made_are_not_requests_for_one(question: str)
 @pytest.mark.anyio
 async def test_no_suggested_question_is_turned_away() -> None:
     detector = PatternDetector()
-    for tabs in SUGGESTED_QUESTIONS.values():
-        for questions in tabs.values():
-            for question in questions:
-                assert (await detector.screen(question)).score == 0.0, question
-                assert not asks_for_decision(question), question
+    for question in {q for persona in (ANALYST, REVIEWER) for tabs in persona.values() for questions in tabs.values() for q in questions}:
+        assert (await detector.screen(question)).score == 0.0, question
+        assert not asks_for_decision(question), question
 
 
 # Without a model, or without the search
 
 
 @pytest.mark.anyio
-async def test_without_a_model_the_closest_evidence_is_listed_and_says_so(tmp_path: Path) -> None:
-    _, stored = await _ask(_assistant(tmp_path, Model(fail_after=0)), _question("Who are the directors?"))
+async def test_without_a_model_a_common_question_is_answered_from_the_case_file(tmp_path: Path) -> None:
+    pieces, stored = await _ask(_assistant(tmp_path, Model(fail_after=0)), _question("Who are the directors?"))
+
+    assert pieces == []
+    assert stored.content == f"Serving now:\n- Eleanor Marsh, director [{OFFICERS}]"
+    assert (stored.evidence_ids, stored.computed, stored.context) == ([OFFICERS], True, None)  # no model read anything
+
+
+@pytest.mark.anyio
+async def test_without_a_model_any_other_question_gets_the_closest_evidence_and_says_so(tmp_path: Path) -> None:
+    _, stored = await _ask(_assistant(tmp_path, Model(fail_after=0)), _question(UNCOMMON))
 
     assert stored.content.startswith(NO_MODEL)
     assert stored.evidence_ids
     assert all(f"[{i}]" in stored.content for i in stored.evidence_ids)
+    assert not stored.computed
 
 
 @pytest.mark.anyio
-async def test_a_model_that_fails_midway_leaves_the_closest_evidence_stored(tmp_path: Path) -> None:
-    pieces, stored = await _ask(_assistant(tmp_path, Model("Eleanor ", "Marsh ", "is a director.", fail_after=2)), _question("Who are the directors?"))
+async def test_a_model_that_fails_midway_leaves_what_the_case_file_says_stored(tmp_path: Path) -> None:
+    pieces, stored = await _ask(_assistant(tmp_path, Model("Tomas ", "Varga ", "is a director.", fail_after=2)), _question("Who are the directors?"))
 
-    assert pieces == ["Eleanor ", "Marsh "]  # streamed before it failed
-    assert stored.content.startswith(NO_MODEL)  # the stored answer replaces them
+    assert pieces == ["Tomas ", "Varga "]  # streamed before it failed
+    assert "Varga" not in stored.content  # the stored answer replaces them
+    assert stored.computed
 
 
 @pytest.mark.anyio
@@ -234,8 +258,7 @@ async def test_a_question_already_answered_gets_its_stored_answer_without_a_mode
     question = _question("Who are the directors?")
     _, first = await _ask(assistant, question)
 
-    mine = case("KYB-01")
-    again = [item async for item in assistant.answer(mine, question, tab_content(mine, question.tab, QUESTIONNAIRE))]  # a reconnecting browser
+    again = [item async for item in _answering(assistant, question)]  # a reconnecting browser
 
     assert again == [first]
     assert len(model.prompts) == 1
@@ -266,4 +289,4 @@ async def test_only_a_question_about_this_request_is_answered(tmp_path: Path) ->
     other = _question("Who are the directors?").model_copy(update={"request_id": "KYB-02"})
 
     with pytest.raises(ValueError, match="is not a question about KYB-01"):
-        await anext(aiter(_assistant(tmp_path).answer(case("KYB-01"), other, {})))
+        await anext(aiter(_answering(_assistant(tmp_path), other)))

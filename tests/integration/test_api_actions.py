@@ -10,11 +10,14 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from verikyb.agents.runner import Pipeline
 from verikyb.api.worker import Worker
+from verikyb.wording import WITHOUT_MODEL
 
 ANALYST = {"X-User-Id": "analyst-1", "X-Persona": "analyst"}
 REVIEWER = {"X-User-Id": "reviewer-1", "X-Persona": "reviewer"}
 SECOND = {"X-User-Id": "reviewer-2", "X-Persona": "reviewer"}
+ADMIN = {"X-User-Id": "admin-1", "X-Persona": "admin"}
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105", [], "analyst-1")
 
 
@@ -179,6 +182,90 @@ async def test_two_reviewers_deciding_at_once_get_one_decision(open_api: Callabl
 
     assert sorted(r.status_code for r in both) == [200, 409]
     assert trail.count("decision_submitted") == 1
+
+
+# An admin, who may do an analyst's and a reviewer's work
+
+
+@pytest.mark.anyio
+async def test_an_admin_takes_a_request_from_start_to_decision_and_the_audit_trail_says_it_was_an_admin(open_api: Callable[..., Any]) -> None:
+    client = open_api()
+    async with client as http:
+        created = await http.post("/requests", data={"customer_name": "Calder & Finch Payments Ltd", "jurisdiction": "GB", "company_number": "99000105"}, headers=ADMIN)
+        await _finished(client.app)
+        paused = await _detail(http)
+        flag_id = paused["case"]["flags"][0]["flag_id"]
+
+        edited = await http.put("/requests/KYB-01/answers/nature_of_business", json={"value": "Payment services", "reason": "Per the FCA register"}, headers=ADMIN)
+        cleared = await http.post(f"/requests/KYB-01/flags/{flag_id}/clear", json={"reason": "Explained by the customer"}, headers=ADMIN)
+        decided = await http.post("/requests/KYB-01/decision", json={"outcome": "reject", "risk_level": paused["waiting_for"]["suggested_risk_level"]}, headers=ADMIN)
+        saved = (await _detail(http))["case"]
+        trail = [(e["action"], e["persona"]) for e in await _actions(http) if e["user_id"] == "admin-1"]
+
+    assert [r.status_code for r in (created, edited, cleared, decided)] == [202, 200, 200, 200]
+    assert (saved["request"]["created_by"], saved["request"]["created_as"], saved["request"]["status"]) == ("admin-1", "admin", "submitted")
+    assert (saved["decision"]["decided_by"], saved["decision"]["decided_as"]) == ("admin-1", "admin")
+    assert {"request_created", "answer_edited", "flag_cleared", "decision_submitted"} <= {action for action, _ in trail}
+    assert {persona for _, persona in trail} == {"admin"}
+
+
+@pytest.mark.anyio
+async def test_an_admin_cannot_sign_off_their_own_high_risk_approval_but_a_reviewer_can(open_api: Callable[..., Any]) -> None:
+    client = open_api()
+    async with client as http:
+        await client.app.state.pipeline.start(*CALDER)
+        suggested = (await _detail(http))["waiting_for"]["suggested_risk_level"]
+
+        approved = await http.post("/requests/KYB-01/decision", json=_decision(suggested), headers=ADMIN)
+        own = await http.post("/requests/KYB-01/second-review", json={}, headers=ADMIN)
+        still = await _detail(http)
+        signed = await http.post("/requests/KYB-01/second-review", json={}, headers=REVIEWER)
+
+    assert (approved.status_code, approved.json()["waiting_for"]["first_reviewer"]) == (200, "admin-1")
+    assert (own.status_code, own.json()["detail"]) == (409, "the second reviewer must be a different person")
+    assert (still["waiting_for"]["kind"], still["case"]["request"]["status"]) == ("second_review", "ready_for_review")  # not in effect
+    decision = signed.json()["case"]["decision"]
+    assert (decision["decided_by"], decision["decided_as"], decision["second_reviewer"], decision["signed_off_as"]) == ("admin-1", "admin", "reviewer-1", "reviewer")
+
+
+@pytest.mark.anyio
+async def test_an_admin_sends_back_or_signs_off_a_reviewers_high_risk_approval(open_api: Callable[..., Any]) -> None:
+    client = open_api()
+    async with client as http:
+        await client.app.state.pipeline.start(*CALDER)
+        suggested = (await _detail(http))["waiting_for"]["suggested_risk_level"]
+
+        await http.post("/requests/KYB-01/decision", json=_decision(suggested), headers=REVIEWER)
+        sent_back = await http.post("/requests/KYB-01/second-review", json={"approve": False, "reason": "The owners are not verified"}, headers=ADMIN)
+        await http.post("/requests/KYB-01/decision", json=_decision(suggested), headers=REVIEWER)
+        signed = await http.post("/requests/KYB-01/second-review", json={}, headers=ADMIN)
+        trail = [(e["action"], e["persona"]) for e in await _actions(http) if e["user_id"] == "admin-1"]
+
+    assert (sent_back.status_code, sent_back.json()["waiting_for"]["returned_by"]) == (200, "admin-1")
+    decision = signed.json()["case"]["decision"]
+    assert (decision["decided_by"], decision["decided_as"], decision["second_reviewer"], decision["signed_off_as"]) == ("reviewer-1", "reviewer", "admin-1", "admin")
+    assert trail == [("second_review_returned", "admin"), ("second_review_approved", "admin")]
+
+
+@pytest.mark.anyio
+async def test_an_admin_confirms_the_company_and_starts_a_stopped_run_again(open_api: Callable[..., Any]) -> None:
+    news = BrokenNews()
+    client = open_api(news=news)
+    async with client as http:
+        await client.app.state.pipeline.start("Ardent Freight Services Ltd", "GB", "99000101", [], "analyst-1")  # Larkfield's number
+        [offered] = [c["number"] for c in (await _detail(http))["waiting_for"]["candidates"]]
+        confirmed = await http.post("/requests/KYB-01/entity", json={"company_number": offered}, headers=ADMIN)
+        await _finished(client.app)
+        failed = await _detail(http)
+        news.broken = False
+        retried = await http.post("/requests/KYB-01/retry", headers=ADMIN)
+        await _finished(client.app)
+        after = await _detail(http)
+        trail = [(e["action"], e["persona"]) for e in await _actions(http) if e["user_id"] == "admin-1"]
+
+    assert (confirmed.status_code, failed["failed"]["step"]) == (202, "adverse_media_agent")
+    assert (retried.status_code, after["waiting_for"]["kind"]) == (202, "human_review")
+    assert trail == [("entity_confirmed", "admin"), ("run_retried", "admin")]
 
 
 # Flags, the company and stopped runs
@@ -376,3 +463,23 @@ async def test_the_report_is_a_draft_pdf_until_the_decision_is_submitted(open_ap
     assert draft.headers["content-disposition"] == 'attachment; filename="KYB-02-due-diligence-v1-draft.pdf"'
     assert final.headers["content-disposition"] == 'attachment; filename="KYB-02-due-diligence-v1.pdf"'
     assert missing.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_a_report_written_before_summaries_were_in_plain_words_is_read_in_plain_words(open_api: Callable[..., Any]) -> None:
+    """Such a summary listed the raw errors; the case it was made from still has all it takes to say it properly."""
+    raw = f"Calder & Finch Payments Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: news: gdelt answered 429. {WITHOUT_MODEL}"
+    client = open_api()
+    async with client as http:
+        pipeline: Pipeline = client.app.state.pipeline
+        new = (await pipeline.start(*CALDER)).case.report
+        assert new is not None
+        await pipeline.graph.aupdate_state({"configurable": {"thread_id": "KYB-01"}}, {"report": new.model_copy(update={"summary": raw})}, as_node="critic")
+        stored = (await pipeline.graph.aget_state({"configurable": {"thread_id": "KYB-01"}})).values["report"]
+        read = await pipeline.load("KYB-01", fresh=True)
+        page = (await http.get("/requests/KYB-01/report", headers=ANALYST)).json()
+
+    assert stored.summary == raw
+    assert read.case.report is not None
+    assert read.case.report.summary == page["summary"] == new.summary
+    assert new.summary.startswith("Calder & Finch Payments Ltd (number 99000105) is a private limited company")

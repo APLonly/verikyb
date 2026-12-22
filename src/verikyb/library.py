@@ -29,14 +29,14 @@ from pathlib import PurePath
 from typing import Any
 
 import pymupdf
-from sqlalchemy import Engine, delete, func, insert, select, text, update
-from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy import Engine, delete, func, insert, select, update
 
+from verikyb.db.engine import at_once
 from verikyb.db.schema import admin_events, library_documents, policy_chunks
 from verikyb.guardrails.injection import SENTENCE_END, InjectionDetector
 from verikyb.models import DomainModel
 from verikyb.rag.chunking import chunk_pages
-from verikyb.rag.hybrid import Encoders, text_hash, vector_literal
+from verikyb.rag.hybrid import Encoders, text_hash, upsert
 
 logger = logging.getLogger(__name__)
 LIBRARY = "library"
@@ -139,7 +139,7 @@ class LibraryStore:
         return self.get(document_id)
 
     def get(self, document_id: str) -> LibraryDocument:
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             row = connection.execute(select(*_LISTED).where(library_documents.c.document_id == document_id, library_documents.c.status != "deleted")).mappings().first()
         if row is None:
             raise LibraryError(f"no document {document_id} in the library")
@@ -147,13 +147,13 @@ class LibraryStore:
 
     def all(self) -> list[LibraryDocument]:
         """Every document still in the library, newest first."""
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(select(*_LISTED).where(library_documents.c.status != "deleted").order_by(library_documents.c.uploaded_at.desc())).mappings().all()
         return [LibraryDocument(**row) for row in rows]
 
     def file(self, document_id: str) -> tuple[LibraryDocument, bytes]:
         document = self.get(document_id)
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             content = connection.execute(select(library_documents.c.content).where(library_documents.c.document_id == document_id)).scalar_one()
         return document, bytes(content)
 
@@ -170,7 +170,7 @@ class LibraryStore:
         """The documents to index now: left "indexing" (a restart cut it short), or embedded by
         another model than `model`."""
         stale = select(policy_chunks.c.document_id).where(policy_chunks.c.origin == LIBRARY, policy_chunks.c.model != model)
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             return list(connection.execute(select(library_documents.c.document_id).where((library_documents.c.status == "indexing") | ((library_documents.c.status == "indexed") & library_documents.c.document_id.in_(stale)))).scalars())
 
     def mark_indexing(self, document_id: str) -> LibraryDocument:
@@ -264,10 +264,12 @@ class LibraryIndexer:
             if connection.execute(select(library_documents.c.status).where(library_documents.c.document_id == document_id)).scalar_one() == "deleted":
                 return  # deleted while it was being read: nothing to write
             connection.execute(delete(policy_chunks).where(policy_chunks.c.origin == LIBRARY, policy_chunks.c.document_id == document_id))
-            for number, ((page, passage), vector) in enumerate(zip(kept, vectors, strict=True)):
-                anchor = f"p{page}-{number}" if page is not None else str(number)
-                row = {"chunk_id": f"{document_id}#{anchor}", "document_id": document_id, "title": document.title, "jurisdictions": document.jurisdictions, "page": page, "text": passage, "origin": LIBRARY, "text_hash": text_hash(passage), "model": model}
-                connection.execute(postgres_insert(policy_chunks).values(**row, embedding=text("CAST(:vector AS vector)").bindparams(vector=vector_literal(vector))))
+            anchors = [f"p{page}-{number}" if page is not None else str(number) for number, (page, _) in enumerate(kept)]
+            rows = [
+                {"chunk_id": f"{document_id}#{anchor}", "document_id": document_id, "title": document.title, "jurisdictions": document.jurisdictions, "page": page, "text": passage, "origin": LIBRARY, "text_hash": text_hash(passage), "model": model}
+                for anchor, (page, passage) in zip(anchors, kept, strict=True)
+            ]
+            upsert(connection, policy_chunks, ("chunk_id",), rows, vectors)
             connection.execute(update(library_documents).where(library_documents.c.document_id == document_id).values(status="indexed", passages=len(kept), held_back=held, held_back_example=example, notes=sorted(notes), error=None, model=model, indexed_at=self._now()))
 
     async def _without_instructions(self, passage: str, notes: set[str]) -> tuple[list[str], list[str]]:
@@ -283,5 +285,5 @@ class LibraryIndexer:
         return clean, dropped
 
     def passages(self, document_id: str) -> int:
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             return int(connection.execute(select(func.count()).select_from(policy_chunks).where(policy_chunks.c.origin == LIBRARY, policy_chunks.c.document_id == document_id)).scalar_one())

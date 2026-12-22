@@ -1,5 +1,5 @@
 {# Following a run live, for any workspace. While the agents run, the stream opens around the tabs,
-   so switching tabs keeps it and its list; sse-close="done" closes it on the last event, or the
+   so switching tabs keeps it and its panel; sse-close="done" closes it on the last event, or the
    browser would reconnect, replay the finished run, and refresh the page again and again.
 
    {% call live_run(detail.running, events_url) %} ...the tabs... {% endcall %}, and inside
@@ -8,13 +8,14 @@
 {% macro live_run(running, events_url) -%}
 {% if running %}
 <div hx-ext="sse" sse-connect="{{ events_url }}" sse-close="done">
-  <section class="card mb-4" aria-labelledby="run-title">
-    <div class="card-body">
-      <h2 id="run-title" class="h6">Agent run</h2>
-      {# Each step's line is added as it comes; the done event adds the last one. #}
-      <ol class="run-steps small mb-0" aria-live="polite" sse-swap="step,done" hx-swap="beforeend"></ol>
-      <noscript><p class="small mb-0">The agents are working on this request; reload the page to see their progress.</p></noscript>
+  <section class="panel" aria-labelledby="run-title">
+    <h2 id="run-title" class="section-title">What the agents are doing</h2>
+    {# Drawn again whole at each event. A status, announced only by its own first line (below): the
+       steps and figures around it would be read out again each time. #}
+    <div id="run-progress" role="status" aria-live="off" sse-swap="progress,done" hx-swap="innerHTML">
+      <p class="mb-0 text-body-secondary">Connecting to the run…</p>
     </div>
+    <noscript><p class="small mb-0">The agents are working on this request; reload the page to see their progress.</p></noscript>
   </section>
   {{ caller() }}
 </div>

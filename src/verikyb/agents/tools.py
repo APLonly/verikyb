@@ -15,6 +15,7 @@ from pydantic import TypeAdapter
 
 from verikyb.mcp_server.schemas import Tool
 from verikyb.mcp_server.server import create_server
+from verikyb.observability.activity import tell
 from verikyb.observability.costs import RUN_USAGE
 from verikyb.observability.tracing import span
 from verikyb.services import Services
@@ -39,6 +40,7 @@ class Toolbox:
             if refusal := run.tool_refusal():
                 raise ToolUnavailableError(f"{tool} not called: {refusal}")
             run.tools.append(str(tool))
+        tell(_doing(tool, arguments))
         with span(f"tool {tool}", "tool"):
             result = await self._client.call_tool(tool, arguments)
         if result.is_error:
@@ -52,6 +54,28 @@ class Toolbox:
         sees the same schemas as any MCP client."""
         listed = {tool.name: tool for tool in (await self._client.list_tools()).tools}
         return [{"type": "function", "function": {"name": name, "description": listed[name].description or "", "parameters": listed[name].input_schema}} for name in map(str, tools)]
+
+
+# What a call does, for whoever watches the run; {placeholders} are its arguments.
+DOING = {
+    Tool.LOOKUP_COMPANY: "Searching the company register for {query}",
+    Tool.GET_OFFICERS: "Reading the officers of {company_number}, and where else they serve",
+    Tool.GET_PSC: "Reading who controls {company_number}",
+    Tool.OWNERSHIP_PATHS: "Following the owners of {company_number}, and their owners",
+    Tool.SEARCH_FCA_FIRM: "Searching the FCA register for {name}",
+    Tool.GET_FCA_FIRM: "Reading FCA record {frn} and its permissions",
+    Tool.GLEIF_PARENTS: "Looking up the legal entity identifier and parent companies",
+    Tool.GET_FINANCIALS: "Reading the accounts filed by {entity_id}",
+    Tool.SCREEN_NAME: "Checking {name} against the sanctions and PEP lists",
+    Tool.SEARCH_POLICY: "Finding the policy on {query}",
+}
+
+
+def _doing(tool: Tool, arguments: dict[str, Any]) -> str:
+    try:
+        return DOING[tool].format(**arguments)[:160]
+    except KeyError:  # an argument the text names was not given
+        return str(tool).replace("_", " ").capitalize()
 
 
 @asynccontextmanager

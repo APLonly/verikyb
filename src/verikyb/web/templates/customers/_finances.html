@@ -1,19 +1,7 @@
 {# The filed figures, newest period first, each with the element it was filed as and its evidence;
    the ratios computed from them; and a US-listed parent's figures when there is one. A figure the
    filing does not give is missing, never 0; a ratio whose inputs are missing is missing too. #}
-{% from "_macros.html" import figure, label %}
-
-{# A chart, drawn by customers.js from the data the view worked out (web/charts.py): a gap where a
-   value is missing. The table beside it holds the same numbers, and what the chart leaves out. #}
-{% macro chart(kind, data, description, table_id) %}
-  {% if data %}
-    <canvas class="mb-2" role="img" aria-label="{{ description }} The table below has the same numbers." aria-describedby="{{ table_id }}"
-            data-kind="{{ kind }}" data-chart='{{ data | tojson }}'></canvas>
-    {% if data.get("not_filed") %}<p class="form-text mb-1">Not drawn, as no period gives it: {{ data.not_filed | join(", ") }}.</p>{% endif %}
-    {% if data.get("not_computed") %}<p class="form-text mb-1">Not drawn, as no period's figures allow it: {{ data.not_computed | join(", ") }}.</p>{% endif %}
-    {% if data.get("left_out") %}<p class="form-text mb-1">Not drawn, as filed in another currency than {{ data.currency }}: {{ data.left_out | join(", ") }}.</p>{% endif %}
-  {% endif %}
-{% endmacro %}
+{% from "_macros.html" import chart, figure, label %}
 
 {% macro figures_table(periods, caption, table_id) %}
   <table class="table table-sm small align-top" id="{{ table_id }}">
@@ -36,16 +24,25 @@
 {%- endmacro %}
 
 {% if years %}
-  <section class="mb-4" aria-labelledby="figures-title">
-    <h2 id="figures-title" class="h6 text-uppercase text-body-secondary">Figures</h2>
+  <section class="panel" aria-labelledby="figures-title">
+    <h2 id="figures-title" class="section-title">Figures</h2>
     {{ chart("figures", figures_chart, "Revenue, operating profit, net income and equity by period, oldest first.", "figures-table") }}
+    {% if figures_chart.not_filed %}<p class="form-text mb-1">Not drawn, as no period gives it: {{ figures_chart.not_filed | join(", ") }}.</p>{% endif %}
+    {% if figures_chart.left_out %}<p class="form-text mb-1">Not drawn, as filed in another currency than {{ figures_chart.currency }}: {{ figures_chart.left_out | join(", ") }}.</p>{% endif %}
     {{ figures_table(years, "Reported figures.", "figures-table") }}
   </section>
 
-  <section class="mb-4" aria-labelledby="ratios-title">
-    <h2 id="ratios-title" class="h6 text-uppercase text-body-secondary">Ratios</h2>
+  <section class="panel" aria-labelledby="ratios-title">
+    <h2 id="ratios-title" class="section-title">Ratios</h2>
     {% if ratios %}
-      {{ chart("ratios", ratios_chart, "The ratios by period, oldest first: multiples on the left axis, percentages on the right.", "ratios-table") }}
+      {% if ratios_charts %}
+        <div class="row g-3">
+          {% for one in ratios_charts.charts %}
+            <div class="col-md">{{ chart("ratios", one, (one.datasets | map(attribute="label") | join(", ")) ~ " by period, oldest first.", "ratios-table") }}</div>
+          {% endfor %}
+        </div>
+        {% if ratios_charts.not_computed %}<p class="form-text mb-1">Not drawn, as no period's figures allow it: {{ ratios_charts.not_computed | join(", ") }}.</p>{% endif %}
+      {% endif %}
       <table class="table table-sm small" id="ratios-table">
         <caption>Computed from the figures above, newest period first.</caption>
         <thead>
@@ -54,7 +51,7 @@
         <tbody>
           {% for r in ratios %}
             <tr>
-              <td>{{ r.period_end }}</td>
+              <td class="text-nowrap">{{ r.period_end }}</td>
               <td>{{ ratio(r.current_ratio) }}</td>
               <td>{{ ratio(r.debt_to_equity) }}</td>
               <td>{{ ratio(r.operating_margin, percent=true) }}</td>
@@ -72,12 +69,12 @@
       Revenue growth = (revenue - the previous period's revenue) / the previous period's revenue.</p>
   </section>
 {% else %}
-  <p class="small text-body-secondary">No financial statements were found for this company.</p>
+  <p class="panel small text-body-secondary">No financial statements were found for this company.</p>
 {% endif %}
 
 {% if parent_years %}
-  <section aria-labelledby="parent-title">
-    <h2 id="parent-title" class="h6 text-uppercase text-body-secondary">US-listed parent (SEC EDGAR)</h2>
+  <section class="panel" aria-labelledby="parent-title">
+    <h2 id="parent-title" class="section-title">US-listed parent (SEC EDGAR)</h2>
     {{ figures_table(parent_years, "The parent's consolidated figures.", "parent-table") }}
   </section>
 {% endif %}

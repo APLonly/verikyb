@@ -8,7 +8,8 @@ from datetime import datetime
 
 from verikyb.case import CaseView, ConfirmEntityPause
 from verikyb.config import Questionnaire
-from verikyb.models import CitedFigure, Claim, DomainModel, FlagStatus, RequestStatus, RiskLevel
+from verikyb.models import CitedFigure, Claim, DomainModel, Evidence, FlagStatus, RequestStatus, RiskLevel, Source, most_severe_first
+from verikyb.wording import EVIDENCE, plain_note, policy_section
 
 MISSING_RECORD = "Cited, but the case holds no record of it"
 
@@ -63,8 +64,8 @@ class ReportView(DomainModel):
     not_written: str | None
     version: int  # 0 before a report is written
     generated: str | None  # UTC
-    is_draft: bool  # watermarked DRAFT until the decision is submitted
-    state: str  # the line under the title: draft, or the decision submitted
+    is_draft: bool  # until the decision is submitted; the file's name and the state line say so
+    state: str  # the line under the title: awaiting a decision, or the decision submitted
     decided_by: str | None
     real_firm: bool  # shown as automated signals, not findings
     suggested_risk: RiskLevel | None
@@ -88,7 +89,7 @@ def report_view(view: CaseView, questionnaire: Questionnaire) -> ReportView:
     is_draft = report is None or report.is_draft or request.status is not RequestStatus.SUBMITTED
     texts = {question.id: question.text for question in questionnaire.questions}
     sections = [SectionView(title=s.title, claims=s.claims) for s in report.sections] if report else []
-    flags = [FlagLine(severity=f.severity, title=f.title, rule_id=f.rule_id, policy=f.policy_citations, status=f"Cleared: {f.cleared_reason}" if f.status is FlagStatus.CLEARED else "Open", evidence_ids=f.evidence_ids) for f in case.flags]
+    flags = [FlagLine(severity=f.severity, title=f.title, rule_id=f.rule_id, policy=[policy_section(c) for c in f.policy_citations], status=f"Cleared: {f.cleared_reason}" if f.status is FlagStatus.CLEARED else "Open", evidence_ids=f.evidence_ids) for f in most_severe_first(case.flags)]
     insights = [InsightLine(kind=_label(i.kind), text=i.text, figures=_figures(i.figures), evidence_ids=i.evidence_ids) for i in case.insights]
     answers = [AnswerLine(question=texts.get(a.question_id, a.question_id), value=a.value or "-", status=_answered(a.status, a.source, a.confidence), evidence_ids=a.evidence_ids) for a in case.answers]
     cited = [i for s in sections for c in s.claims for i in c.evidence_ids]
@@ -96,10 +97,10 @@ def report_view(view: CaseView, questionnaire: Questionnaire) -> ReportView:
     cited += [i for insight in insights for i in insight.evidence_ids]
     cited += [i for answer in answers for i in answer.evidence_ids]
     known = {e.evidence_id: e for e in case.evidence}
-    evidence = [EvidenceLine(evidence_id=e.evidence_id, source=e.source, locator=e.locator, excerpt=e.excerpt, retrieved=_when(e.retrieved_at)) if (e := known.get(i)) else EvidenceLine(evidence_id=i, source="none", locator="", excerpt=MISSING_RECORD, retrieved="") for i in dict.fromkeys(cited)]
-    notes = [NoteGroup(title=title, lines=lines) for title, lines in (("Removed by the critic", case.critic_notes), ("Not available", case.unavailable), ("Withheld", case.withheld)) if lines]
+    evidence = [_evidence(i, known.get(i)) for i in dict.fromkeys(cited)]
+    notes = [NoteGroup(title=title, lines=lines) for title, lines in (("Removed by the critic", case.critic_notes), ("Checks not completed", [plain_note(note) for note in case.unavailable]), ("Withheld", case.withheld)) if lines]
     if is_draft:
-        state = "DRAFT: not final until the request is submitted."
+        state = "Awaiting a decision: this report is not final yet."
     else:
         assert decision is not None
         state = f"Submitted: {_label(decision.outcome).lower()} at {decision.risk_level} risk."
@@ -138,14 +139,20 @@ def _why_not_written(view: CaseView) -> str:
     return "The agents have not written the report yet."
 
 
+def _evidence(evidence_id: str, record: Evidence | None) -> EvidenceLine:
+    if record is None:
+        return EvidenceLine(evidence_id=evidence_id, source="none", locator="", excerpt=MISSING_RECORD, retrieved="")
+    return EvidenceLine(evidence_id=evidence_id, source=EVIDENCE[record.source], locator=record.locator, excerpt=record.excerpt, retrieved=_when(record.retrieved_at))
+
+
 def _figures(figures: list[CitedFigure]) -> str | None:
     return "; ".join(f"{f.name.replace('_', ' ')}{f' {f.period_end}' if f.period_end else ''} = {f.value}" for f in figures) or None
 
 
-def _answered(status: str, source: str | None, confidence: float | None) -> str:
+def _answered(status: str, source: Source | None, confidence: float | None) -> str:
     text = _label(status)
     if source:
-        text += f", from {source}"
+        text += f", from {EVIDENCE[source]}"
     if confidence is not None:
         text += f", confidence {confidence:.2f}"
     return text

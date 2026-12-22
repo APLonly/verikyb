@@ -33,6 +33,7 @@ class RunUsage:
     unpriced_calls: int = 0  # calls whose cost is unknown: the total is a floor, not the cost
     tools: list[str] = field(default_factory=list)  # MCP tools called, in order
     started: float = field(default_factory=time.monotonic)
+    steps: dict[str, float] = field(default_factory=dict)  # step -> seconds, in the order they finished
 
     def llm_refusal(self, estimate: int = 0) -> str | None:
         """Why the run may not make a model call whose prompt is about `estimate` tokens, or None."""
@@ -43,6 +44,11 @@ class RunUsage:
         if estimate >= self.tokens_left():
             return f"a call of about {estimate:,} tokens would pass the run's budget of {self.budget.run_tokens:,} tokens ({self.tokens_left():,} left)"
         return None
+
+    def finished(self, step: str) -> None:
+        """A step has ended: it took the time since the one before it."""
+        if not step.startswith("__"):
+            self.steps[step] = round(time.monotonic() - self.started - sum(self.steps.values()), 2)
 
     def tokens_left(self) -> int:
         return self.budget.run_tokens - self.input_tokens - self.output_tokens
@@ -72,6 +78,7 @@ class RunUsage:
             "calls_without_cost": self.unpriced_calls,
             "tool_calls": len(self.tools),
             "tools": self.tools,
+            "steps": self.steps,
         }
 
 

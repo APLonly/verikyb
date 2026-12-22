@@ -101,17 +101,18 @@ def test_every_week_of_the_period_is_listed_by_its_monday(reports: OverviewRepor
     assert [(w.week, w.created, w.submitted) for w in weeks] == [("2026-12-07", 1, 0), ("2026-12-14", 0, 1), ("2026-12-21", 1, 0)]
 
 
-def test_analysts_and_reviewers_each_get_their_own_row(reports: OverviewReports, db_engine: Engine) -> None:
-    _decided(db_engine, "KYB-01", NOW - timedelta(days=2), hours=4, analyst="asha", by="ravi")
-    _decided(db_engine, "KYB-02", NOW - timedelta(days=2), hours=8, analyst="asha", by="ravi", tier="low")
-    _summary(db_engine, "KYB-03", created=NOW - timedelta(days=1), by="ben")
+def test_analysts_and_reviewers_each_get_their_own_row(db_engine: Engine) -> None:
+    now = datetime.now(UTC)  # the audit log records at the real time, so the report has to run up to it
+    _decided(db_engine, "KYB-01", now - timedelta(days=2), hours=4, analyst="asha", by="ravi")
+    _decided(db_engine, "KYB-02", now - timedelta(days=2), hours=8, analyst="asha", by="ravi", tier="low")
+    _summary(db_engine, "KYB-03", created=now - timedelta(days=1), by="ben")
     audit = AuditLog(db_engine)
     audit.record("KYB-01", "asha", Persona.ANALYST, "answer_edited", target="nature_of_business", reason="per the register")
     audit.record("KYB-02", "ravi", Persona.REVIEWER, "flag_cleared", target="FLAG-1", reason="explained")
     audit.record("KYB-02", "mia", Persona.REVIEWER, "second_review_returned", target="decision", reason="look again")
     audit.record("KYB-02", "mia", Persona.REVIEWER, "second_review_approved", target="decision")
 
-    report = reports.report(30)
+    report = OverviewReports(db_engine).report(30)
 
     analysts = {p.user: (p.created, p.submitted, p.median_hours, p.answers_corrected) for p in report.analysts}
     reviewers = {p.user: (p.decisions, p.overrides, p.second_reviews, p.sent_back, p.flags_cleared) for p in report.reviewers}
@@ -223,21 +224,25 @@ def test_each_export_is_recorded_and_the_record_cannot_be_rewritten(reports: Ove
 
 
 @pytest.mark.anyio
-async def test_the_pipeline_summarises_a_request_when_made_and_after_each_run(tmp_path: Path, db_engine: Engine) -> None:
+async def test_the_pipeline_summarises_a_request_behind_each_change_with_nobody_waiting(tmp_path: Path, db_engine: Engine) -> None:
     async with open_pipeline(_settings(tmp_path), llm=NoModel()) as pipeline:
-        created = pipeline.create("Ardent Freight Services Ltd", "GB", "99000103", "asha")
-        assert _row(db_engine, created.request_id)["status"] == "draft"  # summarised as soon as it exists
+        view = await pipeline.start("Calder & Finch Payments Ltd", "GB", "99000105", [], "asha")
+        await pipeline.settled()
+        row = _row(db_engine, "KYB-01")
+        assert (row["status"], row["created_by"], row["suggested_risk"], row["open_flags"]) == ("ready_for_review", "asha", "medium", len(view.case.flags))
 
-        await pipeline.start("Calder & Finch Payments Ltd", "GB", "99000105", [], "asha")
+        await pipeline.clear_flag("KYB-01", view.case.flags[0].flag_id, "Explained by the customer", "ravi")
+        await pipeline.settled()
 
-    row = _row(db_engine, "KYB-02")
-    assert (row["status"], row["created_by"], row["suggested_risk"]) == ("ready_for_review", "asha", "medium")
+    row = _row(db_engine, "KYB-01")
+    assert (row["flags"], row["open_flags"]) == (len(view.case.flags), len(view.case.flags) - 1)
 
 
 @pytest.mark.anyio
 async def test_a_request_without_a_summary_gets_one_when_a_report_asks(tmp_path: Path, db_engine: Engine) -> None:
     async with open_pipeline(_settings(tmp_path), llm=NoModel()) as pipeline:
         await pipeline.start("Calder & Finch Payments Ltd", "GB", "99000105", [], "asha")
+        await pipeline.settled()
         with db_engine.begin() as connection:
             connection.execute(text("DELETE FROM request_summaries"))  # as for a request made before the reports
 

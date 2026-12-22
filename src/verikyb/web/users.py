@@ -41,6 +41,18 @@ class User:
     def get_id(self) -> str:
         return self.id
 
+    # What the pages offer; the API decides. An admin may do an analyst's and a reviewer's work too.
+
+    @property
+    def can_prepare(self) -> bool:
+        """An analyst's work: create requests, confirm companies, correct answers."""
+        return self.persona in (Persona.ANALYST, Persona.ADMIN)
+
+    @property
+    def can_review(self) -> bool:
+        """A reviewer's work: clear flags, decide, sign off."""
+        return self.persona in (Persona.REVIEWER, Persona.ADMIN)
+
     @classmethod
     def of(cls, account: Account) -> Self:
         return cls(account.username, account.role, account.full_name, account.auth_version, account.must_change_password, account.is_demo)

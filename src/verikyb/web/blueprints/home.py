@@ -1,19 +1,46 @@
-from flask import Blueprint, current_app, render_template
+"""The first page: what VeriKYB is, to a visitor; to someone signed in, where the work stands and what
+is theirs to do next."""
 
-from verikyb.web.api_client import ApiRejectedError, ApiUnavailableError, get_api_client
+from collections import Counter
+
+from flask import Blueprint, current_app, render_template
+from flask_login import current_user
+
+from verikyb.models import KYBRequest, RequestStatus, RiskLevel
+from verikyb.web.api_client import ApiError
+from verikyb.web.users import user_api
 
 bp = Blueprint("home", __name__)
+LISTED = 5  # requests in each list
+SEVERITY = {RiskLevel.HIGH: 0, RiskLevel.MEDIUM: 1, RiskLevel.LOW: 2, None: 3}
 
 
 @bp.get("/")
 def index() -> str:
-    """The page always renders: telling the user whether the API is up is its job."""
-    health, refused = None, None
-    try:
-        health = get_api_client().health()
-    except ApiUnavailableError as exc:
-        current_app.logger.warning("API health check failed: %s", exc)
-    except ApiRejectedError as exc:
-        current_app.logger.warning("API refused the health check: %s", exc)
-        refused = exc.reason
-    return render_template("home.html", health=health, refused=refused)
+    """The page always renders: when the requests cannot be read, it says so and the rest stands."""
+    if not current_user.is_authenticated:
+        return render_template("home.html", requests=None)
+    requests: list[KYBRequest] | None = None
+    if not current_user.must_change_password:  # until then, the API answers nothing else
+        try:
+            requests = user_api().requests()
+        except ApiError as error:
+            current_app.logger.warning("the first page could not read the requests: %s", error)
+    listed = requests or []
+    waiting = sorted((r for r in listed if r.status is RequestStatus.READY_FOR_REVIEW), key=lambda r: (SEVERITY[r.risk_tier], r.created_at))
+    return render_template(
+        "home.html",
+        requests=requests,
+        by_status=Counter(r.status for r in listed),
+        high=sum(r.risk_tier is RiskLevel.HIGH and r.status is not RequestStatus.SUBMITTED for r in listed),
+        waiting=waiting[:LISTED],
+        recent=listed[:LISTED],
+        RequestStatus=RequestStatus,
+    )
+
+
+@bp.get("/health")
+def health() -> dict[str, str]:
+    """For the platform's probes: this process is up. Not whether the API is: restarting the UI would
+    not bring the API back."""
+    return {"status": "ok"}

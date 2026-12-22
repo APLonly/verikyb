@@ -11,8 +11,9 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask.typing import ResponseReturnValue
 
 from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Tab, Workspace, most_severe_first
+from verikyb.web.api_client import at_once
 from verikyb.web.blueprints.chat import chat_panel
-from verikyb.web.charts import figures_chart, ratios_chart
+from verikyb.web.charts import figures_chart, ratios_charts
 from verikyb.web.users import require_sign_in, user_api
 
 bp = Blueprint("customers", __name__, url_prefix="/customers")
@@ -39,7 +40,7 @@ def request_home(request_id: str) -> ResponseReturnValue:
 @bp.get(f"/<request_id:request_id>/<any({', '.join(TABS)}):tab>")
 def workspace(request_id: str, tab: str) -> str:
     api = user_api()
-    detail = api.request(request_id)
+    detail, chat = at_once(lambda: api.request(request_id), lambda: chat_panel(api, request_id, Workspace.CUSTOMER, Tab(tab)))
     case = detail.case
     context: dict[str, Any] = {}
     if tab == Tab.SUMMARY:
@@ -58,11 +59,10 @@ def workspace(request_id: str, tab: str) -> str:
             "ratios": ratios,
             "figures": FIGURES,
             "figures_chart": figures_chart(years),
-            "ratios_chart": ratios_chart(ratios),
+            "ratios_charts": ratios_charts(ratios),
         }
     elif tab == Tab.RISKS:
         context = {"flags": most_severe_first(case.flags)}
     elif tab == Tab.CONCENTRATION:
         context = {"concentration": api.concentration(request_id)}
-    chat = chat_panel(api, request_id, Workspace.CUSTOMER, Tab(tab))
     return render_template("customers/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=chat, **context)

@@ -15,8 +15,9 @@ from flask_login import current_user
 
 from verikyb.accounts.models import Issued
 from verikyb.limits import FEW_TOKENS, MAX_RUN_CALLS, MAX_RUN_TOKENS, MIN_RUN_CALLS, MIN_RUN_TOKENS
+from verikyb.llm.health import ModelCheck
 from verikyb.models import Persona
-from verikyb.web.api_client import ApiRejectedError
+from verikyb.web.api_client import ApiRejectedError, at_once
 from verikyb.web.users import require_sign_in, user_api
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -120,11 +121,23 @@ def delete_user(username: str) -> ResponseReturnValue:
 
 @bp.get("/spend")
 def spend() -> str:
+    return _spend()
+
+
+@bp.post("/models/check")
+def check_models() -> str:
+    """Asks each model something trivial now, and shows who answered: for an admin who has just fixed
+    the key."""
+    return _spend(user_api().check_models())
+
+
+def _spend(checks: list[ModelCheck] | None = None) -> str:
     days = request.args.get("days", 30, type=int) or 30
     days = days if days in PERIODS else 30
-    report = user_api().spend(days)
+    api = user_api()
+    report, models = at_once(lambda: api.spend(days), api.model_status)
     chart = {"currency": "USD", "labels": [row.key for row in report.by_day], "datasets": [{"label": "Cost (USD)", "data": [round(row.cost_usd, 4) for row in report.by_day]}]}
-    return render_template("admin/spend.html", report=report, chart=chart, periods=PERIODS, error=None, form={"model": request.args.get("model", ""), "input": "", "output": "", "effective_from": ""})
+    return render_template("admin/spend.html", report=report, models=models, checks=checks, chart=chart, periods=PERIODS, error=None, form={"model": request.args.get("model", ""), "input": "", "output": "", "effective_from": ""})
 
 
 @bp.post("/prices")

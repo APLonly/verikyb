@@ -12,12 +12,12 @@ from fastapi import FastAPI
 from litellm.types.llms.openai import AllMessageValues
 
 from verikyb.chat.assistant import INSTRUCTION, NO_MODEL
-from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
+from verikyb.chat.suggested_questions import suggested_questions
 from verikyb.llm.gateway import ModelTask
-from verikyb.models import WORKSPACE_TABS
+from verikyb.models import WORKSPACE_TABS, Persona
 
 from .conftest import NoModel
-from .test_api import ANALYST, CALDER, REVIEWER, _finished
+from .test_api import ADMIN, ANALYST, CALDER, REVIEWER, _finished
 
 PROFILE = "companies_house:99000105:profile"
 THREAD = "/requests/KYB-01/chat/customer/profile"
@@ -38,13 +38,18 @@ class Streaming(NoModel):
             raise self.error
 
 
-def _events(body: str) -> list[tuple[str, Any]]:
+def _all_events(body: str) -> list[tuple[str, Any]]:
     """(event, decoded data) pairs from a server-sent event stream."""
     found = []
     for block in body.strip().split("\n\n"):
         event, _, data = block.partition("\n")
         found.append((event.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
     return found
+
+
+def _events(body: str) -> list[tuple[str, Any]]:
+    """The same, without what the assistant says it is doing."""
+    return [event for event in _all_events(body) if event[0] != "thinking"]
 
 
 async def _ready(http: httpx.AsyncClient, app: FastAPI) -> None:
@@ -59,16 +64,17 @@ async def _ask(http: httpx.AsyncClient, question: str, thread: str = THREAD) -> 
 
 
 @pytest.mark.anyio
-async def test_every_tab_has_its_thread_and_suggested_questions(open_api: Callable[..., Any]) -> None:
+async def test_every_tab_has_its_thread_and_the_questions_for_whoever_asks(open_api: Callable[..., Any]) -> None:
     client = open_api()
     async with client as http:
         await _ready(http, client.app)
         for workspace, tabs in WORKSPACE_TABS.items():
             for tab in tabs:
-                thread = await http.get(f"/requests/KYB-01/chat/{workspace}/{tab}", headers=ANALYST)
+                for persona, who in ((Persona.ANALYST, ANALYST), (Persona.REVIEWER, REVIEWER), (Persona.ADMIN, ADMIN)):
+                    thread = await http.get(f"/requests/KYB-01/chat/{workspace}/{tab}", headers=who)
 
-                assert thread.status_code == 200, (workspace, tab)
-                assert thread.json() == {"messages": [], "suggestions": list(SUGGESTED_QUESTIONS[workspace][tab])}
+                    assert thread.status_code == 200, (workspace, tab)
+                    assert thread.json() == {"messages": [], "suggestions": suggested_questions(workspace, tab, persona)}
 
 
 @pytest.mark.anyio
@@ -125,17 +131,37 @@ async def test_an_instruction_is_answered_with_a_refusal_and_reaches_no_model(op
 
 
 @pytest.mark.anyio
-async def test_without_a_model_that_streams_the_answer_is_the_closest_evidence(open_api: Callable[..., Any]) -> None:
+async def test_without_a_model_that_streams_the_answer_is_from_the_case_file_or_the_closest_evidence(open_api: Callable[..., Any]) -> None:
     client = open_api()  # NoModel: the agents' model, which cannot stream
     async with client as http:
         await _ready(http, client.app)
-        question = await _ask(http, "Who are the directors?")
+        common, uncommon = await _ask(http, "Who are the directors?"), await _ask(http, "What colour is the logo?")
 
-        events = _events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)).text)
+        worked_out, closest = [_events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)).text)[-1][1] for question in (common, uncommon)]
 
-    stored = events[-1][1]
-    assert stored["content"].startswith(NO_MODEL)
-    assert stored["evidence_ids"]
+    assert worked_out["content"].startswith("Serving now:\n- ")
+    assert (worked_out["computed"], closest["computed"]) == (True, False)
+    assert closest["content"].startswith(NO_MODEL)
+    assert worked_out["evidence_ids"]
+    assert closest["evidence_ids"]
+
+
+@pytest.mark.anyio
+async def test_the_stream_says_what_the_assistant_is_doing_and_how_full_the_context_is(open_api: Callable[..., Any]) -> None:
+    client = open_api(llm=Streaming(f"The customer [{PROFILE}]."))
+    async with client as http:
+        await _ready(http, client.app)
+        question = await _ask(http, "Who is the customer?")
+
+        events = _all_events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)).text)
+
+    stages = [data for name, data in events if name == "thinking"]
+    assert [name for name, _ in events] == ["thinking", "thinking", "thinking", "token", "answer"]  # all of it before the first word
+    assert stages[0] == {"text": "Reading your question", "context": None}
+    assert stages[1]["text"].startswith("Searching ")
+    assert stages[2]["text"] == "Thinking"
+    assert stages[2]["context"]["tokens"] > 100
+    assert events[-1][1]["context"] == stages[2]["context"]  # kept with the answer
 
 
 @pytest.mark.anyio

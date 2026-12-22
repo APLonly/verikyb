@@ -7,10 +7,11 @@
         "company_number": "09092149",
         "jurisdiction": "GB",
         "status": "ready_for_review",
-        "risk_tier": "low",
+        "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:49.288993Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T11:45:43.392956Z"
       },
       "document_paths": [],
       "registry": {
@@ -50,9 +51,20 @@
         "is_synthetic": false,
         "company_number": "09092149",
         "lei": "213800AE5VSF3V1PAV23",
-        "frn": null,
-        "fca_status": null,
-        "fca_permissions": [],
+        "frn": "730166",
+        "fca_status": "Authorised",
+        "fca_permissions": [
+          "Agreeing to carry on a regulated activity",
+          "Dealing in investments as principal",
+          "Exercising/having right to exercise lender's rights and duties under a regulated credit agreement (excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)",
+          "Entering into regulated credit agreement as Lender (Excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)",
+          "Credit Broking",
+          "Making arrangements with a view to regulated mortgage contracts",
+          "Arranging (bringing about) regulated mortgage contracts",
+          "Making arrangements with a view to transactions in investments",
+          "Arranging (bringing about) deals in investments",
+          "Accepting Deposits"
+        ],
         "trading_names": [],
         "registered_address": {
           "lines": [
@@ -90,9 +102,18 @@
           ],
           "lei": [
             "gleif:09092149"
+          ],
+          "frn": [
+            "fca:730166:firm"
+          ],
+          "fca_status": [
+            "fca:730166:firm"
+          ],
+          "fca_permissions": [
+            "fca:730166:permissions"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:49.425791Z"
+        "last_refreshed": "2026-12-22T11:45:43.699960Z"
       },
       "officers": [
         {
@@ -655,7 +676,28 @@
           ]
         }
       ],
-      "fca": null,
+      "fca": {
+        "firm": {
+          "frn": "730166",
+          "name": "Starling Bank Limited",
+          "status": "Authorised",
+          "status_effective_date": "12/07/2016",
+          "business_type": "Regulated",
+          "companies_house_number": "09092149"
+        },
+        "permissions": [
+          "Agreeing to carry on a regulated activity",
+          "Dealing in investments as principal",
+          "Exercising/having right to exercise lender's rights and duties under a regulated credit agreement (excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)",
+          "Entering into regulated credit agreement as Lender (Excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement)",
+          "Credit Broking",
+          "Making arrangements with a view to regulated mortgage contracts",
+          "Arranging (bringing about) regulated mortgage contracts",
+          "Making arrangements with a view to transactions in investments",
+          "Arranging (bringing about) deals in investments",
+          "Accepting Deposits"
+        ]
+      },
       "prior_fca_permissions": null,
       "gleif": {
         "record": {
@@ -692,8 +734,26 @@
             "kind": "entity",
             "registration_number": "16240204",
             "country": "England",
+            "address": "5th Floor London Fruit And Wool Exchange, 1 Duval Square, E1 6PW",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "company:GB:13871603",
+            "name": "Starling Group Holdings Plc",
+            "kind": "entity",
+            "registration_number": "13871603",
+            "country": "United Kingdom",
+            "address": "5th Floor London Fruit And Wool Exchange, 1 Duval Square, E1 6PW",
+            "owners_untraced": null
+          },
+          {
+            "party_id": "person:harald mcpike zima",
+            "name": "Harald Mcpike-Zima",
+            "kind": "person",
+            "registration_number": null,
+            "country": "Bahamas",
             "address": null,
-            "owners_untraced": "registry lookup failed (no recorded response for https://api.company-information.service.gov.uk/company/16240204)"
+            "owners_untraced": null
           }
         ],
         "edges": [
@@ -707,22 +767,46 @@
             "evidence_ids": [
               "companies_house:09092149:owners"
             ]
+          },
+          {
+            "owner_id": "company:GB:13871603",
+            "owner_kind": "entity",
+            "owned_id": "company:GB:16240204",
+            "kind": "shares",
+            "min_pct": 75.0,
+            "max_pct": 100.0,
+            "evidence_ids": [
+              "companies_house:16240204:owners"
+            ]
+          },
+          {
+            "owner_id": "person:harald mcpike zima",
+            "owner_kind": "person",
+            "owned_id": "company:GB:13871603",
+            "kind": "shares",
+            "min_pct": 25.0,
+            "max_pct": 50.0,
+            "evidence_ids": [
+              "companies_house:13871603:owners"
+            ]
           }
         ],
         "holdings": [
           {
-            "party_id": "company:GB:16240204",
-            "name": "Starling Intermediate Holdings Limited",
-            "kind": "entity",
-            "min_pct": 75.0,
-            "max_pct": 100.0,
+            "party_id": "person:harald mcpike zima",
+            "name": "Harald Mcpike-Zima",
+            "kind": "person",
+            "min_pct": 14.0625,
+            "max_pct": 50.0,
             "exact": false,
             "control_only": false,
             "through_cycle": false,
-            "layers": 1,
-            "status": "ubo",
+            "layers": 3,
+            "status": "possible_ubo",
             "paths": [
               [
+                "Harald Mcpike-Zima",
+                "Starling Group Holdings Plc",
                 "Starling Intermediate Holdings Limited",
                 "STARLING BANK LIMITED"
               ]
@@ -730,11 +814,15 @@
           }
         ],
         "cycles": [],
-        "depth": 1,
-        "shared_addresses": [],
-        "untraced": [
-          "Starling Intermediate Holdings Limited: registry lookup failed (no recorded response for https://api.company-information.service.gov.uk/company/16240204)"
-        ]
+        "depth": 3,
+        "shared_addresses": [
+          [
+            "STARLING BANK LIMITED",
+            "Starling Group Holdings Plc",
+            "Starling Intermediate Holdings Limited"
+          ]
+        ],
+        "untraced": []
       },
       "screening_hits": [],
       "media": [],
@@ -803,7 +891,7 @@
         {
           "question_id": "legal_form",
           "status": "auto_filled",
-          "value": "ltd",
+          "value": "Private limited company",
           "source": "companies_house",
           "evidence_ids": [
             "companies_house:09092149:profile"
@@ -840,19 +928,23 @@
         },
         {
           "question_id": "fca_status",
-          "status": "needs_customer_input",
-          "value": null,
-          "source": null,
-          "evidence_ids": [],
-          "confidence": null
+          "status": "auto_filled",
+          "value": "FRN 730166: Authorised",
+          "source": "fca",
+          "evidence_ids": [
+            "fca:730166:firm"
+          ],
+          "confidence": 1.0
         },
         {
           "question_id": "fca_permissions",
-          "status": "needs_customer_input",
-          "value": null,
-          "source": null,
-          "evidence_ids": [],
-          "confidence": null
+          "status": "auto_filled",
+          "value": "Agreeing to carry on a regulated activity; Dealing in investments as principal; Exercising/having right to exercise lender's rights and duties under a regulated credit agreement (excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement); Entering into regulated credit agreement as Lender (Excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement); Credit Broking; Making arrangements with a view to regulated mortgage contracts; Arranging (bringing about) regulated mortgage contracts; Making arrangements with a view to transactions in investments; Arranging (bringing about) deals in investments; Accepting Deposits",
+          "source": "fca",
+          "evidence_ids": [
+            "fca:730166:permissions"
+          ],
+          "confidence": 1.0
         },
         {
           "question_id": "directors",
@@ -877,10 +969,12 @@
         {
           "question_id": "ubos",
           "status": "auto_filled",
-          "value": "Starling Intermediate Holdings Limited (75-100%)",
+          "value": "Harald Mcpike-Zima (14.1-50%, needs review)",
           "source": "companies_house",
           "evidence_ids": [
-            "companies_house:09092149:owners"
+            "companies_house:09092149:owners",
+            "companies_house:13871603:owners",
+            "companies_house:16240204:owners"
           ],
           "confidence": 0.9
         },
@@ -975,12 +1069,30 @@
           "confidence": null
         }
       ],
-      "flags": [],
+      "flags": [
+        {
+          "flag_id": "FLAG-1",
+          "rule_id": "ownership.possible_ubo",
+          "category": "ownership",
+          "severity": "medium",
+          "title": "Possible beneficial owner Harald Mcpike-Zima: 14.1-50%, which may be above the threshold",
+          "evidence_ids": [
+            "companies_house:09092149:owners",
+            "companies_house:13871603:owners",
+            "companies_house:16240204:owners"
+          ],
+          "policy_citations": [
+            "verikyb-internal-risk-policy#POL-1.2"
+          ],
+          "status": "open",
+          "cleared_reason": null
+        }
+      ],
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-18T12:22:49.477075Z",
-        "summary": "STARLING BANK LIMITED: the rules engine suggests a low risk tier with 0 risk flags. Not available: FCA register: Error executing tool search_fca_firm: no recorded response for https://register.fca.org.uk/services/V0.1/Search?q=STARLING+BANK+LIMITED&type=firm; ownership: owners of Starling Intermediate Holdings Limited: registry lookup failed (no recorded response for https://api.company-information.service.gov.uk/company/16240204); UK financials: no machine-readable accounts filed (paper or PDF only, or none yet); nature of business: no extraction model answered. Withheld: sanctions and PEP screening: not shown for real firms in the public demo; adverse media: not shown for real firms in the public demo. This report was assembled from the case facts without a language model.",
+        "generated_at": "2026-12-22T11:45:43.818661Z",
+        "summary": "STARLING BANK LIMITED (number 09092149) is a private limited company, incorporated on 18 June 2014. Its registry status is active. The FCA lists it as authorised (FRN 730166). The rules suggest a medium risk tier: 1 open flag. First to look at: Possible beneficial owner Harald Mcpike-Zima: 14.1-50%, which may be above the threshold. It is owned by Harald Mcpike-Zima (14.1-50%). Screening and news results are not shown for real firms in this demo. 3 checks were not completed; the report lists them.",
         "sections": [
           {
             "title": "Identity and registration",
@@ -990,6 +1102,12 @@
                 "evidence_ids": [
                   "companies_house:09092149:profile"
                 ]
+              },
+              {
+                "text": "FCA register: FRN 730166, Authorised.",
+                "evidence_ids": [
+                  "fca:730166:firm"
+                ]
               }
             ]
           },
@@ -997,9 +1115,24 @@
             "title": "Ownership and control",
             "claims": [
               {
-                "text": "Starling Intermediate Holdings Limited holds 75-100% (ubo).",
+                "text": "Harald Mcpike-Zima holds 14.1-50% (possible beneficial owner).",
                 "evidence_ids": [
-                  "companies_house:09092149:owners"
+                  "companies_house:09092149:owners",
+                  "companies_house:13871603:owners",
+                  "companies_house:16240204:owners"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Risk assessment",
+            "claims": [
+              {
+                "text": "MEDIUM: Possible beneficial owner Harald Mcpike-Zima: 14.1-50%, which may be above the threshold.",
+                "evidence_ids": [
+                  "companies_house:09092149:owners",
+                  "companies_house:13871603:owners",
+                  "companies_house:16240204:owners"
                 ]
               }
             ]
@@ -1018,7 +1151,7 @@
           "source": "companies_house",
           "locator": "companies_house/09092149/profile",
           "excerpt": "STARLING BANK LIMITED (09092149), active, incorporated 2014-06-18; registered office 5th Floor London Fruit And Wool Exchange, 1 Duval Square, E1 6PW; activity codes 64191; accounts overdue: False, next due 2027-12-31; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:49.380949Z"
+          "retrieved_at": "2026-12-22T11:45:43.616916Z"
         },
         {
           "evidence_id": "companies_house:09092149:officers",
@@ -1026,7 +1159,7 @@
           "source": "companies_house",
           "locator": "companies_house/09092149/officers",
           "excerpt": "RIDLEY, Veronica (secretary); BELL, Colin William (director); BHATIA, Raman (director); CHAKRAVERTY, Julie (director); FERGUSON, Declan (director); MOUNTAIN, John Edmund (director); OLLEY, Daniel Toby (director); POPE, Darren Scott (director)",
-          "retrieved_at": "2026-12-18T12:22:49.412626Z"
+          "retrieved_at": "2026-12-22T11:45:43.656385Z"
         },
         {
           "evidence_id": "companies_house:officer:JBbkdfMsTkuvNnCBJYN9gGrvQSk:appointments",
@@ -1034,7 +1167,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/JBbkdfMsTkuvNnCBJYN9gGrvQSk/appointments",
           "excerpt": "BELL, Colin William also serves: 22 NORTHUMBERLAND AVENUE RTM COMPANY LIMITED (17026278); STARLING GROUP HOLDINGS PLC (13871603); OXFORD QUANTUM CIRCUITS LIMITED (10803852); SAPIENT EDGE ADVISORY LTD (16186734); QUANTEXA LIMITED (10045407); HSBC BANK PLC (00014259)",
-          "retrieved_at": "2026-12-18T12:22:49.412652Z"
+          "retrieved_at": "2026-12-22T11:45:43.656420Z"
         },
         {
           "evidence_id": "companies_house:officer:SVJMuYouG6kwYuyO0uA4gJp5chQ:appointments",
@@ -1042,7 +1175,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/SVJMuYouG6kwYuyO0uA4gJp5chQ/appointments",
           "excerpt": "BHATIA, Raman also serves: STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); STARLING GROUP HOLDINGS PLC (13871603); ENGINE BY STARLING LIMITED (13925405)",
-          "retrieved_at": "2026-12-18T12:22:49.412661Z"
+          "retrieved_at": "2026-12-22T11:45:43.656437Z"
         },
         {
           "evidence_id": "companies_house:officer:j3V_cdjv-kUF-Gz3n3IsLV0skF8:appointments",
@@ -1050,7 +1183,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/j3V_cdjv-kUF-Gz3n3IsLV0skF8/appointments",
           "excerpt": "CHAKRAVERTY, Julie also serves: STARLING GROUP HOLDINGS PLC (13871603)",
-          "retrieved_at": "2026-12-18T12:22:49.412668Z"
+          "retrieved_at": "2026-12-22T11:45:43.656449Z"
         },
         {
           "evidence_id": "companies_house:officer:UkLMaCCZ-Mj0xRgZGtJHo0ZPjpw:appointments",
@@ -1058,7 +1191,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/UkLMaCCZ-Mj0xRgZGtJHo0ZPjpw/appointments",
           "excerpt": "FERGUSON, Declan also serves: EMBER BY STARLING LIMITED (11822163); ENGINE BY STARLING LIMITED (13925405); STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); MURMUR FINANCIAL SERVICES LIMITED (14999160); STARLING GROUP HOLDINGS PLC (13871603); STARLING FS SERVICES LIMITED (10091094); FLEET MORTGAGES LIMITED (08663979)",
-          "retrieved_at": "2026-12-18T12:22:49.412677Z"
+          "retrieved_at": "2026-12-22T11:45:43.656462Z"
         },
         {
           "evidence_id": "companies_house:officer:No7vUEex__dD3L87LC5mTyxyixk:appointments",
@@ -1066,7 +1199,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/No7vUEex__dD3L87LC5mTyxyixk/appointments",
           "excerpt": "MOUNTAIN, John Edmund also serves: STARLING GROUP HOLDINGS PLC (13871603); ALP TECHNOLOGY LIMITED (16755770)",
-          "retrieved_at": "2026-12-18T12:22:49.412684Z"
+          "retrieved_at": "2026-12-22T11:45:43.656483Z"
         },
         {
           "evidence_id": "companies_house:officer:KVIpfpj1dpH_QAYTxN2Fduz03BM:appointments",
@@ -1074,7 +1207,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/KVIpfpj1dpH_QAYTxN2Fduz03BM/appointments",
           "excerpt": "OLLEY, Daniel Toby also serves: STARLING GROUP HOLDINGS PLC (13871603); HARGREAVES LANSDOWN GROUP LIMITED (15812199)",
-          "retrieved_at": "2026-12-18T12:22:49.412691Z"
+          "retrieved_at": "2026-12-22T11:45:43.656495Z"
         },
         {
           "evidence_id": "companies_house:officer:dcMepUPd16gmLh6tI1-wtOP4lsA:appointments",
@@ -1082,7 +1215,23 @@
           "source": "companies_house",
           "locator": "companies_house/officer/dcMepUPd16gmLh6tI1-wtOP4lsA/appointments",
           "excerpt": "POPE, Darren Scott also serves: STARLING INTERMEDIATE HOLDINGS LIMITED (16240204); DWR CYMRU CYFYNGEDIG (02366777); GLAS CYMRU HOLDINGS CYFYNGEDIG (09917809); STARLING GROUP HOLDINGS PLC (13871603); HARGREAVES LANSDOWN LIMITED (02122142); CLYDESDALE BANK LIMITED (SC001111); VIRGIN MONEY UK LIMITED (09595911); NETWORK INTERNATIONAL HOLDINGS LIMITED (11849292); HSBC INNOVATION BANK LIMITED (12546585); EQUINITI GROUP LIMITED (07090427); VIRGIN MONEY LIMITED (06952311); OCTOPUS MONEY UNIT TRUST MANA",
-          "retrieved_at": "2026-12-18T12:22:49.412708Z"
+          "retrieved_at": "2026-12-22T11:45:43.656524Z"
+        },
+        {
+          "evidence_id": "fca:730166:firm",
+          "request_id": "KYB-01",
+          "source": "fca",
+          "locator": "fca/730166/firm",
+          "excerpt": "Starling Bank Limited, FRN 730166: Authorised since 12/07/2016; Companies House number 09092149",
+          "retrieved_at": "2026-12-22T11:45:43.679566Z"
+        },
+        {
+          "evidence_id": "fca:730166:permissions",
+          "request_id": "KYB-01",
+          "source": "fca",
+          "locator": "fca/730166/permissions",
+          "excerpt": "Agreeing to carry on a regulated activity; Dealing in investments as principal; Exercising/having right to exercise lender's rights and duties under a regulated credit agreement (excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement); Entering into regulated credit agreement as Lender (Excluding high-cost short-term credit, bill of sale agreement, and home collected credit agreement); Credit Broking; Making arrangements with a view to regulated mortga",
+          "retrieved_at": "2026-12-22T11:45:43.679596Z"
         },
         {
           "evidence_id": "gleif:09092149",
@@ -1090,7 +1239,7 @@
           "source": "gleif",
           "locator": "gleif/09092149",
           "excerpt": "LEI 213800AE5VSF3V1PAV23; direct parent: none reported; ultimate parent: none reported",
-          "retrieved_at": "2026-12-18T12:22:49.425765Z"
+          "retrieved_at": "2026-12-22T11:45:43.699926Z"
         },
         {
           "evidence_id": "companies_house:09092149:owners",
@@ -1098,12 +1247,26 @@
           "source": "companies_house",
           "locator": "companies_house/09092149/owners",
           "excerpt": "Starling Intermediate Holdings Limited holds 75-100% of STARLING BANK LIMITED",
-          "retrieved_at": "2026-12-18T12:22:49.452454Z"
+          "retrieved_at": "2026-12-22T11:45:43.761878Z"
+        },
+        {
+          "evidence_id": "companies_house:16240204:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/16240204/owners",
+          "excerpt": "Starling Group Holdings Plc holds 75-100% of Starling Intermediate Holdings Limited",
+          "retrieved_at": "2026-12-22T11:45:43.761903Z"
+        },
+        {
+          "evidence_id": "companies_house:13871603:owners",
+          "request_id": "KYB-01",
+          "source": "companies_house",
+          "locator": "companies_house/13871603/owners",
+          "excerpt": "Harald Mcpike-Zima holds 25-50% of Starling Group Holdings Plc",
+          "retrieved_at": "2026-12-22T11:45:43.761911Z"
         }
       ],
       "unavailable": [
-        "FCA register: Error executing tool search_fca_firm: no recorded response for https://register.fca.org.uk/services/V0.1/Search?q=STARLING+BANK+LIMITED&type=firm",
-        "ownership: owners of Starling Intermediate Holdings Limited: registry lookup failed (no recorded response for https://api.company-information.service.gov.uk/company/16240204)",
         "UK financials: no machine-readable accounts filed (paper or PDF only, or none yet)",
         "nature of business: no extraction model answered",
         "report writer: no reasoning model answered; report assembled from the facts"
@@ -1116,8 +1279,8 @@
     "waiting_for": {
       "kind": "human_review",
       "request_id": "KYB-01",
-      "suggested_risk_level": "low",
-      "flags": 0,
+      "suggested_risk_level": "medium",
+      "flags": 1,
       "error": null,
       "returned_by": null,
       "returned_reason": null
@@ -1127,23 +1290,23 @@
   },
   "audit": [
     {
-      "event_id": "e1debc8347224c1ea052d7f82150a2cd",
+      "event_id": "b1c16f7bec2e460b893b9768991b39c5",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:49.289056Z",
+      "at": "2026-12-22T11:45:43.393248Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Starling Bank Limited\",\"company_number\":\"09092149\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:49.288993Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Starling Bank Limited\",\"company_number\":\"09092149\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T11:45:43.392956Z\"}",
       "reason": null
     },
     {
-      "event_id": "a61014205a834a60a412a004b65330ff",
+      "event_id": "c5d30bd75e4144ee95d28793d4bcf54f",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:49.341105Z",
+      "at": "2026-12-22T11:45:43.526172Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -1151,15 +1314,27 @@
       "reason": null
     },
     {
-      "event_id": "ed88311091fc4e32932cdc6f721732b6",
+      "event_id": "1b487fb26239442fbb22c50da2c73ca0",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:49.478575Z",
+      "at": "2026-12-22T11:45:43.824487Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
       "new_value": "ready_for_review",
+      "reason": null
+    },
+    {
+      "event_id": "d0df035940ad42de9f47da6465235a0c",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:43.848822Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.33, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 8, \"tools\": [\"lookup_company\", \"get_officers\", \"search_fca_firm\", \"get_fca_firm\", \"gleif_parents\", \"ownership_paths\", \"get_financials\", \"search_policy\"], \"steps\": {\"intake\": 0.02, \"entity_resolver\": 0.17, \"document_agent\": -0.0, \"registry_verifier\": -0.0, \"ownership_investigator\": 0.06, \"screening_agent\": -0.0, \"adverse_media_agent\": 0.0, \"financials_agent\": 0.03, \"questionnaire_filler\": 0.01, \"risk_officer\": 0.01, \"report_writer\": 0.01, \"critic\": 0.0}}",
       "reason": null
     }
   ]

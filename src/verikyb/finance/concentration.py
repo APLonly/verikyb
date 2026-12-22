@@ -26,6 +26,7 @@ so it is not computed: `not_computed` says so.
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from functools import cache
 from typing import Literal
 
@@ -83,6 +84,16 @@ class PortfolioShare(DomainModel):
     total: int  # all requests in the workbench
 
 
+class PortfolioEntry(DomainModel):
+    """What the portfolio measures need of a request. Kept with its summary (overview.py), so comparing a
+    case with every other reads a row for each, not every case."""
+
+    request_id: str
+    group: str | None
+    divisions: list[str]
+    country: str
+
+
 class Concentration(DomainModel):
     ownership: OwnershipConcentration
     countries: list[CountryExposure]
@@ -91,13 +102,18 @@ class Concentration(DomainModel):
     not_computed: list[str]
 
 
-def concentration(case: CaseState, portfolio: list[CaseState], fatf: HighRiskCountries) -> Concentration:
-    """`portfolio` is every request's case; this one is counted once, as given, whether the list
-    has it or not."""
-    others = [c for c in portfolio if c.request.request_id != case.request.request_id]
+def portfolio_entry(case: CaseState) -> PortfolioEntry:
+    return PortfolioEntry(request_id=case.request.request_id, group=_group(case), divisions=sorted(_divisions(case)), country=case.request.jurisdiction)
+
+
+def concentration(case: CaseState, portfolio: Iterable[CaseState | PortfolioEntry], fatf: HighRiskCountries) -> Concentration:
+    """`portfolio` is every request, as a case or as its entry; this one is counted once, as given,
+    whether the list has it or not."""
+    entries = [entry if isinstance(entry, PortfolioEntry) else portfolio_entry(entry) for entry in portfolio]
+    others = [entry for entry in entries if entry.request_id != case.request.request_id]
     customer = case.customer
     sectors = [SectorCode(code=code, division=_division(code), evidence_ids=customer.field_sources.get("sic_codes", [])) for code in customer.sic_codes] if customer else []
-    return Concentration(ownership=_ownership(case.ownership), countries=_countries(case, fatf), sectors=sectors, portfolio=_portfolio(case, [*others, case]), not_computed=NOT_COMPUTED)
+    return Concentration(ownership=_ownership(case.ownership), countries=_countries(case, fatf), sectors=sectors, portfolio=_portfolio(portfolio_entry(case), others), not_computed=NOT_COMPUTED)
 
 
 def country_code(value: str) -> tuple[str, str, bool]:
@@ -173,19 +189,19 @@ def _countries(case: CaseState, fatf: HighRiskCountries) -> list[CountryExposure
     return sorted(exposures, key=lambda exposure: (-len(exposure.parties), exposure.name))
 
 
-def _portfolio(case: CaseState, portfolio: list[CaseState]) -> list[PortfolioShare]:
+def _portfolio(mine: PortfolioEntry, others: list[PortfolioEntry]) -> list[PortfolioShare]:
+    portfolio = [*others, mine]
     total, shares = len(portfolio), []
-    if group := _group(case):
-        shares.append(_share("group", group, [c for c in portfolio if (g := _group(c)) and company_key(g) == company_key(group)], total))
-    for division in sorted(_divisions(case)):
-        shares.append(_share("sector", division, [c for c in portfolio if division in _divisions(c)], total))
-    country = case.request.jurisdiction
-    shares.append(_share("country", country, [c for c in portfolio if c.request.jurisdiction == country], total))
+    if mine.group:
+        shares.append(_share("group", mine.group, [e for e in portfolio if e.group and company_key(e.group) == company_key(mine.group)], total))
+    for division in mine.divisions:
+        shares.append(_share("sector", division, [e for e in portfolio if division in e.divisions], total))
+    shares.append(_share("country", mine.country, [e for e in portfolio if e.country == mine.country], total))
     return shares
 
 
-def _share(dimension: Dimension, value: str, matches: list[CaseState], total: int) -> PortfolioShare:
-    return PortfolioShare(dimension=dimension, value=value, request_ids=[c.request.request_id for c in matches], total=total)
+def _share(dimension: Dimension, value: str, matches: list[PortfolioEntry], total: int) -> PortfolioShare:
+    return PortfolioShare(dimension=dimension, value=value, request_ids=[e.request_id for e in matches], total=total)
 
 
 def _group(case: CaseState) -> str | None:

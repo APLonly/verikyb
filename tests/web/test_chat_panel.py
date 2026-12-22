@@ -1,6 +1,6 @@
-"""The chat panel, through the UI on the real API: the answer streams in escaped, then the stored
-answer, with its citations, replaces it; a refusal replaces it too; a question left unanswered
-gets its stream back; the panel never takes the tab down with it."""
+"""The chat panel, through the UI on the real API: it says what it is doing, the answer streams in
+escaped, then the stored answer, with its citations, replaces it; a refusal replaces it too; a
+question left unanswered gets its stream back; the panel never takes the tab down with it."""
 
 import html
 import re
@@ -24,7 +24,7 @@ from verikyb.web.app import create_app
 
 from ..integration.conftest import TODAY, InScope, NoGuidance
 from ..integration.test_chat_api import Streaming
-from .conftest import WEB_SETTINGS, csrf_token, finished, sign_in, with_accounts
+from .conftest import WEB_SETTINGS, cited, csrf_token, finished, sign_in, with_accounts
 from .test_customers import _case
 
 CALDER = ("Calder & Finch Payments Ltd", "GB", "99000105")
@@ -66,6 +66,14 @@ def _stream_url(fragment: str) -> str:
     return html.unescape(found.group(1))
 
 
+def _reply(body: str) -> list[tuple[str, str]]:
+    """The events once the assistant has begun to answer: without what it said it was doing first."""
+    events = _events(body)
+    begun = next(n for n, (name, _) in enumerate(events) if name != "thinking")
+    assert all(name != "thinking" for name, _ in events[begun:])
+    return events[begun:]
+
+
 def _events(body: str) -> list[tuple[str, str]]:
     events = []
     for block in body.strip().split("\n\n"):
@@ -81,15 +89,16 @@ def test_the_answer_streams_in_escaped_then_the_stored_answer_with_its_citations
     web = chat("<script>alert(1)</script> ", "Calder & Finch ", f"is the customer [{PROFILE}].")
 
     asked = _ask(web, "Who is the customer?")
-    events = _events(web.get(_stream_url(asked.text)).text)
+    events = _reply(web.get(_stream_url(asked.text)).text)
 
     assert asked.status_code == 200
     assert asked.headers["X-Asked"] == "yes"  # the box may clear
     assert 'class="chat-message chat-user"' in asked.text
     # The contract with HTMX: tokens append inside; the stored answer replaces the whole bubble, then the stream closes.
-    bubble = re.search(r'<div class="chat-message chat-assistant"[^>]*>\s*<p class="chat-text mb-0" ([^>]*)>', asked.text)
+    bubble = re.search(r'<div class="chat-message chat-assistant"[^>]*>.*?<p class="chat-text mb-0" ([^>]*)>', asked.text, re.DOTALL)
     assert bubble
     assert 'sse-close="answer" sse-swap="answer" hx-swap="outerHTML"' in bubble.group(0)
+    assert '<div class="chat-thinking" role="status" sse-swap="thinking" hx-swap="innerHTML">' in bubble.group(0)
     assert bubble.group(1) == 'sse-swap="token" hx-swap="beforeend"'
     assert [name for name, _ in events] == ["token", "token", "token", "answer"]
     tokens = "".join(data for name, data in events if name == "token")
@@ -98,16 +107,30 @@ def test_the_answer_streams_in_escaped_then_the_stored_answer_with_its_citations
     final = events[-1][1]
     assert final.startswith('<div class="chat-message chat-assistant" id="message-')  # replaces the whole streaming bubble
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in final  # the stored text, escaped by the template
-    assert f'Evidence: <span class="evidence-id">{PROFILE}</span>' in final
+    assert f'<sup class="chat-ref" title="{PROFILE}">1</sup>.' in final  # in the text, a number; below it, what the number stands for
+    assert cited(final) == {PROFILE}
     assert "Not answered" not in final
+
+
+def test_until_it_answers_it_says_what_it_is_doing_and_how_full_its_context_is(chat: Callable[..., FlaskClient]) -> None:
+    web = chat(f"The customer [{PROFILE}].")
+
+    asked = _ask(web, "Who is the customer?")
+    events = _events(web.get(_stream_url(asked.text)).text)
+
+    assert "<span>Reading your question</span>" in asked.text  # at once, before anything streams
+    said = [re.sub(r"<[^>]+>", " ", data).split() for name, data in events if name == "thinking"]
+    assert [words[0] for words in said] == ["Reading", "Searching", "Thinking"]
+    assert re.fullmatch(r"Thinking \([\d,]+ tokens\)", " ".join(said[-1]))  # this test's model has no known limit
+    assert re.search(r"Read [\d,]+ tokens: \d+ evidence records?\.", events[-1][1])  # and the answer keeps it
 
 
 def test_a_refusal_replaces_what_streamed(chat: Callable[..., FlaskClient]) -> None:
     web = chat("The company ", "is doing well.")  # cites nothing
 
-    events = _events(web.get(_stream_url(_ask(web, "How is business going?").text)).text)
+    events = _reply(web.get(_stream_url(_ask(web, "How is business going?").text)).text)
 
-    assert [name for name, _ in events][:2] == ["token", "token"]
+    assert [name for name, _ in events] == ["token", "token", "answer"]
     final = events[-1]
     assert final[0] == "answer"
     assert str(escape(REFUSAL)) in final[1]  # as the template escapes it
@@ -161,7 +184,7 @@ def test_a_question_left_unanswered_gets_its_stream_back_and_each_tab_keeps_its_
     stream = _stream_url(_ask(web, "Who is the customer?").text)  # asked, then the page moved on
 
     before = web.get("/customers/KYB-01/profile").text
-    web.get(stream)
+    assert "event: answer" in web.get(stream).text
     after = web.get("/customers/KYB-01/profile").text
 
     assert f'sse-connect="{stream}"' in before

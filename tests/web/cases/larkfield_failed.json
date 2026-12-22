@@ -10,7 +10,8 @@
         "risk_tier": null,
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:59.747127Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T11:45:56.868555Z"
       },
       "document_paths": [],
       "registry": {
@@ -87,7 +88,7 @@
             "gleif:99000101"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:59.839478Z"
+        "last_refreshed": "2026-12-22T11:45:57.025169Z"
       },
       "officers": [
         {
@@ -337,7 +338,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000101/profile",
           "excerpt": "Larkfield Ventures Ltd (99000101), active, incorporated 2019-03-14; registered office 12 Harbour Walk, BS1 5DB; activity codes 66190; accounts overdue: False, next due 2026-12-31; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:59.805486Z"
+          "retrieved_at": "2026-12-22T11:45:56.989342Z"
         },
         {
           "evidence_id": "companies_house:99000101:officers",
@@ -345,7 +346,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000101/officers",
           "excerpt": "MARSH, Eleanor (director); OKORO, Daniel (director)",
-          "retrieved_at": "2026-12-18T12:22:59.824218Z"
+          "retrieved_at": "2026-12-22T11:45:57.007768Z"
         },
         {
           "evidence_id": "companies_house:officer:h5bP6FebgdVV1VmnamUEYKxLL-p:appointments",
@@ -353,7 +354,7 @@
           "source": "companies_house",
           "locator": "companies_house/officer/h5bP6FebgdVV1VmnamUEYKxLL-p/appointments",
           "excerpt": "MARSH, Eleanor also serves: Larkfield Holdings Ltd (99000201); Brightwater Holdings Ltd (99000202)",
-          "retrieved_at": "2026-12-18T12:22:59.824239Z"
+          "retrieved_at": "2026-12-22T11:45:57.007793Z"
         },
         {
           "evidence_id": "fca:search:larkfield-ventures",
@@ -361,7 +362,7 @@
           "source": "fca",
           "locator": "fca/search/larkfield-ventures",
           "excerpt": "No firm on the FCA register matches Larkfield Ventures Ltd (99000101)",
-          "retrieved_at": "2026-12-18T12:22:59.828304Z"
+          "retrieved_at": "2026-12-22T11:45:57.013138Z"
         },
         {
           "evidence_id": "gleif:99000101",
@@ -369,7 +370,7 @@
           "source": "gleif",
           "locator": "gleif/99000101",
           "excerpt": "LEI SYNT00LARKVENTUR0189; direct parent: Larkfield Holdings Ltd; ultimate parent: Brightwater Holdings Ltd",
-          "retrieved_at": "2026-12-18T12:22:59.839455Z"
+          "retrieved_at": "2026-12-22T11:45:57.025140Z"
         },
         {
           "evidence_id": "companies_house:99000101:owners",
@@ -377,7 +378,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000101/owners",
           "excerpt": "Larkfield Holdings Ltd holds 75-100% of Larkfield Ventures Ltd",
-          "retrieved_at": "2026-12-18T12:22:59.870330Z"
+          "retrieved_at": "2026-12-22T11:45:57.065120Z"
         },
         {
           "evidence_id": "companies_house:99000201:owners",
@@ -385,7 +386,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000201/owners",
           "excerpt": "Brightwater Holdings Ltd holds 75-100% of Larkfield Holdings Ltd",
-          "retrieved_at": "2026-12-18T12:22:59.870350Z"
+          "retrieved_at": "2026-12-22T11:45:57.065139Z"
         },
         {
           "evidence_id": "companies_house:99000202:owners",
@@ -393,15 +394,15 @@
           "source": "companies_house",
           "locator": "companies_house/99000202/owners",
           "excerpt": "Eleanor Marsh holds 50-75% of Brightwater Holdings Ltd; Tomas Varga holds 25-50% of Brightwater Holdings Ltd",
-          "retrieved_at": "2026-12-18T12:22:59.870357Z"
+          "retrieved_at": "2026-12-22T11:45:57.065145Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
           "request_id": "KYB-01",
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
-          "excerpt": "Screened 6 of 6 parties: Larkfield Ventures Ltd, Eleanor Marsh, Larkfield Holdings Ltd, Brightwater Holdings Ltd, Daniel Okoro, Tomas Varga; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-18T12:22:59.889515Z"
+          "excerpt": "Screened 6 of 6 parties: Larkfield Ventures Ltd, Eleanor Marsh, Larkfield Holdings Ltd, Brightwater Holdings Ltd, Daniel Okoro, Tomas Varga; lists searched: Demo list; 0 candidate matches",
+          "retrieved_at": "2026-12-22T11:45:57.098219Z"
         }
       ],
       "unavailable": [
@@ -419,23 +420,23 @@
   },
   "audit": [
     {
-      "event_id": "fbe2c1cabcf446e799fbb266a06a3ad2",
+      "event_id": "6b5fb523a3df4e0bbbfdfabc54fe4fd4",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:59.747200Z",
+      "at": "2026-12-22T11:45:56.868624Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Larkfield Ventures Ltd\",\"company_number\":\"99000101\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:59.747127Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Larkfield Ventures Ltd\",\"company_number\":\"99000101\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T11:45:56.868555Z\"}",
       "reason": null
     },
     {
-      "event_id": "cf4ebdbc8a884e5291569bc2ea5bedf0",
+      "event_id": "4da955add3e24315a1d349d09de28a54",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:59.776733Z",
+      "at": "2026-12-22T11:45:56.963635Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -443,16 +444,28 @@
       "reason": null
     },
     {
-      "event_id": "a8944a6264df475f889e331a177926f6",
+      "event_id": "11eb4362422041d4874520792d76624f",
       "request_id": "KYB-01",
       "user_id": "agents",
       "persona": "analyst",
-      "at": "2026-12-18T12:23:00.489947Z",
+      "at": "2026-12-22T11:45:57.873340Z",
       "action": "run_failed",
       "target": "adverse_media_agent",
       "old_value": null,
       "new_value": null,
       "reason": "RuntimeError: news service changed its format"
+    },
+    {
+      "event_id": "9517c854f1b14742ad5266e3d01653aa",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:57.875218Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.92, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 11, \"tools\": [\"lookup_company\", \"get_officers\", \"search_fca_firm\", \"gleif_parents\", \"ownership_paths\", \"screen_name\", \"screen_name\", \"screen_name\", \"screen_name\", \"screen_name\", \"screen_name\"], \"steps\": {\"intake\": 0.01, \"entity_resolver\": 0.06, \"document_agent\": 0.0, \"registry_verifier\": 0.0, \"ownership_investigator\": 0.04, \"screening_agent\": 0.03}}",
+      "reason": null
     }
   ]
 }

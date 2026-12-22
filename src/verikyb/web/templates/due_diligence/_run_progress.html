@@ -1,0 +1,34 @@
+{# The progress of a run as it is now. `run` is a RunView (web/progress.py), built up from every event
+   of the run so far. #}
+{% from "_macros.html" import meter, share_of %}
+<p class="run-now{{ ' run-' ~ run.ended if run.ended }}" aria-live="polite">{{ run.now }}{% if run.since and not run.ended %} <span class="small fw-normal text-body-secondary" data-since="{{ run.since.isoformat() }}" aria-hidden="true"></span>{% endif %}</p>
+<div class="mb-3">
+  {{ meter(run.done, run.steps | length, "Progress", run.done ~ " of " ~ run.steps | length ~ " steps finished", limit=false) }}
+</div>
+<ol class="run-steps mb-3">
+  {% for step in run.steps.values() %}
+    <li class="is-{{ step.state }}">
+      <span class="step-dot" aria-hidden="true">{{ {"done": "✓", "stopped": "!"}.get(step.state, "") }}</span>
+      <span>{{ step.title }}<span class="visually-hidden"> ({{ {"done": "finished", "current": "under way", "stopped": "stopped"}.get(step.state, "not started") }})</span></span>
+      {% if step.state == "done" %}<span class="took">{{ step.seconds | duration }}</span>
+      {% elif step.state == "current" %}<time data-since="{{ step.since.isoformat() }}" datetime="{{ step.since.isoformat() }}"></time>{% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{% if run.log %}
+  <ul class="run-log mb-3" aria-label="Done last">{% for line in run.log %}<li>{{ line }}</li>{% endfor %}</ul>
+{% endif %}
+{% if run.use %}
+  <div class="row g-3">
+    <div class="col-md-6">
+      {% if run.use.context_tokens %}
+        {{ meter(run.use.prompt_tokens, run.use.context_tokens, "Model context, last call", "{:,}".format(run.use.prompt_tokens) ~ " of " ~ "{:,}".format(run.use.context_tokens) ~ " tokens (" ~ share_of(run.use.prompt_tokens, run.use.context_tokens) ~ ")") }}
+      {% else %}
+        <p class="meter-figures mb-0"><span>Model context, last call</span><span>{{ "{:,}".format(run.use.prompt_tokens) }} tokens</span></p>
+      {% endif %}
+    </div>
+    <div class="col-md-6">
+      {{ meter(run.use.run_tokens + run.use.prompt_tokens, run.use.run_limit, "Token budget of this run", "{:,}".format(run.use.run_tokens + run.use.prompt_tokens) ~ " of " ~ "{:,}".format(run.use.run_limit) ~ " tokens (" ~ share_of(run.use.run_tokens + run.use.prompt_tokens, run.use.run_limit) ~ "), " ~ run.use.calls ~ " model call" ~ ("" if run.use.calls == 1 else "s")) }}
+    </div>
+  </div>
+{% endif %}

@@ -1,0 +1,568 @@
+{
+  "url": "https://api.company-information.service.gov.uk/search/companies?q=EXL&items_per_page=20",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:38:35.036477Z",
+  "synthetic": false,
+  "body": {
+    "items": [
+      {
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130",
+          "region": "Essex"
+        },
+        "address_snippet": "130 Green Lane, Ilford, Essex, England, IG1 1YQ",
+        "company_number": "09849300",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2015-10-30",
+        "description": "09849300 - Incorporated on 30 October 2015",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/09849300"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Tansley",
+          "locality": "Matiock",
+          "postal_code": "DE4 SFY",
+          "premises": "Speedwell Mill Old Coach Road"
+        },
+        "address_snippet": "Speedwell Mill Old Coach Road, Tansley, Matiock, DE4 SFY",
+        "company_number": "05393741",
+        "company_status": "dissolved",
+        "company_type": "ltd",
+        "date_of_cessation": "2017-04-19",
+        "date_of_creation": "2005-03-16",
+        "description": "05393741 - Dissolved on 19 April 2017",
+        "description_identifier": [
+          "dissolved-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/05393741"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Yeoman Street",
+          "country": "England",
+          "locality": "Leicester",
+          "postal_code": "LE1 1UT",
+          "premises": "16",
+          "region": "United Kingdom"
+        },
+        "address_snippet": "16 Yeoman Street, Leicester, United Kingdom, England, LE1 1UT",
+        "company_number": "15613071",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2024-04-03",
+        "description": "15613071 - Incorporated on 3 April 2024",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/15613071"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL CLEANING LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Weymouth Road",
+          "country": "United Kingdom",
+          "locality": "Frome",
+          "postal_code": "BA11 1HH",
+          "premises": "42",
+          "region": "Somerset"
+        },
+        "address_snippet": "42 Weymouth Road, Frome, Somerset, United Kingdom, BA11 1HH",
+        "company_number": "11690043",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2018-11-21",
+        "description": "11690043 - Incorporated on 21 November 2018",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/11690043"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL CONSULTANCY & COACHING LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Upper Woburn Place",
+          "country": "England",
+          "locality": "London",
+          "postal_code": "WC1H 0AF",
+          "premises": "16"
+        },
+        "address_snippet": "16 Upper Woburn Place, London, England, WC1H 0AF",
+        "company_number": "16354227",
+        "company_status": "dissolved",
+        "company_type": "ltd",
+        "date_of_cessation": "2026-11-10",
+        "date_of_creation": "2025-03-31",
+        "description": "16354227 - Dissolved on 10 November 2026",
+        "description_identifier": [
+          "dissolved-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/16354227"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL CONSULTANCY SERVICES LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": "St. Peters Street",
+          "country": "England",
+          "locality": "Stamford",
+          "postal_code": "PE9 2PF",
+          "premises": "22"
+        },
+        "address_snippet": "22 St. Peters Street, Stamford, England, PE9 2PF",
+        "company_number": "10439022",
+        "company_status": "dissolved",
+        "company_type": "ltd",
+        "date_of_cessation": "2026-06-02",
+        "date_of_creation": "2016-10-20",
+        "description": "10439022 - Dissolved on 2 June 2026",
+        "description_identifier": [
+          "dissolved-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/10439022"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL CONSULTING LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Bilton Road",
+          "country": "England",
+          "locality": "Rugby",
+          "postal_code": "CV22 7AT",
+          "premises": "110"
+        },
+        "address_snippet": "110 Bilton Road, Rugby, England, CV22 7AT",
+        "company_number": "16399834",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2025-04-22",
+        "description": "16399834 - Incorporated on 22 April 2025",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/16399834"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL DRIVERS LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "High Street",
+          "address_line_2": "Hanging Heaton",
+          "country": "England",
+          "locality": "Batley",
+          "postal_code": "WF17 6DX",
+          "premises": "4"
+        },
+        "address_snippet": "4 High Street, Hanging Heaton, Batley, England, WF17 6DX",
+        "company_number": "08368088",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2013-01-21",
+        "description": "08368088 - Incorporated on 21 January 2013",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/08368088"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EX'L DRIVING SCHOOL LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Halifax Street",
+          "country": "England",
+          "locality": "Ashton-Under-Lyne",
+          "postal_code": "OL6 8PQ",
+          "premises": "4"
+        },
+        "address_snippet": "4 Halifax Street, Ashton-Under-Lyne, England, OL6 8PQ",
+        "company_number": "16751245",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2025-09-29",
+        "description": "16751245 - Incorporated on 29 September 2025",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/16751245"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL 87 LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": "Pavilion Gardens",
+          "country": "England",
+          "locality": "Staines-Upon-Thames",
+          "postal_code": "TW18 1LS",
+          "premises": "11"
+        },
+        "address_snippet": "11 Pavilion Gardens, Staines-Upon-Thames, England, TW18 1LS",
+        "company_number": "09585627",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2015-05-12",
+        "description": "09585627 - Incorporated on 12 May 2015",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/09585627"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL INFOTECH LTD."
+      },
+      {
+        "address": {
+          "address_line_1": "Fitzroy Street",
+          "address_line_2": "4th Floor, Silverstream House",
+          "country": "England",
+          "locality": "London",
+          "postal_code": "W1T 6EB",
+          "premises": "45"
+        },
+        "address_snippet": "45 Fitzroy Street, 4th Floor, Silverstream House, London, England, W1T 6EB",
+        "company_number": "15763132",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2024-06-05",
+        "description": "15763132 - Incorporated on 5 June 2024",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/15763132"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL PARTNERS LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Damselfly Road",
+          "address_line_2": "Swan Valley",
+          "locality": "Northampton",
+          "postal_code": "NN4 9ET",
+          "premises": "15",
+          "region": "Northamptonshire"
+        },
+        "address_snippet": "15 Damselfly Road, Swan Valley, Northampton, Northamptonshire, NN4 9ET",
+        "company_number": "07046122",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2009-10-16",
+        "description": "07046122 - Incorporated on 16 October 2009",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/07046122"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL PHARMACY LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": ": COMPANIES HOUSE DEFAULT ADDRESS",
+          "locality": "Cardiff",
+          "po_box": "4385",
+          "postal_code": "CF14 8LH",
+          "premises": "11706753"
+        },
+        "address_snippet": "4385, 11706753: COMPANIES HOUSE DEFAULT ADDRESS, Cardiff, CF14 8LH",
+        "company_number": "11706753",
+        "company_status": "dissolved",
+        "company_type": "ltd",
+        "date_of_cessation": "2026-08-04",
+        "date_of_creation": "2018-12-03",
+        "description": "11706753 - Dissolved on 4 August 2026",
+        "description_identifier": [
+          "dissolved-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/11706753"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL PRIVATE SERVICES LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Enterprise Close",
+          "address_line_2": "Warsash",
+          "country": "England",
+          "locality": "Southampton",
+          "postal_code": "SO31 9BD",
+          "premises": "22"
+        },
+        "address_snippet": "22 Enterprise Close, Warsash, Southampton, England, SO31 9BD",
+        "company_number": "12436975",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2020-02-03",
+        "description": "12436975 - Incorporated on 3 February 2020",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/12436975"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL PROJECT MANAGEMENT LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Beck Hill",
+          "country": "England",
+          "locality": "Barton-Upon-Humber",
+          "postal_code": "DN18 5EY",
+          "premises": "The Old Vicarage"
+        },
+        "address_snippet": "The Old Vicarage, Beck Hill, Barton-Upon-Humber, England, DN18 5EY",
+        "company_number": "16069661",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2024-11-08",
+        "description": "16069661 - Incorporated on 8 November 2024",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/16069661"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL PUBLISHING LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Compton Bassett",
+          "address_line_2": "Calne",
+          "locality": "Wiltshire",
+          "postal_code": "SN11 8SN",
+          "premises": "74"
+        },
+        "address_snippet": "74 Compton Bassett, Calne, Wiltshire, SN11 8SN",
+        "company_number": "02973025",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "1994-10-03",
+        "description": "02973025 - Incorporated on 3 October 1994",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/02973025"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL SERVICES LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": "St John Street",
+          "locality": "London",
+          "postal_code": "EC1M 4JN",
+          "premises": "82"
+        },
+        "address_snippet": "82 St John Street, London, EC1M 4JN",
+        "company_number": "03134802",
+        "company_status": "liquidation",
+        "company_type": "ltd",
+        "date_of_creation": "1995-12-06",
+        "description": "03134802 - Incorporated on 6 December 1995 - Liquidation",
+        "description_identifier": [
+          "incorporated-on",
+          "liquidation"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/03134802"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL WINDOWS (WALES) LIMITED"
+      },
+      {
+        "address": {
+          "address_line_1": "City Road",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "EC1V 2NX",
+          "premises": "128"
+        },
+        "address_snippet": "128 City Road, London, United Kingdom, EC1V 2NX",
+        "company_number": "13705290",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2021-10-26",
+        "description": "13705290 - Incorporated on 26 October 2021",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/13705290"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL YOUNG DRIVER LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "& 15a Electric Lane",
+          "country": "United Kingdom",
+          "locality": "London",
+          "postal_code": "SW9 8LA",
+          "premises": "17a"
+        },
+        "address_snippet": "17a & 15a Electric Lane, London, United Kingdom, SW9 8LA",
+        "company_number": "17346481",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2026-07-17",
+        "description": "17346481 - Incorporated on 17 July 2026",
+        "description_identifier": [
+          "incorporated-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/17346481"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "EXL SOLUTIONS LTD",
+        "title": "UPKEPT SERVICES LTD"
+      },
+      {
+        "address": {
+          "address_line_1": "Mount Street",
+          "address_line_2": "Swinton",
+          "country": "England",
+          "locality": "Manchester",
+          "postal_code": "M27 5NG",
+          "premises": "23"
+        },
+        "address_snippet": "23 Mount Street, Swinton, Manchester, England, M27 5NG",
+        "company_number": "12686823",
+        "company_status": "dissolved",
+        "company_type": "ltd",
+        "date_of_cessation": "2025-08-12",
+        "date_of_creation": "2020-06-20",
+        "description": "12686823 - Dissolved on 12 August 2025",
+        "description_identifier": [
+          "dissolved-on"
+        ],
+        "kind": "searchresults#company",
+        "links": {
+          "self": "/company/12686823"
+        },
+        "matches": {
+          "snippet": []
+        },
+        "snippet": "",
+        "title": "EXL EXPRESS LOGISTICS LTD"
+      }
+    ],
+    "items_per_page": 20,
+    "kind": "search#companies",
+    "page_number": 1,
+    "start_index": 0,
+    "total_results": 309
+  }
+}

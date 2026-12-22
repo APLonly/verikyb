@@ -356,6 +356,7 @@ async def test_document_issues_match_the_expected_outcome(company: dict[str, Any
 
     expected = {(issue["document"], issue["issue"]) for issue in company["expected"].get("document_issues", [])}
     assert {(issue.document, issue.issue) for issue in case.document_issues} == expected
+    assert all(issue.detail[0].isupper() for issue in case.document_issues)  # each becomes a flag's title
     assert case.unresolved_citations() == []
 
 

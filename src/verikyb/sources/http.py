@@ -24,6 +24,9 @@ REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 MAX_REDIRECTS = 5
 COMPACT_ABOVE = 512 * 1024
 CREDENTIAL_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
+BUSY = frozenset({429, 502, 503, 504})
+DROPPED = (httpx.NetworkError, httpx.RemoteProtocolError)
+RETRY_PAUSE = 2.0  # seconds before the second try at a source that was busy or dropped the connection
 
 
 class SourceUnavailableError(Exception):
@@ -179,15 +182,30 @@ class RecordingTransport(httpx.AsyncBaseTransport):
     async def _fetch(self, request: httpx.Request) -> httpx.Response:
         """Follows redirects here, so a recording holds the final answer for the URL the client asked for, never a short-lived signed download link. Every hop waits for the limiter."""
         for _ in range(MAX_REDIRECTS + 1):
-            await self._limiter.acquire()
-            response = await self._network.handle_async_request(request)
-            await response.aread()
+            response = await self._ask(request)
             if response.status_code not in REDIRECT_CODES:
                 return response
             if "location" not in response.headers:
                 raise SourceUnavailableError(f"{request.url} redirected without a location")
             request = _redirected(request, request.url.join(response.headers["location"]))
         raise SourceUnavailableError(f"too many redirects from {request.url}")
+
+    async def _ask(self, request: httpx.Request) -> httpx.Response:
+        """A source that is busy or drops the connection is asked once more a moment later, as the news service does both now and then. Not one that is slow: that would double the wait."""
+        try:
+            response = await self._ask_once(request)
+            if response.status_code not in BUSY:
+                return response
+        except DROPPED:
+            pass
+        await asyncio.sleep(RETRY_PAUSE)
+        return await self._ask_once(request)
+
+    async def _ask_once(self, request: httpx.Request) -> httpx.Response:
+        await self._limiter.acquire()
+        response = await self._network.handle_async_request(request)
+        await response.aread()
+        return response
 
     async def aclose(self) -> None:
         await self._network.aclose()
@@ -224,7 +242,7 @@ class SourceClient:
     ) -> None:
         self.limiter = RateLimiter(*self.rate_limit)
         transport = RecordingTransport(
-            RecordingStore(settings.fixtures_dir / self.name),
+            RecordingStore(settings.recordings_dir / self.name),  # production never answers from the demo's recordings
             self.limiter,
             settings.sources,
             timedelta(hours=settings.cache_ttl_hours),

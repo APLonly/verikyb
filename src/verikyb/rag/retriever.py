@@ -13,13 +13,13 @@ by citing no guidance and saying so.
 import asyncio
 from typing import Protocol
 
-from sqlalchemy import Engine, delete, select, text, true
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Engine, delete, select, true
 
+from verikyb.db.engine import at_once
 from verikyb.db.schema import policy_chunks
 from verikyb.models import DomainModel
 from verikyb.rag.corpus import PolicyChunk
-from verikyb.rag.hybrid import Encoders, check_dimensions, fused, reranked, text_hash, vector_literal
+from verikyb.rag.hybrid import Encoders, check_dimensions, fused, reranked, text_hash, upsert
 
 INTERNATIONAL = "international"  # a document that applies in every jurisdiction
 CORPUS = "corpus"
@@ -64,15 +64,13 @@ class PolicyIndex:
     def sync(self) -> int:
         """Brings the corpus's passages in the table up to date; returns how many were embedded."""
         model = self._encoders.model_id
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             stored = {row.chunk_id: (row.text_hash, row.model) for row in connection.execute(select(policy_chunks.c.chunk_id, policy_chunks.c.text_hash, policy_chunks.c.model).where(policy_chunks.c.origin == CORPUS))}
         todo = [chunk for chunk in self._chunks if stored.get(chunk.chunk_id) != (text_hash(chunk.text), model)]
         vectors = self._encoders.dense([chunk.text for chunk in todo]) if todo else []
         with self._engine.begin() as connection:
-            for chunk, vector in zip(todo, vectors, strict=True):
-                row = {"chunk_id": chunk.chunk_id, "document_id": chunk.document_id, "title": chunk.title, "jurisdictions": chunk.jurisdictions, "page": chunk.page, "text": chunk.text, "origin": CORPUS, "text_hash": text_hash(chunk.text), "model": model}
-                statement = insert(policy_chunks).values(**row, embedding=text("CAST(:vector AS vector)").bindparams(vector=vector_literal(vector)))
-                connection.execute(statement.on_conflict_do_update(index_elements=[policy_chunks.c.chunk_id], set_={**row, "embedding": statement.excluded.embedding}))
+            rows = [{"chunk_id": c.chunk_id, "document_id": c.document_id, "title": c.title, "jurisdictions": c.jurisdictions, "page": c.page, "text": c.text, "origin": CORPUS, "text_hash": text_hash(c.text), "model": model} for c in todo]
+            upsert(connection, policy_chunks, ("chunk_id",), rows, vectors)
             current = [chunk.chunk_id for chunk in self._chunks]
             connection.execute(delete(policy_chunks).where(policy_chunks.c.origin == CORPUS, policy_chunks.c.chunk_id.not_in(current) if current else true()))  # an empty corpus keeps none
         return len(todo)

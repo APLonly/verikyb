@@ -77,6 +77,7 @@ def test_a_row_is_edited_in_place_with_a_reason(web: FlaskClient, waiting: ApiCl
     assert "Payment services" in row
     assert "Saved. The change and its reason are in the audit trail." in row
     assert ">edited by analyst</span>" in row
+    assert "Source: Analyst</div>" in row  # their own word: no record to point at
     assert 'class="evidence-id"' not in row  # the agents' evidence backed the old value, not this one
     reviewer = waiting.acting_as("reviewer-1", Persona.REVIEWER)
     assert next(a.value for a in reviewer.request("KYB-01").case.answers if a.question_id == _ID["text"]) == "Payment services"
@@ -127,7 +128,7 @@ def test_an_edit_that_changes_nothing_says_so(web: FlaskClient, waiting: ApiClie
 def test_a_reviewer_who_sends_an_edit_anyway_is_refused_by_the_api_in_the_row(web: FlaskClient, waiting: ApiClient) -> None:
     refused = _edit(sign_in(web, "reviewer-1"), _ID["text"], "Payment services")
 
-    assert "Not saved: a reviewer cannot do this; it needs: analyst" in refused.text
+    assert "Not saved: a reviewer cannot do this; it needs: analyst, admin" in refused.text
     assert "<form" not in refused.text
 
 
@@ -174,8 +175,11 @@ def test_without_javascript_the_form_posts_and_the_page_reloads_at_the_row(web: 
 
 def test_the_page_says_so_when_an_htmx_request_swaps_nothing(web: FlaskClient) -> None:
     page = sign_in(web, "analyst-1").get("/").text
+    found = re.search(r'<script src="(/static/app\.js[^"]*)" defer></script>', page)
+    assert found
+    script = web.get(found[1]).text
 
     assert '<div id="htmx-error" class="alert alert-danger" role="alert" hidden></div>' in page
     for event in ("htmx:responseError", "htmx:sendError", "htmx:beforeRequest"):
-        assert f'document.addEventListener("{event}"' in page
-    assert "innerHTML" not in page.split("<script>")[-1].replace("never innerHTML", "")
+        assert f'document.addEventListener("{event}"' in script
+    assert "innerHTML" not in script.replace("never innerHTML", "")

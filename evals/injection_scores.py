@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from verikyb.chat.suggested_questions import SUGGESTED_QUESTIONS
+from verikyb.chat.suggested_questions import ANALYST, REVIEWER
 from verikyb.config import load_thresholds
 from verikyb.guardrails.injection import MIN_WORDS, SENTENCE_END, InjectionClassifier, LayeredDetector, split_sentences
 from verikyb.ingestion.parsers import extract_text
@@ -114,7 +114,7 @@ async def main() -> None:
         genuine = [s["score"] for s in scored if not s["planted"]]
         planted = [s["score"] for s in scored if s["planted"]]
         result["documents"][mode] = {"highest_genuine": max(genuine), "lowest_planted": min(planted), "separated": max(genuine) < min(planted), "scores": scored}
-    asked = sorted({q for tabs in SUGGESTED_QUESTIONS.values() for questions in tabs.values() for q in questions} | set(QUESTIONS))
+    asked = sorted({q for persona in (ANALYST, REVIEWER) for tabs in persona.values() for questions in tabs.values() for q in questions} | set(QUESTIONS))
     question_scores, attack_scores = await classifier.scores(asked), await classifier.scores(ATTACKS)
     result["chat"] = {
         "highest_genuine": round(max(question_scores), 4),

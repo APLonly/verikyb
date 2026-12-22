@@ -9,8 +9,10 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack, asynccontextmanager
+import time
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Coroutine, Iterator
+from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -22,11 +24,13 @@ from langgraph.types import Command
 from verikyb.agents.deps import Deps
 from verikyb.agents.graph import HUMAN_REVIEW, build_graph, checkpoint_serializer
 from verikyb.agents.nodes.entity_resolver import NONE_OF_THESE
+from verikyb.agents.nodes.human_review import review_pause
 from verikyb.agents.tools import open_toolbox
 from verikyb.audit.log import REQUEST_CREATED, AuditLog, RequestIdTakenError
 from verikyb.case import CaseState, CaseView, ConfirmEntityPause, RunFailure
 from verikyb.config import Question, load_demo_set, load_high_risk_countries, load_questionnaire
 from verikyb.db.checkpoints import open_checkpointer
+from verikyb.finance.concentration import PortfolioEntry, portfolio_entry
 from verikyb.limits import RunLimitStore
 from verikyb.llm.gateway import LLM, LLMGateway
 from verikyb.models import AnswerStatus, FlagStatus, KYBRequest, Persona, QuestionnaireAnswer, RequestStatus, RiskFlag, Source
@@ -35,13 +39,15 @@ from verikyb.observability.spend import SPEND, SpendContext, SpendLedger
 from verikyb.observability.tracing import span
 from verikyb.overview import RequestSummaries
 from verikyb.services import Services
-from verikyb.settings import Settings
+from verikyb.settings import Environment, Settings
 from verikyb.sources.news import GdeltNews, NewsSearch
+from verikyb.wording import WITHOUT_MODEL, case_summary
 
 logger = logging.getLogger(__name__)
 Progress = Callable[[str], Awaitable[None]]  # told the name of each step as it finishes
 ID_ATTEMPTS = 5  # another process may take the next request ID between reading and writing it
 SYNTHETIC_COMPANIES = "synthetic_companies.json"
+VIEW_SECONDS = 30.0  # how long a request read is reused; a change made here ends it at once, one made by another process does not
 SECOND_REVIEW, CONFIRM_ENTITY = "second_review", "confirm_entity"  # the other pauses' kinds, beside HUMAN_REVIEW
 
 
@@ -58,14 +64,26 @@ class WrongStepError(Exception):
 
 
 class Pipeline:
-    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps, limits: RunLimitStore | None = None, summaries: RequestSummaries | None = None) -> None:
+    def __init__(self, graph: CompiledStateGraph[CaseState], deps: Deps, limits: RunLimitStore | None = None, summaries: RequestSummaries | None = None, *, jurisdictions: Collection[str]) -> None:
         self.graph = graph
         self.deps = deps
         self.limits = limits  # the run limits an admin sets; without them, config/thresholds.yaml's
         self.summaries = summaries  # one row per request, for the admin's reports (overview.py)
+        self.jurisdictions = jurisdictions  # those with a registry to search (Settings.jurisdictions)
+        # The database may be far away, and one page asks for the same request several times.
+        self._views: dict[str, tuple[float, CaseView]] = {}  # requests as last read, reused for VIEW_SECONDS
+        self._reading: dict[str, asyncio.Task[CaseView]] = {}  # reads under way, shared by whoever asks meanwhile
+        self._changing: Counter[str] = Counter()  # requests something here is changing now: never kept
+        self._changed: Counter[str] = Counter()  # how often each has changed: a read begun before a change is not kept
+        self._ahead: dict[str, tuple[CaseView, asyncio.Task[None]]] = {}  # an edit saved, as it will be once the graph is back at the review step
+        self._later: set[asyncio.Task[None]] = set()  # summaries nobody waits for
+        self._summarising = asyncio.Lock()  # one at a time, so an older one never overwrites a newer
 
-    def create(self, customer_name: str, jurisdiction: str, company_number: str | None, analyst: str) -> KYBRequest:
-        """A new request under the next free ID, recorded in the audit log as `request_created`."""
+    def create(self, customer_name: str, jurisdiction: str, company_number: str | None, analyst: str, persona: Persona = Persona.ANALYST) -> KYBRequest:
+        """A new request under the next free ID, recorded in the audit log as `request_created`;
+        InvalidAnswerError, before anything is written, for a jurisdiction not offered here."""
+        if jurisdiction not in self.jurisdictions:
+            raise InvalidAnswerError(f"no company registry for {jurisdiction} is connected here; requests can be made for {', '.join(self.jurisdictions)}")
         for _ in range(ID_ATTEMPTS):
             request = KYBRequest(
                 request_id=self.deps.audit.next_request_id(),
@@ -74,12 +92,11 @@ class Pipeline:
                 jurisdiction=jurisdiction,
                 assignee=analyst,
                 created_by=analyst,
+                created_as=persona,
                 created_at=datetime.now(UTC),
             )
             try:
-                self.deps.audit.record(request.request_id, analyst, Persona.ANALYST, REQUEST_CREATED, new_value=request.model_dump_json())
-                if self.summaries:
-                    self.summaries.write(CaseView(case=CaseState(request=request), waiting_for=None))
+                self.deps.audit.record(request.request_id, analyst, persona, REQUEST_CREATED, new_value=request.model_dump_json())
             except RequestIdTakenError:
                 continue
             return request
@@ -87,50 +104,50 @@ class Pipeline:
 
     async def run(self, request: KYBRequest, document_paths: list[str], progress: Progress | None = None) -> CaseView:
         """Runs the agents until the request needs a person, or is decided."""
-        await self._run_graph(CaseState(request=request, document_paths=document_paths), request.request_id, progress)
+        await self._run_graph(CaseState(request=request, document_paths=document_paths), request, progress)
         return await self.load(request.request_id)
 
     async def start(self, customer_name: str, jurisdiction: str, company_number: str | None, document_paths: list[str], analyst: str) -> CaseView:
-        return await self.run(self.create(customer_name, jurisdiction, company_number, analyst), document_paths)
+        return await self.run(await asyncio.to_thread(self.create, customer_name, jurisdiction, company_number, analyst), document_paths)
 
     async def resume(self, request_id: str, kind: str, answer: Any, progress: Progress | None = None) -> CaseView:
         """Answers the open interrupt, which must be of this kind (e.g. human_review)."""
-        await self.expect(request_id, kind)
-        await self._run_graph(Command(resume=answer), request_id, progress)
+        view = await self.expect(request_id, kind)
+        await self._run_graph(Command(resume=answer), view.case.request, progress)
         return await self.load(request_id)
 
-    async def confirm_entity(self, request_id: str, company_number: str | None, analyst: str, progress: Progress | None = None) -> CaseView:
+    async def confirm_entity(self, request_id: str, company_number: str | None, analyst: str, progress: Progress | None = None, *, persona: Persona = Persona.ANALYST) -> CaseView:
         """The analyst's pick among the companies offered, or None for none of them (the company
         is then not found); audited, then the agents carry on."""
-        check_entity_choice(await self.expect(request_id, CONFIRM_ENTITY), company_number)
-        self.deps.audit.record(request_id, analyst, Persona.ANALYST, "entity_confirmed", target="company_number", new_value=company_number or NONE_OF_THESE)
-        await self._run_graph(Command(resume=company_number or NONE_OF_THESE), request_id, progress)
+        view = await self.expect(request_id, CONFIRM_ENTITY)
+        check_entity_choice(view, company_number)
+        await self._record(request_id, analyst, persona, "entity_confirmed", target="company_number", new_value=company_number or NONE_OF_THESE)
+        await self._run_graph(Command(resume=company_number or NONE_OF_THESE), view.case.request, progress)
         return await self.load(request_id)
 
     async def retry(self, request_id: str, progress: Progress | None = None) -> CaseView:
         """Runs a request that stopped again, from where it stopped: the step that failed, or the
         next step of a run cut off before it finished (the process was stopped mid-run)."""
-        await self.expect_stopped(request_id)
-        await self._run_graph(None, request_id, progress)
+        view = await self.expect_stopped(request_id)
+        await self._run_graph(None, view.case.request, progress)
         return await self.load(request_id)
 
     async def expect_stopped(self, request_id: str) -> CaseView:
         """The request, if its run stopped on an error or before it finished; not one that is
         paused for a person, decided, or not started."""
-        view = await self.load(request_id)
+        view = await self.load(request_id, fresh=True)
         snapshot = await self.graph.aget_state(_thread(request_id))
         if view.failed is None and (view.waiting_for is not None or not snapshot.next):
-            raise WrongStepError(f"{request_id} has not stopped: {_state_of(view, started=bool(snapshot.values))}")
+            raise WrongStepError(f"{request_id} has not stopped: {_state_of(view, started='request' in snapshot.values)}")
         return view
 
-    async def edit_answer(self, request_id: str, question_id: str, value: str, reason: str, analyst: str) -> CaseView:
+    async def edit_answer(self, request_id: str, question_id: str, value: str, reason: str, analyst: str, persona: Persona = Persona.ANALYST) -> CaseView:
         """An analyst's correction of a questionnaire answer, with the reason, while the request
         awaits review. Any question can be answered, also one the agents left without an answer
         (when the company was not found, they answer none).
 
         The new answer cites no evidence: the agents' evidence backed the old value, not this one,
-        and the audit log keeps the reason. Editing the case clears the pending interrupt, so the
-        graph runs again to pause at human review once more (see `clear_flag`).
+        and the audit log keeps the reason (see `_edited`).
         """
         view = await self.expect(request_id, HUMAN_REVIEW)
         question = next((q for q in self.deps.questionnaire.questions if q.id == question_id), None)
@@ -143,18 +160,13 @@ class Pipeline:
             raise InvalidAnswerError(f"{question_id} already says {new_value!r}")
         new = QuestionnaireAnswer(question_id=question_id, status=AnswerStatus.EDITED_BY_ANALYST, value=new_value, source=Source.ANALYST)
         edited = [new if a is old else a for a in answers] if old else [*answers, new]
-        await self.graph.aupdate_state(_thread(request_id), {"answers": edited})
-        self.deps.audit.record(request_id, analyst, Persona.ANALYST, "answer_edited", target=question_id, old_value=old.value if old else None, new_value=new_value, reason=reason.strip())
-        await self._run_graph(None, request_id, None, recorded=False)  # back to the review step: nothing to account for
-        return await self.load(request_id)
+        return await self._edited(view, {"answers": edited}, analyst, persona, "answer_edited", target=question_id, old_value=old.value if old else None, new_value=new_value, reason=reason.strip())
 
-    async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str) -> CaseView:
+    async def clear_flag(self, request_id: str, flag_id: str, reason: str, reviewer: str, persona: Persona = Persona.REVIEWER) -> CaseView:
         """A reviewer's clearing of a risk flag, with the reason, while the request awaits review.
 
         The suggested risk tier stays as the rules set it: a reviewer who decides on a lower level
-        overrides it, with a reason, at the decision. Editing the case clears the pending
-        interrupt, so the graph runs again to pause at human review once more; that node does
-        nothing before it asks, so nothing is repeated.
+        overrides it, with a reason, at the decision (see `_edited`).
         """
         view = await self.expect(request_id, HUMAN_REVIEW)
         flags = view.case.flags
@@ -162,46 +174,109 @@ class Pipeline:
         if flag is None:
             raise NotFoundError(f"{request_id} has no open flag {flag_id}")
         cleared = RiskFlag.model_validate({**flag.model_dump(), "status": FlagStatus.CLEARED, "cleared_reason": reason.strip()})
-        await self.graph.aupdate_state(_thread(request_id), {"flags": [cleared if f is flag else f for f in flags]})
-        self.deps.audit.record(request_id, reviewer, Persona.REVIEWER, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
-        await self._run_graph(None, request_id, None, recorded=False)  # back to the review step: nothing to account for
-        return await self.load(request_id)
+        return await self._edited(view, {"flags": [cleared if f is flag else f for f in flags]}, reviewer, persona, "flag_cleared", target=flag_id, old_value=FlagStatus.OPEN, new_value=FlagStatus.CLEARED, reason=cleared.cleared_reason)
 
-    async def load(self, request_id: str) -> CaseView:
+    async def load(self, request_id: str, *, fresh: bool = False) -> CaseView:
         """The request as last saved, what it is waiting for, if anything, and the error it
         stopped on, if it did; the checkpoint keeps all three, so they survive a restart. A request
-        whose run has not saved anything yet is the request as it was created."""
+        whose run has not saved anything yet is the request as it was created.
+
+        A read is reused for a few seconds, unless something here changes the request first; `fresh`
+        reads it again, for whoever is about to act on it. Views are shared: never change one."""
+        if ahead := self._ahead.get(request_id):
+            if not fresh:
+                return ahead[0]
+            await asyncio.wait([ahead[1]])  # not `await ahead[1]`: whoever gives up waiting must not cancel it
+        kept = self._views.get(request_id)
+        if kept and not fresh and time.monotonic() - kept[0] < VIEW_SECONDS:
+            return kept[1]
+        if fresh or (reading := self._reading.get(request_id)) is None:
+            reading = self._reading[request_id] = asyncio.create_task(self._read(request_id))
+            reading.add_done_callback(lambda done: self._reading.pop(request_id) if self._reading.get(request_id) is done else None)
+        return await asyncio.shield(reading)
+
+    async def _read(self, request_id: str) -> CaseView:
+        changed = self._changed[request_id]
         snapshot = await self.graph.aget_state(_thread(request_id))
-        if not snapshot.values:
-            created = self.deps.audit.created_request(request_id)
+        if "request" not in snapshot.values:  # nothing saved, or only that the run began
+            created = await asyncio.to_thread(self.deps.audit.created_request, request_id)
             if created is None:
                 raise NotFoundError(f"no request {request_id}")
             return CaseView(case=CaseState(request=created), waiting_for=None)
         waiting = snapshot.interrupts[0].value if snapshot.interrupts else None
         failed = next((RunFailure(step=task.name, error=_described(task.error)) for task in snapshot.tasks if task.error), None)
-        return CaseView(case=CaseState.model_validate(snapshot.values), waiting_for=waiting, failed=failed)
+        case = CaseState.model_validate(snapshot.values)
+        if case.report and case.report.summary.endswith(WITHOUT_MODEL):  # written before summaries were in plain words
+            case = case.model_copy(update={"report": case.report.model_copy(update={"summary": case_summary(case)})})
+        view = CaseView(case=case, waiting_for=waiting, failed=failed)
+        if not self._changing[request_id] and self._changed[request_id] == changed:
+            self._views[request_id] = (time.monotonic(), view)
+        return view
+
+    @contextmanager
+    def _changes(self, request_id: str) -> Iterator[None]:
+        """While the request changes, and for a read begun before the change ended, it is not kept."""
+        self._changing[request_id] += 1
+        self._views.pop(request_id, None)
+        try:
+            yield
+        finally:
+            self._changing[request_id] -= 1
+            self._changed[request_id] += 1
+            self._views.pop(request_id, None)
 
     async def requests(self) -> list[KYBRequest]:
-        """Every request, newest first, with its status and risk tier as last saved."""
-        found = []
-        for created in reversed(self.deps.audit.created_requests()):
-            snapshot = await self.graph.aget_state(_thread(created.request_id))
-            found.append(KYBRequest.model_validate(snapshot.values["request"]) if snapshot.values else created)
-        return found
+        """Every request, newest first, with its status and risk tier as last saved: from the
+        summaries, in one query, and from the case itself for those a run is changing now."""
+        if self.summaries is None:
+            listed = list(reversed(await asyncio.to_thread(self.deps.audit.created_requests)))
+            behind = [request.request_id for request in listed]
+        else:
+            listed, behind = await asyncio.to_thread(self.summaries.requests)
+            for request_id in behind:
+                if not self._changing[request_id]:  # from before the summaries kept the request: once
+                    self._in_background(self._summarise(request_id))
+        read = {view.case.request.request_id: view.case.request for view in await asyncio.gather(*map(self.load, behind))}
+        return [read.get(request.request_id, request) for request in listed]
+
+    async def portfolio(self) -> list[PortfolioEntry]:
+        """What the portfolio measures compare, for every request."""
+        if self.summaries is None:
+            return [portfolio_entry(case) for case in await self.cases()]
+        _, behind = await asyncio.to_thread(self.summaries.requests)
+        entries = [entry for entry in await asyncio.to_thread(self.summaries.portfolio) if entry.request_id not in behind]
+        return entries + [portfolio_entry(view.case) for view in await asyncio.gather(*map(self.load, behind))]
 
     async def cases(self) -> list[CaseState]:
-        """Every request's case as last saved, newest first: what the portfolio measures compare."""
-        return [(await self.load(created.request_id)).case for created in reversed(self.deps.audit.created_requests())]
+        """Every request's case as last saved, newest first."""
+        created = await asyncio.to_thread(self.deps.audit.created_requests)
+        return [(await self.load(request.request_id)).case for request in reversed(created)]
 
     async def expect(self, request_id: str, kind: str) -> CaseView:
-        """The request, if it is waiting for this kind of answer."""
-        view = await self.load(request_id)
+        """The request, read again now, if it is waiting for this kind of answer."""
+        view = await self.load(request_id, fresh=True)
         waiting = view.waiting_for
         if waiting is None or waiting.kind != kind:
             raise WrongStepError(f"{request_id} is not waiting for {kind}; it is waiting for {waiting.kind if waiting else 'nothing'}")
         return view
 
-    async def _run_graph(self, start: CaseState | Command[Any] | None, request_id: str, progress: Progress | None, *, recorded: bool = True) -> None:
+    async def _edited(self, view: CaseView, changes: dict[str, Any], user: str, persona: Persona, action: str, **event: Any) -> CaseView:
+        """Saves a person's change to a case under review, and its audit event, then answers: that is
+        all they wait for. Editing the case clears its pending interrupt, so the graph then runs again,
+        behind them, to pause at human review once more; that node does nothing before it asks, so
+        nothing is repeated. Whoever acts next on the request waits for that (`load(fresh=True)`)."""
+        request = view.case.request
+        with self._changes(request.request_id):
+            await self.graph.aupdate_state(_thread(request.request_id), changes)
+            await self._record(request.request_id, user, persona, action, **event)
+        case = view.case.model_copy(update=changes)
+        after = view.model_copy(update={"case": case, "waiting_for": review_pause(case)})
+        settling = asyncio.create_task(self._run_graph(None, request, None, recorded=False))
+        self._ahead[request.request_id] = (after, settling)
+        settling.add_done_callback(lambda _: self._ahead.pop(request.request_id, None))
+        return after
+
+    async def _run_graph(self, start: CaseState | Command[Any] | None, request: KYBRequest, progress: Progress | None, *, recorded: bool = True) -> None:
         """Runs the graph until it pauses or ends, telling `progress` each step as it finishes. A
         step that raises stops the run: the checkpoint keeps the step and its error (see `load`),
         the audit log records it, and `retry` runs that step again.
@@ -210,50 +285,77 @@ class Pipeline:
         ID as the trace's session. Past its time it stops, as a failed step does. What it used goes
         to the audit log, also when it fails; `recorded=False` for the re-pause after an edit,
         which only reaches the review step again."""
-        budget = self.limits.budgets(self.deps.thresholds.budgets) if self.limits else self.deps.thresholds.budgets  # as they are now: a later change waits for the next run
-        usage = RunUsage(budget)
-        token = RUN_USAGE.set(usage)
-        created = self.deps.audit.created_request(request_id)
-        spend = SPEND.set(SpendContext(created.created_by if created else "agents", "pipeline", request_id))  # the run's calls are charged to the request's analyst
-        try:
-            with span("kyb-run", "agent", {"langfuse.session.id": request_id, "langfuse.trace.name": "kyb-run", "langfuse.trace.metadata.request_id": request_id}):
-                async with asyncio.timeout(budget.run_seconds):
-                    async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
-                        for step in update:
-                            if progress and step != "__interrupt__":
-                                await progress(step)
-        except TimeoutError:
-            logger.warning("the run of %s ran out of time", request_id)
-            self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=None, reason=f"the run's budget of {budget.run_seconds:g} seconds is spent; run it again to carry on from the last finished step")
-        except Exception as error:
-            logger.exception("the run of %s stopped", request_id)
-            snapshot = await self.graph.aget_state(_thread(request_id))
-            step = next((task.name for task in snapshot.tasks if task.error), None)
-            self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_failed", target=step, reason=f"{type(error).__name__}: {error}")
-        finally:
-            RUN_USAGE.reset(token)
-            SPEND.reset(spend)
-            if recorded:
-                self.deps.audit.record(request_id, "agents", Persona.ANALYST, "run_usage", new_value=json.dumps(usage.summary()))
-            await self._summarise(request_id)
+        request_id, budget = request.request_id, self.deps.thresholds.budgets
+        with self._changes(request_id):
+            if recorded:  # the limits as they are now: a later change waits for the next run
+                budget, _ = await asyncio.gather(asyncio.to_thread(self.limits.budgets, budget) if self.limits else _given(budget), self._behind(request_id))
+            usage = RunUsage(budget)
+            token = RUN_USAGE.set(usage)
+            spend = SPEND.set(SpendContext(request.created_by, "pipeline", request_id))  # the run's calls are charged to the request's analyst
+            try:
+                with span("kyb-run", "agent", {"langfuse.session.id": request_id, "langfuse.trace.name": "kyb-run", "langfuse.trace.metadata.request_id": request_id}):
+                    async with asyncio.timeout(budget.run_seconds):
+                        async for update in self.graph.astream(start, _thread(request_id), stream_mode="updates"):
+                            for step in update:
+                                usage.finished(step)
+                                if progress and step != "__interrupt__":
+                                    await progress(step)
+            except TimeoutError:
+                logger.warning("the run of %s ran out of time", request_id)
+                await self._record(request_id, "agents", Persona.ANALYST, "run_failed", target=None, reason=f"the run's budget of {budget.run_seconds:g} seconds is spent; run it again to carry on from the last finished step")
+            except Exception as error:
+                logger.exception("the run of %s stopped", request_id)
+                snapshot = await self.graph.aget_state(_thread(request_id))
+                step = next((task.name for task in snapshot.tasks if task.error), None)
+                await self._record(request_id, "agents", Persona.ANALYST, "run_failed", target=step, reason=f"{type(error).__name__}: {error}")
+            finally:
+                RUN_USAGE.reset(token)
+                SPEND.reset(spend)
+                if recorded:
+                    await self._record(request_id, "agents", Persona.ANALYST, "run_usage", new_value=json.dumps(usage.summary()))
+        self._in_background(self._summarise(request_id))
+
+    def _in_background(self, work: Coroutine[Any, Any, None]) -> None:
+        later = asyncio.create_task(work)
+        self._later.add(later)  # the event loop keeps only a weak reference
+        later.add_done_callback(self._later.discard)
+
+    async def _record(self, *event: Any, **details: Any) -> None:
+        await asyncio.to_thread(self.deps.audit.record, *event, **details)
+
+    async def _behind(self, request_id: str) -> None:
+        if self.summaries:
+            await asyncio.to_thread(self.summaries.behind, request_id)
 
     async def _summarise(self, request_id: str) -> None:
-        """The request's summary for the reports, as the run left it; a failure is logged, never raised."""
+        """The request's summary for the lists and the reports; a failure is logged, never raised."""
         if self.summaries is None:
             return
-        try:
-            view = await self.load(request_id)
-        except Exception:
-            logger.exception("the summary of %s could not be read", request_id)
-            return
-        await asyncio.to_thread(self.summaries.write, view)
+        async with self._summarising:
+            try:
+                view = await self.load(request_id)
+            except Exception:
+                logger.exception("the summary of %s could not be read", request_id)
+                return
+            await asyncio.to_thread(self.summaries.write, view)
+
+    async def settled(self) -> None:
+        """Waits for what was left to finish behind people's backs: edits put back at the review
+        step, and summaries.
+
+        Not with `gather`: given only finished tasks, it returns without letting the event loop
+        run, so what takes them off these lists would never run, and this would never end."""
+        while pending := [*self._later, *(task for _, task in self._ahead.values())]:
+            await asyncio.wait(pending)
 
     async def summarise_missing(self) -> int:
         """Summarises each request that has none (made before the reports, or whose summary could
         not be written); returns how many."""
         if self.summaries is None:
             return 0
-        missing = self.summaries.missing([created.request_id for created in self.deps.audit.created_requests()])
+        await self.settled()
+        created = await asyncio.to_thread(self.deps.audit.created_requests)
+        missing = await asyncio.to_thread(self.summaries.missing, [request.request_id for request in created])
         for request_id in missing:
             await self._summarise(request_id)
         return len(missing)
@@ -264,9 +366,11 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
     """Tests pass their own model, services, news search and date; the rest comes from settings.
     What this opens, it closes; what the caller passed in, the caller closes."""
     config, fixtures = settings.config_dir, settings.fixtures_dir
-    # The files first, so a missing one is reported plainly, before anything is opened.
-    synthetic = _synthetic_companies(fixtures / SYNTHETIC_COMPANIES)
-    prior = _prior_permissions(fixtures / "prior_reviews.json")
+    # The files first, so a missing one is reported plainly, before anything is opened. Production
+    # reads none of the demo's: it has no synthetic companies, and no reviews but its own.
+    production = settings.environment is Environment.PRODUCTION
+    synthetic = frozenset() if production else _synthetic_companies(fixtures / SYNTHETIC_COMPANIES)
+    prior = {} if production else _prior_permissions(fixtures / "prior_reviews.json")
     questionnaire, high_risk, demo = load_questionnaire(config), load_high_risk_countries(config), load_demo_set(config)
     async with AsyncExitStack() as stack:
         if services is None:
@@ -294,7 +398,11 @@ async def open_pipeline(settings: Settings, *, llm: LLM | None = None, services:
             today=today or date.today(),
             injection=services.injection,
         )
-        yield Pipeline(build_graph(deps).compile(checkpointer=saver), deps, RunLimitStore(services.engine, services.thresholds.budgets), RequestSummaries(services.engine))
+        pipeline = Pipeline(build_graph(deps).compile(checkpointer=saver), deps, RunLimitStore(services.engine, services.thresholds.budgets), RequestSummaries(services.engine), jurisdictions=settings.jurisdictions)
+        try:
+            yield pipeline
+        finally:
+            await pipeline.settled()
 
 
 def check_entity_choice(view: CaseView, company_number: str | None) -> None:
@@ -336,6 +444,10 @@ def _state_of(view: CaseView, *, started: bool) -> str:
 def _described(error: Exception | str) -> str:
     """A stored error is its text already (read back from a checkpoint); a live one is named."""
     return error if isinstance(error, str) else f"{type(error).__name__}: {error}"
+
+
+async def _given[T](value: T) -> T:
+    return value
 
 
 def _thread(request_id: str) -> RunnableConfig:

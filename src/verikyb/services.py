@@ -20,7 +20,7 @@ from verikyb.rag.corpus import load_policy_chunks
 from verikyb.rag.evidence_index import EvidenceIndex, EvidenceSearch
 from verikyb.rag.hybrid import Encoders, FastEmbedEncoders
 from verikyb.rag.retriever import PolicyIndex, PolicySearch
-from verikyb.settings import Settings
+from verikyb.settings import Environment, Settings
 from verikyb.sources.companies_house import CompaniesHouseClient
 from verikyb.sources.edgar import EdgarClient
 from verikyb.sources.fca import FcaClient
@@ -37,7 +37,7 @@ class Services:
     settings: Settings
     thresholds: Thresholds
     companies_house: CompaniesHouseClient
-    india: MockIndiaRegistry
+    india: MockIndiaRegistry | None  # the demo's synthetic stand-in: none in production
     fca: FcaClient
     gleif: GleifClient
     edgar: EdgarClient
@@ -54,15 +54,18 @@ class Services:
             settings=settings,
             thresholds=load_thresholds(settings.config_dir),
             companies_house=CompaniesHouseClient(settings),
-            india=MockIndiaRegistry(settings),
+            india=MockIndiaRegistry(settings) if "IN" in settings.jurisdictions else None,
             fca=FcaClient(settings),
             gleif=GleifClient(settings),
             edgar=EdgarClient(settings),
         )
 
     def registry(self, jurisdiction: str) -> RegistryAdapter:
-        """The company registry for a jurisdiction: Companies House for GB, the mock MCA for IN."""
-        registries: dict[str, RegistryAdapter] = {"GB": self.companies_house, "IN": self.india}
+        """The company registry for a jurisdiction: Companies House for GB, the mock MCA for IN
+        (never in production)."""
+        registries: dict[str, RegistryAdapter] = {"GB": self.companies_house}
+        if self.india is not None:
+            registries["IN"] = self.india
         if jurisdiction not in registries:
             raise ValueError(f"no registry adapter for jurisdiction {jurisdiction}")
         return registries[jurisdiction]
@@ -82,14 +85,15 @@ class Services:
 
     @property
     def sanctions(self) -> SanctionsIndex:
-        """The synthetic list plus every configured list that has been downloaded, loaded on first
-        use. `sanctions_coverage` then says which lists were searched and which are missing, so
-        screening without them never looks complete."""
+        """Every configured list that has been downloaded, and the demo's synthetic list outside
+        production, loaded on first use. `sanctions_coverage` then says which lists were searched
+        and which are missing, so screening without them never looks complete."""
         if self.sanctions_index is None:
             lists = {name: self.settings.sanctions_dir / f"{name}.jsonl" for name in self.settings.sanctions_lists}
-            found = [name for name, path in lists.items() if path.exists()]
-            self.sanctions_index = SanctionsIndex(load_entries([synthetic_list(self.settings.fixtures_dir), *(lists[name] for name in found)]))
-            self.sanctions_coverage = (("synthetic", *found), tuple(name for name in lists if name not in found))
+            synthetic = {} if self.settings.environment is Environment.PRODUCTION else {"synthetic": synthetic_list(self.settings.fixtures_dir)}
+            searched = synthetic | {name: path for name, path in lists.items() if path.exists()}
+            self.sanctions_index = SanctionsIndex(load_entries(list(searched.values())))
+            self.sanctions_coverage = (tuple(searched), tuple(name for name in lists if name not in searched))
         return self.sanctions_index
 
     @property

@@ -14,25 +14,30 @@ It is a portfolio project, not legal or compliance advice. Every company, person
 ## What it does
 
 - **Due diligence workspace.** An analyst creates a request (a company name or number, the UK or
-  India, up to five documents) and watches the fourteen pipeline steps run live. The request then
-  shows an evidence-cited summary, a 25-question KYB questionnaire the agents fill in (analysts
-  correct answers, each change with a reason and an audit trail entry) and a due diligence report,
-  downloadable as a PDF marked DRAFT until a decision is submitted.
+  India, up to five documents) and follows the agents live: the step under way, what is being done
+  in it, how long each took, and how full the model's context is. The request then shows an
+  evidence-cited summary, a 25-question KYB questionnaire the agents fill in (analysts correct
+  answers, each change with a reason and an audit trail entry) and a due diligence report,
+  downloadable as a PDF, which says whether a decision has been submitted and by whom.
 - **Review with checks.** A reviewer approves or rejects. Choosing a risk tier other than the
   suggested one needs a reason, and approving a high-risk customer needs a second, different
   reviewer.
 - **Customer workspace.** The same request seen as a customer: profile with the ownership
   hierarchy, finances with charts and ratios, every risk flag with the policy rule behind it,
   insights, and concentration measures.
-- **A chat beside every tab.** It answers only from that request's evidence, cites evidence IDs,
-  says so when the evidence has no answer, and streams its reply.
+- **A chat beside every tab.** It answers only from that request's evidence, cites it, says so when
+  the evidence has no answer, and streams its reply, saying meanwhile what it is doing and how much
+  of the model's context it uses. The questions it suggests are those of whoever is signed in: an
+  analyst prepares the request, a reviewer decides on it.
 - **Agents with guardrails.** A LangGraph pipeline whose agents reach every source through a
   read-only MCP tool server ([docs/mcp.md](docs/mcp.md)). Prompt injections in documents and chat
   are kept from the models, claims are checked against the evidence, and each run has a budget.
 - **An admin console.** Admins create, change, deactivate and delete users (each new user is
   emailed a temporary password), and see what the models cost: every call is recorded, by day,
-  model, user and request, priced from the provider's price list. They also set how many tokens one
-  run may use: each model call is checked against it before it is sent.
+  model, user and request, priced from the provider's price list. When the models do not answer, the
+  same page says why, and tests them again. They also set how many tokens one run may use: each
+  model call is checked against it before it is sent. An admin may do an analyst's and a reviewer's
+  work too, recorded as the admin's; a high-risk approval still needs two people.
 - **A shared library.** Admins upload policies and guidance (PDF, Markdown or text); the agents and
   the chat search them beside the internal policy, FATF and RBI guidance, for the jurisdictions
   each applies to, and everyone signed in can read them. Each passage is screened for prompt
@@ -40,8 +45,8 @@ It is a portfolio project, not legal or compliance advice. Every company, person
 - **Reports and exports.** Requests by status, decision and risk tier, turnaround, overrides,
   each analyst's and reviewer's work, and spend per request; every request as CSV, and every chat
   question with its answer as JSON Lines, for QA and model training.
-- **Works without a model.** With no LLM key every model step falls back to code and the page says
-  so, which is how the demo runs offline.
+- **Works without a model.** With no LLM key every model step falls back to code, the report and the
+  usual chat questions included, and the page says so, which is how the demo runs offline.
 
 ## Run the demo
 
@@ -110,14 +115,14 @@ only the lines you have values for.
 1. **Sign in** as `analyst-1`. Signing in as another user is how you switch persona: see
    [Demo users](#demo-users).
 2. **Create a request:** *New request*, customer name `Ardent Freight Services Ltd`, United
-   Kingdom. The run takes about two minutes without a model key, and the summary shows each step as
-   it finishes.
+   Kingdom. The run takes about ten seconds without a model key, longer the first time, when it
+   downloads its local models. The page shows what the agents are doing as they do it.
 3. **Open the tabs.** The summary has the evidence, open issues, screening and the audit trail. The
    questionnaire lets an analyst correct an answer. The report downloads as a PDF. The six customer
    tabs are under *Customers*.
 4. **Ask the chat** beside any tab, for example "Who owns this company?".
 5. **Decide:** sign in as `reviewer-1`, open the request and submit a decision in the panel beside
-   the due diligence tabs. The PDF loses its DRAFT mark.
+   the due diligence tabs. The PDF then says what was decided, and by whom.
 
 #### Companies to try
 
@@ -174,6 +179,25 @@ The emails go through any SMTP server (Gmail, Brevo, SendGrid, Office 365), set 
 `VERIKYB_SMTP_SENDER`, and `VERIKYB_PUBLIC_URL` for the sign-in link. Without a server, or if it
 refuses, the console shows the admin the temporary password once, to pass on in person.
 
+#### Production
+
+With `VERIKYB_ENVIRONMENT=production` it starts clean, and nothing of the demo reaches it:
+
+- Its database is marked production when `verikyb db upgrade` first runs on it, and refuses a
+  development run. It has no demo accounts, and its first request is KYB-01.
+- It never reads `data/fixtures/`, the demo's recordings and synthetic world. The sources answer
+  live, so the API needs their keys to start (`VERIKYB_COMPANIES_HOUSE_API_KEY`,
+  `VERIKYB_FCA_EMAIL`, `VERIKYB_FCA_API_KEY`, `VERIKYB_SEC_USER_AGENT`). It keeps its own copy of
+  each answer in `data/cache/` (`VERIKYB_CACHE_DIR`), reused for `VERIKYB_CACHE_TTL_HOURS` and
+  served when a source is down or busy.
+- India is not offered: its registry here is the demo's synthetic stand-in. Requests are for UK
+  companies.
+- Every customer is screened, against the downloaded lists only. Put them in
+  `VERIKYB_SANCTIONS_DIR`: `uv run python data/scripts/download.py` writes them to
+  `data/processed/sanctions/`. Each screening says which lists it could not search.
+- `VERIKYB_DEMO_MODE=true`, `VERIKYB_SOURCES=replay` or `VERIKYB_SCREEN_REAL_FIRMS=false` there
+  stops it at start-up, naming the setting.
+
 ### Without make
 
 In two terminals, from the repository:
@@ -195,7 +219,7 @@ still has its own URL, so it can be bookmarked and shared. Request IDs look like
 
 ```mermaid
 flowchart LR
-    Home["/ : service status"] --> Login["/login : username and password"]
+    Home["/ : where the work stands"] --> Login["/login : username and password"]
     Login --> DD["/due-diligence/ : requests, filters"]
     DD --> New["/due-diligence/new : create, upload"]
     New --> DDTabs["/due-diligence/KYB-01/summary<br/>/questionnaire /report<br/>(+ report.pdf)"]
@@ -209,7 +233,8 @@ flowchart LR
 
 | Page | Method | URL | What it shows |
 | --- | --- | --- | --- |
-| Home | GET | `/` | Whether the API is up, and its version; open without signing in |
+| Home | GET | `/` | To a visitor, what VeriKYB is; signed in, how many requests are at each stage, what waits for a review and the latest requests; open without signing in |
+| Health | GET | `/health` | For the platform's probes: the UI is up; open without signing in |
 | Sign in | GET | `/login` | Username and password, and in demo mode the demo users, one button each; open without signing in |
 | Change password | GET | `/account/password` | The current or temporary password, then the new one twice; an account on a temporary password is sent here before any other page |
 | KYB requests | GET | `/due-diligence/` | Every request, newest first, filtered by search, status, risk tier and assignee (the filters stay in the URL) |
@@ -223,7 +248,7 @@ flowchart LR
 | Admin console | GET | `/admin/` | Redirects to its users; admins only |
 | Users | GET | `/admin/users` | Every account, filtered by search, role and status, 50 to a page |
 | New user | GET | `/admin/users/new` | Full name, email, username and role; the user is emailed a temporary password |
-| Spend | GET | `/admin/spend` | What the models cost: today, this month and the last 7, 30 or 90 days, by day (a chart and its table), by model, user, request and purpose; the models with no price; each model's price |
+| Spend | GET | `/admin/spend` | Whether the language models answer, and if not, why; what they cost: today, this month and the last 7, 30 or 90 days, by day (a chart and its table), by model, user, request and purpose; the models with no price; each model's price |
 | Reports | GET | `/admin/reports` | Requests created in the last 7, 30, 90 or 365 days: created, decided, open and stopped; turnaround; overrides; spend per request; by week (a chart and its table), status, decision and risk tier; each analyst's and reviewer's work; the two exports |
 | Settings | GET | `/admin/settings` | The run limits (tokens and model calls one run may use), their defaults, and every change with who made it |
 | A user | GET | `/admin/users/<username>` | Edit the name, email and role; deactivate or activate; reset the password; delete; and the account's history |
@@ -255,7 +280,7 @@ header, and the chat beside it. The three due diligence tabs also show the decis
 | analyst-2 | Analyst | The same: a second analyst, to see requests assigned to someone else |
 | reviewer-1 | Reviewer | Decide, choose a different risk tier with a reason, clear a risk flag with a reason |
 | reviewer-2 | Reviewer | The same: the second, different reviewer a high-risk approval needs |
-| admin-1 | Admin | Read everything, change nothing |
+| admin-1 | Admin | All that an analyst and a reviewer can do, and the admin console: users, spend, reports, settings and the library. A high-risk approval still needs a second person |
 
 These five exist only in demo mode, which is development's default and refused in production;
 they have no password and sign in from the buttons on the sign-in page. Everyone signed in can see
@@ -292,6 +317,7 @@ What the pages' forms, HTMX and live updates call. None of these is a page of it
 | GET | `/admin/reports/requests.csv` | Every request of the period, one row each with its spend, as CSV (recorded) |
 | GET | `/admin/reports/chat.jsonl` | Every chat question of the period with its answer and citations, as JSON Lines for QA and training (recorded) |
 | POST | `/admin/settings` | Sets the run limits, from the next run on |
+| POST | `/admin/models/check` | Asks each task's model something trivial, now, and shows which answered |
 | POST | `/admin/prices` | Sets a model's price per million tokens, from a day or from now |
 | POST | `/admin/users/<username>/delete` | Deletes the user, once the username is typed again; the name stays reserved |
 
@@ -327,6 +353,7 @@ Not run yet.
 | `src/verikyb/library.py` | The shared library: upload checks, background indexing with injection screening, deletion |
 | `src/verikyb/accounts/` | Users: passwords (scrypt hashes), sign-in and lock-out, the admin's changes, the temporary-password email |
 | `src/verikyb/config.py` | Loads the YAML config and checks it at start |
+| `src/verikyb/wording.py` | What people read in place of errors and IDs: the summary no model wrote, why a check was not completed, each source's name |
 | `src/verikyb/agents/` | The LangGraph pipeline, its steps, the screening agent and the critic |
 | `src/verikyb/mcp_server/` | The read-only MCP tool server the agents use |
 | `src/verikyb/llm/` | The LLM gateway: one door for every model call, routed from config |
@@ -347,6 +374,7 @@ Not run yet.
 
 ## More documentation
 
+- [docs/deployment.md](docs/deployment.md): running it on your machine, as production, and on Azure.
 - [docs/data-sources.md](docs/data-sources.md): every source and list, with its terms, rate limit
   and licence. Sanctions and PEP data from OpenSanctions is licensed for non-commercial use only.
 - [docs/mcp.md](docs/mcp.md): the MCP tool server and how to run it on its own.

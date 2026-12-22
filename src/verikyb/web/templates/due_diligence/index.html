@@ -8,7 +8,7 @@
 <div class="d-flex align-items-center justify-content-between mb-3">
   <h1 class="h3 mb-0">KYB requests</h1>
   {# The API refuses anyone else; the button is only not offered. #}
-  {% if current_user.persona == "analyst" %}
+  {% if current_user.can_prepare %}
     <a class="btn btn-primary" href="{{ url_for('.new') }}">New request</a>
   {% endif %}
 </div>
@@ -57,7 +57,7 @@
   <div class="alert alert-warning py-2 small" role="alert">Not applied, because this list does not know it: {{ ignored | join(", ") }}.</div>
 {% endif %}
 
-<table class="table table-hover align-middle">
+<div class="card table-card"><div class="table-responsive"><table class="table table-hover align-middle">
   <caption class="small">{{ requests | length }} request{{ "" if requests | length == 1 else "s" }}{{ " matching the filters" if filtered }}, newest first.</caption>
   <thead>
     <tr>
@@ -80,5 +80,5 @@
       <tr><td colspan="7" class="text-body-secondary">{{ "No requests match these filters." if filtered else "No requests yet." }}</td></tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div></div>
 {% endblock %}

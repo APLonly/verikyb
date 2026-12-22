@@ -28,17 +28,17 @@ from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
-from verikyb.web.charts import figures_chart, ratios_chart
+from verikyb.web.charts import figures_chart, ratios_charts
+from verikyb.wording import plain_note
 
 from ..integration.conftest import TODAY, InScope, NoGuidance, NoModel
-from .conftest import DEMO_USERS, TOKEN, WEB_SETTINGS, finished, sign_in, with_accounts
+from .conftest import DEMO_USERS, TOKEN, WEB_SETTINGS, cited, finished, sign_in, with_accounts
 from .export_cases import CASES, SCENARIOS, ExportedCase
 
 ROOT = Path(__file__).resolve().parents[2]
 TABS = WORKSPACE_TABS[Workspace.CUSTOMER]
 FATF = load_high_risk_countries(ROOT / "config")
 SEVERITY_BADGE = re.compile(r'<span class="badge risk-(high|medium|low)">')
-CHIP = re.compile(r'<span class="evidence-id">([^<]+)</span>')
 REFUSED = str(escape(REFUSAL))  # as the template writes it
 OWNERS = "companies_house:99000103:owners"
 PAGES = {Workspace.DUE_DILIGENCE: "/due-diligence/{request_id}/{tab}", Workspace.CUSTOMER: "/customers/{request_id}/{tab}"}
@@ -69,7 +69,7 @@ def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: Ap
     sign_in(web, "reviewer-1")
 
     listed = web.get("/customers/").text
-    cited: set[tuple[str, str]] = set()
+    answered: set[tuple[str, str]] = set()
     for request_id, (name, _, _) in zip(ids, companies, strict=True):
         assert f'href="/customers/{request_id}/summary"' in listed
         case = analyst.request(request_id).case
@@ -81,17 +81,17 @@ def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: Ap
                 assert page.status_code == 200, (name, workspace, tab, page.text[-500:])
                 assert 'aria-current="page"' in page.text
                 answer = ask_through_ui(web, workspace, request_id, tab, "What do the records show?")
-                chips = set(CHIP.findall(answer))
+                chips = cited(answer)
                 assert chips <= held, (name, workspace, tab, chips - held)  # never an ID the request does not hold
                 assert chips or REFUSED in answer, (name, workspace, tab, answer)  # cited, or refused: nothing in between
                 if chips:
-                    cited.add((workspace, tab))
+                    answered.add((workspace, tab))
         risks = web.get(f"/customers/{request_id}/risks").text
         levels = [RiskLevel(level) for level in SEVERITY_BADGE.findall(risks.split("<tbody>")[1])]
         assert levels == sorted(levels, key=[RiskLevel.HIGH, RiskLevel.MEDIUM, RiskLevel.LOW].index), name  # most severe first
     assert len(ids) == 16
     every_tab = {(workspace, tab) for workspace, tabs in WORKSPACE_TABS.items() for tab in tabs}
-    assert cited == every_tab - {(Workspace.CUSTOMER, Tab.INSIGHTS)}
+    assert answered == every_tab - {(Workspace.CUSTOMER, Tab.INSIGHTS)}
 
 
 # The chat's citations and refusals, with a model that answers by question
@@ -140,15 +140,18 @@ def test_the_chat_streams_a_cited_answer_and_refuses_without_evidence(ardent: tu
     business = ask_through_ui(web, "customer", "KYB-01", "profile", "How is business going?")
     invented = ask_through_ui(web, "customer", "KYB-01", "profile", "Was it ever fined?")
     elsewhere = ask_through_ui(web, "customer", "KYB-01", "finances", "Who owns the company?")
+    nowhere = ask_through_ui(web, "customer", "KYB-01", "finances", "Is the office a pleasant one?")
 
     assert owned.count("event: token") == 3  # streamed in pieces
     final = owned.partition("event: answer")[2]
     assert "Kasimir Vondrel holds 50-75%" in final
-    assert f'<span class="evidence-id">{OWNERS}</span>' in final
+    assert cited(final) == {OWNERS}
     assert REFUSED in business  # no citation
     assert REFUSED in invented  # an ID that does not exist
-    assert REFUSED in elsewhere  # the owners record is not what the finances tab shows
-    assert len(model.questions) == 3  # the finances tab cites no evidence for Ardent: refused before any model
+    assert OWNERS in cited(elsewhere)  # not what the finances tab shows, but the case file has it
+    assert "Worked out from the case file, without the AI model." in elsewhere
+    assert REFUSED in nowhere  # nothing on the tab, and nothing to work out
+    assert len(model.questions) == 3  # the finances tab cites no evidence for Ardent: no model was asked
 
 
 @pytest.mark.parametrize(
@@ -247,7 +250,7 @@ def _render(app: Flask, exported: ExportedCase, tab: str, flags: list[RiskFlag] 
         "parent_years": sorted(case.parent_financials, key=lambda y: y.period_end, reverse=True),
         "ratios": ratios,
         "figures_chart": figures_chart(years),
-        "ratios_chart": ratios_chart(ratios),
+        "ratios_charts": ratios_charts(ratios),
         "figures": FIGURES,
         "flags": flags if flags is not None else most_severe_first(case.flags),
         "concentration": concentration(case, [case], FATF),
@@ -277,8 +280,8 @@ def test_the_summary_lists_what_could_not_be_checked_and_what_is_withheld(app: F
 
     html = _render(app, exported, "summary")
 
-    assert "Could not be checked" in html
-    for note in [*case.unavailable, *case.withheld]:
+    assert "Checks not completed" in html
+    for note in [*map(plain_note, case.unavailable), *case.withheld]:
         assert str(escape(note)) in html
     assert ("Withheld on purpose:" in html) == bool(case.withheld)
 
@@ -291,6 +294,22 @@ def test_a_company_not_in_the_registers_says_so_on_every_tab(app: Flask) -> None
     assert "The company is not identified in the registers, so there is no hierarchy." in pages["profile"]
     assert "No countries recorded: the company is not identified in the registers." in pages["concentration"]
     assert "No financial statements were found" in pages["finances"]
+
+
+def test_the_legal_form_and_the_shares_are_written_as_people_say_them(app: Flask) -> None:
+    exported = _case("ardent_human_review")
+    case = exported.detail.case
+    assert case.ownership is not None
+    assert case.customer is not None
+    assert case.customer.legal_form == "ltd"  # Companies House's code
+    edges = [edge.model_copy(update={"min_pct": 12.5, "max_pct": 42.1875}) if n == 0 else edge.model_copy(update={"min_pct": 57.8125, "max_pct": 57.8125}) for n, edge in enumerate(case.ownership.edges)]
+    uneven = exported.model_copy(update={"detail": exported.detail.model_copy(update={"case": case.model_copy(update={"ownership": case.ownership.model_copy(update={"edges": edges})})})})
+
+    profiled, concentrated = _render(app, exported, "profile"), _render(app, uneven, "concentration")
+
+    assert re.search(r"<dt[^>]*>Legal form</dt>\s*<dd[^>]*>Private limited company", profiled)
+    assert re.search(r"Largest holder: <strong>[^<]+</strong>, 57\.8%\.", concentrated)
+    assert re.findall(r"</td><td>([\d.%-]+)</td>", concentrated.split("Direct shareholder")[1].split("</table>")[0]) == ["57.8%", "12.5-42.2%"]
 
 
 def test_a_running_request_follows_the_run_and_says_what_is_not_there_yet(app: Flask) -> None:

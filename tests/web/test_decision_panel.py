@@ -17,7 +17,7 @@ from verikyb.models import Persona, RiskLevel
 from verikyb.reports.render import report_view
 from verikyb.web.api_client import ApiClient
 from verikyb.web.app import create_app
-from verikyb.web.blueprints.due_diligence import TABS
+from verikyb.web.blueprints.due_diligence import TABS, last_run
 
 from .conftest import DEMO_USERS, WEB_SETTINGS, csrf_token, finished, sign_in
 from .export_cases import CASES, ExportedCase
@@ -58,7 +58,7 @@ def _render(app: Flask, exported: ExportedCase, user_id: str, tab: str = "summar
     detail = exported.detail
     with app.test_request_context(f"/due-diligence/{detail.case.request.request_id}/{tab}"):
         login_user(DEMO_USERS[user_id])
-        context = {"audit": exported.audit, "questions": [QuestionView.of(q) for q in QUESTIONNAIRE.questions], "answers": {a.question_id: a for a in detail.case.answers}, "report": report_view(detail, QUESTIONNAIRE)}
+        context = {"audit": exported.audit, "run": last_run(exported.audit), "questions": [QuestionView.of(q) for q in QUESTIONNAIRE.questions], "answers": {a.question_id: a for a in detail.case.answers}, "report": report_view(detail, QUESTIONNAIRE)}
         return _panel(render_template("due_diligence/workspace.html", detail=detail, tab=tab, tabs=TABS, chat=None, **context))
 
 
@@ -74,33 +74,37 @@ def _first_reviewer() -> str:
     [
         ("ardent_human_review", "reviewer-1", ["decision"], "Ready for review."),
         ("ardent_human_review", "analyst-1", [], "A reviewer decides."),
-        ("ardent_human_review", "admin-1", [], "A reviewer decides."),
+        ("ardent_human_review", "admin-1", ["decision"], "Ready for review."),
         ("ardent_confirm_entity", "analyst-1", ["entity"], "Which company is this?"),
+        ("ardent_confirm_entity", "admin-1", ["entity"], "Which company is this?"),
         ("ardent_confirm_entity", "reviewer-1", [], "An analyst confirms the company"),
         ("brookmere_second_review", "analyst-1", [], "signs it off."),
+        ("brookmere_second_review", "admin-1", ["second-review", "second-review"], "A second, different reviewer signs it off"),
         ("calder_finch_submitted", "reviewer-1", [], "<strong>Approve</strong>"),
         ("calder_finch_submitted", "analyst-1", [], "<strong>Approve</strong>"),
         ("larkfield_failed", "analyst-1", ["retry"], "The run stopped at adverse media agent"),
+        ("larkfield_failed", "admin-1", ["retry"], "The run stopped at adverse media agent"),
         ("larkfield_failed", "reviewer-1", [], "An analyst can run it again"),
         ("quillon_sent_back", "reviewer-1", ["decision"], "Sent back by reviewer-2: The circular ownership is not explained"),
     ],
 )
 def test_the_panel_shows_each_persona_the_right_state_and_form_at_each_step(app: Flask, name: str, user_id: str, actions: list[str], shown: str) -> None:
+    """An admin does an analyst's work and a reviewer's: every form is theirs."""
     exported = _case(name)
     panel = _render(app, exported, user_id)
 
     assert shown in panel
     assert [a for a in _actions(panel) if "/clear" not in a] == actions
-    if user_id != "reviewer-1" or not actions:
-        assert "/clear" not in panel  # clearing flags is offered only to a reviewer deciding
+    assert ("/clear" in panel) == (actions == ["decision"])  # clearing flags is offered only to whoever may decide now
 
 
-def test_a_reviewer_deciding_can_clear_each_open_flag_with_a_reason(app: Flask) -> None:
+@pytest.mark.parametrize("user_id", ["reviewer-1", "admin-1"])
+def test_whoever_decides_can_clear_each_open_flag_with_a_reason(app: Flask, user_id: str) -> None:
     exported = _case("ardent_human_review")
     open_flags = [f for f in exported.detail.case.flags if f.status == "open"]
     assert open_flags
 
-    panel = _render(app, exported, "reviewer-1")
+    panel = _render(app, exported, user_id)
 
     assert [a for a in _actions(panel) if a.endswith("/clear")] == [f"flags/{f.flag_id}/clear" for f in open_flags]
 
@@ -180,7 +184,8 @@ def test_a_decision_is_submitted_and_the_page_comes_back_to_its_tab(web: FlaskCl
 
     assert "Decision submitted." in page.text
     assert "<strong>Reject</strong>" in _panel(page.text)
-    assert "report-draft" not in page.text  # the report is final now
+    assert "Submitted: reject at" in page.text  # the report is final now, and says so
+    assert "Awaiting a decision" not in page.text
     assert 'download="KYB-01-due-diligence-v1.pdf"' in page.text
 
 

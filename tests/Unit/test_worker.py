@@ -7,12 +7,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from verikyb.agents.graph import STEPS
+from verikyb.agents.graph import DECISION, DOING, HUMAN_REVIEW, STEPS
 from verikyb.agents.runner import Progress, WrongStepError
-from verikyb.api.schemas import ProgressEvent
-from verikyb.api.worker import STEP_LABELS, WAITING_LABELS, Worker, ending
+from verikyb.api.schemas import RUN_STEPS, ProgressEvent
+from verikyb.api.worker import STEP_LABELS, WAITING_LABELS, Work, Worker, ending
 from verikyb.case import CaseState, CaseView, ConfirmEntityPause, HumanReviewPause, RunFailure, SecondReviewPause
 from verikyb.models import DecisionOutcome, KYBRequest, RequestStatus, RiskLevel
+from verikyb.observability.activity import ACTIVITY, ModelUse, tell
 
 REQUEST = KYBRequest(request_id="KYB-01", customer_name="Ardent Freight Services Ltd", jurisdiction="GB", created_by="analyst-1", created_at=datetime(2026, 12, 1, tzinfo=UTC))
 WAITING = CaseView(case=CaseState(request=REQUEST), waiting_for=HumanReviewPause(request_id="KYB-01", suggested_risk_level=RiskLevel.HIGH, flags=2))
@@ -88,6 +89,55 @@ async def test_the_run_carries_on_when_its_listener_leaves() -> None:
 
     assert not worker.is_running("KYB-01")
     assert _shown(await _all(worker.events("KYB-01"))) == ["intake", "risk_officer", "done:waiting"]
+
+
+@pytest.mark.anyio
+async def test_what_the_agents_say_they_are_doing_reaches_the_listener_in_its_place() -> None:
+    use = ModelUse(prompt_tokens=1_200, context_tokens=128_000, run_tokens=1_200, run_limit=300_000, calls=1)
+
+    async def work(progress: Progress) -> CaseView:
+        tell("Tracing who owns and controls the company", step="ownership_investigator")
+        tell("Reading who controls Larkfield Holdings Ltd")
+        tell("Asking the model to weigh the possible matches", use=use)
+        await progress("ownership_investigator")
+        return WAITING
+
+    worker = Worker(Saved())
+    worker.submit("KYB-01", work)
+    live = await _all(worker.events("KYB-01"))
+    later = await _all(worker.events("KYB-01"))  # a page opened once the run is over
+
+    assert [(e.kind, e.step, e.label) for e in live] == [
+        ("start", "ownership_investigator", "Tracing who owns and controls the company"),
+        ("doing", None, "Reading who controls Larkfield Holdings Ltd"),
+        ("doing", None, "Asking the model to weigh the possible matches"),
+        ("step", "ownership_investigator", "Ownership traced"),
+        ("done", None, "Waiting for review"),
+    ]
+    assert [e.use for e in live] == [None, None, use, None, None]
+    assert later[:-1] == live[:-1]
+
+
+@pytest.mark.anyio
+async def test_runs_at_the_same_time_are_each_followed_on_their_own() -> None:
+    def telling(name: str) -> Work:
+        async def work(progress: Progress) -> CaseView:
+            for part in ("one", "two", "three"):
+                tell(f"{name}: {part}")
+                await asyncio.sleep(0)  # the other run's turn
+            return WAITING
+
+        return work
+
+    worker = Worker(Saved())
+    worker.submit("KYB-01", telling("Ardent"))
+    worker.submit("KYB-02", telling("Calder"))
+    first, second = await asyncio.gather(_all(worker.events("KYB-01")), _all(worker.events("KYB-02")))
+
+    assert [e.label for e in first] == ["Ardent: one", "Ardent: two", "Ardent: three", "Waiting for review"]
+    assert [e.label for e in second] == ["Calder: one", "Calder: two", "Calder: three", "Waiting for review"]
+    assert ACTIVITY.get() is None
+    tell("nobody watches this")  # as the command line and the tests do: nothing is said, and nothing breaks
 
 
 @pytest.mark.anyio
@@ -180,9 +230,20 @@ def test_every_step_and_pause_has_a_label() -> None:
     assert set(WAITING_LABELS) == {"human_review", "second_review", "confirm_entity"}
 
 
+def test_the_progress_panel_shows_the_steps_the_agents_take_in_their_order() -> None:
+    agents = [name for name, _ in STEPS if name not in (HUMAN_REVIEW, DECISION)]
+
+    assert list(RUN_STEPS) == agents
+    assert list(DOING) == agents
+
+
 def test_a_step_event_names_its_step_and_a_done_event_its_outcome() -> None:
     at = datetime(2026, 12, 1, tzinfo=UTC)
-    with pytest.raises(ValueError, match="a step event names its step"):
+    with pytest.raises(ValueError, match="an event of a step names it"):
         ProgressEvent(kind="step", label="x", at=at)
-    with pytest.raises(ValueError, match="a step event names its step"):
+    with pytest.raises(ValueError, match="an event of a step names it"):
+        ProgressEvent(kind="start", label="x", at=at)
+    with pytest.raises(ValueError, match="an event of a step names it"):
         ProgressEvent(kind="done", label="x", at=at, step="intake", outcome="waiting")
+    with pytest.raises(ValueError, match="a done event, its outcome"):
+        ProgressEvent(kind="doing", label="x", at=at, outcome="waiting")

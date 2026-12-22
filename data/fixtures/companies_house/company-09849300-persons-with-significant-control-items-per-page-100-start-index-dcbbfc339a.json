@@ -1,0 +1,59 @@
+{
+  "url": "https://api.company-information.service.gov.uk/company/09849300/persons-with-significant-control?items_per_page=100&start_index=0",
+  "status": 200,
+  "content_type": "application/json",
+  "recorded_at": "2026-12-22T09:39:34.731308Z",
+  "synthetic": false,
+  "body": {
+    "items_per_page": 100,
+    "items": [
+      {
+        "etag": "6aeddbabeb095899983fa4ec24d5afaf93150ea0",
+        "notified_on": "2016-10-19",
+        "country_of_residence": "United Kingdom",
+        "date_of_birth": {
+          "month": 1,
+          "year": 1980
+        },
+        "name": "Mr Asef Rafique Mughal",
+        "name_elements": {
+          "title": "Mr",
+          "surname": "Mughal",
+          "forename": "Asef",
+          "middle_name": "Rafique"
+        },
+        "links": {
+          "self": "/company/09849300/persons-with-significant-control/individual/uu-7oFYUtOoXXaQJDpq9_CsdZv4",
+          "persons_with_significant_control": {
+            "notifications": "/persons-with-significant-control/KNF0xZV_Dnsbn02-nY2fdp2Xy44/notifications"
+          }
+        },
+        "nationality": "British",
+        "identity_verification_details": {
+          "appointment_verification_statement_date": "2026-02-02",
+          "appointment_verification_statement_due_on": "2026-02-15"
+        },
+        "ceased": false,
+        "kind": "individual-person-with-significant-control",
+        "address": {
+          "address_line_1": "Green Lane",
+          "country": "England",
+          "locality": "Ilford",
+          "postal_code": "IG1 1YQ",
+          "premises": "130",
+          "region": "Essex"
+        },
+        "natures_of_control": [
+          "ownership-of-shares-75-to-100-percent"
+        ]
+      }
+    ],
+    "start_index": 0,
+    "total_results": 1,
+    "active_count": 1,
+    "ceased_count": 0,
+    "links": {
+      "self": "/company/09849300/persons-with-significant-control"
+    }
+  }
+}

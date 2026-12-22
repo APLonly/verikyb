@@ -18,7 +18,7 @@ from verikyb.models.assessment import (
     ScreeningList,
     most_severe_first,
 )
-from verikyb.models.chat import ChatMessage, ChatRole
+from verikyb.models.chat import ChatMessage, ChatRole, ContextUse, Thinking
 from verikyb.models.common import (
     WORKSPACE_TABS,
     Confidence,
@@ -70,6 +70,7 @@ __all__ = [
     "CitedFigure",
     "Claim",
     "Confidence",
+    "ContextUse",
     "CountryCode",
     "Customer",
     "Decision",
@@ -105,6 +106,7 @@ __all__ = [
     "ScreeningList",
     "Source",
     "Tab",
+    "Thinking",
     "Workspace",
     "most_severe_first",
 ]

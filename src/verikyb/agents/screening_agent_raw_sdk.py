@@ -31,6 +31,7 @@ from verikyb.mcp_server.schemas import ScreeningResult, Tool
 from verikyb.models import Adjudication, DomainModel, HitKind, PartyKind, ScreeningHit, ScreeningList, Source
 from verikyb.resolution.matcher import display_name, normalise
 from verikyb.sources.sanctions import ScreeningCandidate
+from verikyb.wording import LISTS
 
 RESULT = TypeAdapter(ScreeningResult)
 NOT_ADJUDICATED = "Not adjudicated: left for the reviewer"
@@ -247,6 +248,6 @@ def _hits_and_evidence(case: CaseState, parties: list[Party], screening: Screeni
                 )
             )
     screened = [p.name for p in parties if p.name not in screening.failed]
-    summary = f"Screened {len(screened)} of {len(parties)} parties: {', '.join(screened)}; lists searched: {', '.join(screening.lists_searched) or 'none'}; {len(hits)} candidate matches"
+    summary = f"Screened {len(screened)} of {len(parties)} parties: {', '.join(screened)}; lists searched: {', '.join(LISTS.get(name, name) for name in screening.lists_searched) or 'none'}; {len(hits)} candidate matches"
     found.append(evidence(rid, Source.SANCTIONS, f"screening:{rid}", summary))
     return {"screening_hits": hits, "evidence": found, "unavailable": unavailable}

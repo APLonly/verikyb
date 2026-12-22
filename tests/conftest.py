@@ -20,6 +20,7 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from verikyb.accounts import passwords
+from verikyb.accounts import store as account_store
 from verikyb.accounts.store import AccountStore
 from verikyb.config import load_yaml
 from verikyb.db import create_db_engine
@@ -27,6 +28,7 @@ from verikyb.db.migrate import upgrade_database
 from verikyb.db.temporary import create_database, drop_database
 from verikyb.llm.gateway import LLMGateway, ModelsConfig
 from verikyb.settings import Environment, Settings
+from verikyb.sources import http as source_http
 
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -76,6 +78,12 @@ def _cheap_password_hashes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(passwords, "COST", (2**10, 8, 1))
 
 
+@pytest.fixture(autouse=True)
+def _busy_sources_recover_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A source that is busy is asked a second time after a pause, which no test needs to sit out."""
+    monkeypatch.setattr(source_http, "RETRY_PAUSE", 0)
+
+
 @pytest.fixture(scope="session")
 def db_engine() -> Any:
     engine = create_db_engine(Settings())
@@ -110,6 +118,8 @@ def _empty_tables(db_engine: Any) -> None:
         AccountStore(db_engine).ensure_demo_users()
         with db_engine.connect() as connection:
             _demo_users["checksum"] = connection.execute(text(USERS_CHECKSUM)).scalar_one()
+    for known in account_store._KNOWN.values():  # what the last test's process learned of the accounts
+        known.clear()
 
 
 USERS_CHECKSUM = "SELECT md5(coalesce(string_agg(u::text, '|' ORDER BY u.id), '')) FROM users u"

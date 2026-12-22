@@ -29,6 +29,7 @@ from verikyb.resolution.adjudicator import MatchDecision, confirmed_by_adjudicat
 from verikyb.resolution.matcher import company_similarity
 from verikyb.sources.fca import FcaSearchHit, standing
 from verikyb.sources.registry import RegistryCompany
+from verikyb.wording import plain_note
 
 COMPANIES = TypeAdapter(list[RegistryCompany])
 OFFICERS = TypeAdapter(list[OfficerRecord])
@@ -97,7 +98,7 @@ async def _lookup(query: str, jurisdiction: str, deps: Deps) -> list[RegistryCom
 
 def _not_found(request: KYBRequest, detail: str) -> dict[str, Any]:
     """No registry record: the search that found nothing is the evidence, and the rules cite it."""
-    return {"evidence": [evidence_for(request.request_id, registry_lookup_id(request), detail)], "unavailable": [f"registry: {detail}"]}
+    return {"evidence": [evidence_for(request.request_id, registry_lookup_id(request), plain_note(detail))], "unavailable": [f"registry: {detail}"]}
 
 
 def _other_appointments(rid: str, jurisdiction: str, record: OfficerRecord) -> Evidence:

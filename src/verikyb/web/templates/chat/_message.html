@@ -1,21 +1,32 @@
 {# One chat bubble: a question, an answer with the evidence it cites, or an error. `message` is a
-   ChatMessage or none; `error`, a sentence or none. Jinja escapes the text: what a model wrote is
-   shown as text. The API stores every answer with the evidence it cites, so a reply that cites
-   none is the assistant declining (no evidence, an instruction, a decision): it says "Not
-   answered" in words, not only by its colour, and its text says why. #}
-{% from "_macros.html" import cite, when %}
+   ChatMessage or none; `error`, a sentence or none. What a model wrote is shown as text, never as
+   markup: `as_answer` escapes it, and draws only its lists and bold words. An answer that cites nothing and was not worked out in code is the
+   assistant declining (no evidence, an instruction, a decision): it says "Not answered" in words, not
+   only by its colour, and its text says why. #}
+{% from "_macros.html" import cite, meter, share_of, when %}
 {% if error %}
   <div class="chat-message chat-assistant text-danger" role="alert">{{ error }}</div>
 {% elif message.role == "user" %}
   <div class="chat-message chat-user" id="message-{{ message.message_id }}">
     <p class="chat-text mb-0">{{ message.content }}</p>
-    <p class="small text-body-secondary mb-0">{{ message.user_id }}, {{ when(message.created_at) }}</p>
+    <p class="chat-meta mb-0">{{ message.user_id }}, {{ when(message.created_at) }}</p>
   </div>
 {% else %}
-  {% set declined = not message.evidence_ids %}
+  {% set declined = not message.evidence_ids and not message.computed %}
   <div class="chat-message chat-assistant{{ ' chat-declined' if declined }}" id="message-{{ message.message_id }}">
     {% if declined %}<p class="small fw-semibold mb-1">Not answered</p>{% endif %}
-    <p class="chat-text mb-0">{{ message.content }}</p>
-    {% if message.evidence_ids %}<p class="small mb-0 mt-1">Evidence:{{ cite(message.evidence_ids) }}</p>{% endif %}
+    <div class="chat-text">{{ message.content | as_answer(message.evidence_ids) }}</div>
+    {% if message.evidence_ids %}
+      <ol class="chat-refs" aria-label="Evidence">{% for id in message.evidence_ids %}<li><span class="chat-ref" aria-hidden="true">{{ loop.index }}</span>{{ cite([id]) }}</li>{% endfor %}</ol>
+    {% endif %}
+    {% if message.computed %}
+      <p class="chat-meta mt-2 mb-0">Worked out from the case file, without the AI model.</p>
+    {% elif message.context %}
+      {% set use = message.context %}
+      <div class="mt-2">
+        {% if use.limit %}{{ meter(use.tokens, use.limit, "Context used", share_of(use.tokens, use.limit) ~ " of " ~ "{:,}".format(use.limit) ~ " tokens") }}{% endif %}
+        <p class="chat-meta mb-0">Read {{ "{:,}".format(use.tokens) }} tokens: {{ use.evidence }} evidence record{{ "" if use.evidence == 1 else "s" }}{% if use.earlier %} and {{ use.earlier }} earlier message{{ "" if use.earlier == 1 else "s" }}{% endif %}.</p>
+      </div>
+    {% endif %}
   </div>
 {% endif %}

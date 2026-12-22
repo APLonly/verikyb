@@ -11,6 +11,9 @@ never left without someone to run it. A deleted account keeps its row and its na
 taken: the audit trail names it.
 """
 
+import time
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -21,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 from verikyb.accounts.models import Account, AccountChange, AccountList, NewAccount, is_locked
 from verikyb.accounts.passwords import hash_password, password_problem, spend_a_check, temporary_password, verify_password
+from verikyb.db.engine import at_once
 from verikyb.db.schema import account_events, users
 from verikyb.models import Persona
 
@@ -50,9 +54,14 @@ class IssuedPassword:
     temporary_password: str
 
 
+_KNOWN: dict[str, dict[str, tuple[float, Account | None]]] = {}  # database -> username -> (when, the account), for every store on it
+KNOWN_SECONDS = 30.0
+
+
 class AccountStore:
     def __init__(self, engine: Engine, now: Any = None) -> None:
         self._engine = engine
+        self._known = _KNOWN.setdefault(str(engine.url), {})
         self._now = now or (lambda: datetime.now(UTC))
 
     # Reading
@@ -64,8 +73,15 @@ class AccountStore:
         return self._account(row)
 
     def find(self, username: str) -> Account | None:
-        row = self._row(username)
-        return self._account(row) if row is not None else None
+        """The account, or None. The API asks at every call it gets, several to a page, so what it
+        learned is kept for `KNOWN_SECONDS`, unless this process changes an account first: a change
+        made by another process (the command line) takes up to that long to be seen."""
+        key = username.strip().lower()
+        known = self._known.get(key)
+        if known is None or time.monotonic() - known[0] > KNOWN_SECONDS:
+            row = self._row(username)
+            known = self._known[key] = (time.monotonic(), self._account(row) if row is not None else None)
+        return known[1]
 
     def search(self, *, q: str | None = None, role: Persona | None = None, active: bool | None = None, offset: int = 0, limit: int = 50) -> AccountList:
         """Accounts matching the filters, by username; the search matches the username, the name or
@@ -79,14 +95,14 @@ class AccountStore:
         if active is not None:
             conditions.append(users.c.active == active)
         where = and_(*conditions)
-        with self._engine.connect() as connection:
-            total = connection.execute(select(func.count()).select_from(users).where(where)).scalar_one()
-            rows = connection.execute(select(users).where(where).order_by(func.lower(users.c.username)).offset(offset).limit(limit)).all()
+        with at_once(self._engine) as connection:
+            rows = connection.execute(select(users, func.count().over().label("total")).where(where).order_by(func.lower(users.c.username)).offset(offset).limit(limit)).all()
+            total = rows[0].total if rows else connection.execute(select(func.count()).select_from(users).where(where)).scalar_one() if offset else 0
         return AccountList(accounts=[self._account(row) for row in rows], total=total)
 
     def events(self, username: str) -> list[dict[str, Any]]:
         """What was done to an account, oldest first."""
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             rows = connection.execute(select(account_events).where(account_events.c.username == username.lower()).order_by(account_events.c.seq)).mappings().all()
         return [dict(row) for row in rows]
 
@@ -126,7 +142,7 @@ class AccountStore:
         if problem := password_problem(new, username=account.username, email=account.email):
             raise AccountError(problem)
         now = self._now()
-        with self._engine.begin() as connection:
+        with self._writing() as connection:
             connection.execute(update(users).where(users.c.username == account.username).values(password_hash=hash_password(new), must_change_password=False, password_expires_at=None, password_changed_at=now, auth_version=users.c.auth_version + 1))
         self._event(account.username, "password_changed", account.username, {})
         return self.get(account.username)
@@ -138,7 +154,7 @@ class AccountStore:
         password = temporary_password()
         now = self._now()
         try:
-            with self._engine.begin() as connection:
+            with self._writing() as connection:
                 connection.execute(
                     insert(users).values(
                         username=new.username,
@@ -182,7 +198,7 @@ class AccountStore:
         if values.get("role", account.role) != account.role or deactivating:
             values["auth_version"] = users.c.auth_version + 1  # a new role or no access: the session ends
         try:
-            with self._engine.begin() as connection:
+            with self._writing() as connection:
                 if demoting or deactivating:
                     self._keep_an_admin(connection, account)
                 connection.execute(update(users).where(users.c.username == account.username).values(**values))
@@ -197,7 +213,7 @@ class AccountStore:
         account = self.get(username)
         if account.username == by:
             raise AccountError("you cannot delete your own account")
-        with self._engine.begin() as connection:
+        with self._writing() as connection:
             self._keep_an_admin(connection, account)
             connection.execute(update(users).where(users.c.username == account.username).values(deleted_at=self._now(), active=False, auth_version=users.c.auth_version + 1))
         self._event(by, "account_deleted", account.username, {"email": account.email})
@@ -209,23 +225,32 @@ class AccountStore:
         only), and marked as demo so production never has them."""
         now = self._now()
         rows = [{"username": name, "email": f"{name}@demo.invalid", "full_name": name, "role": role, "active": True, "is_demo": True, "must_change_password": False, "created_at": now, "created_by": SYSTEM} for name, role in DEMO_USERS]
-        with self._engine.begin() as connection:
+        with self._writing() as connection:
             connection.execute(postgres_insert(users).values(rows).on_conflict_do_nothing(index_elements=[text("lower(username)")]))
 
     def remove_demo_users(self) -> int:
         """Deletes every demo account (production never keeps them); returns how many there were."""
-        with self._engine.begin() as connection:
+        with self._writing() as connection:
             removed = connection.execute(update(users).where(users.c.is_demo, users.c.deleted_at.is_(None)).values(deleted_at=self._now(), active=False, auth_version=users.c.auth_version + 1)).rowcount
         return int(removed)
 
     # Helpers
 
+    @contextmanager
+    def _writing(self, connected: Callable[[Engine], AbstractContextManager[Connection]] = Engine.begin) -> Iterator[Connection]:
+        """A change to the accounts: what is known of them is forgotten once it is made."""
+        try:
+            with connected(self._engine) as connection:
+                yield connection
+        finally:
+            self._known.clear()
+
     def _row(self, username: str) -> Row[Any] | None:
-        with self._engine.connect() as connection:
+        with at_once(self._engine) as connection:
             return connection.execute(select(users).where(func.lower(users.c.username) == username.strip().lower(), users.c.deleted_at.is_(None))).first()
 
     def _set(self, username: str, **values: Any) -> None:
-        with self._engine.begin() as connection:
+        with self._writing(at_once) as connection:
             connection.execute(update(users).where(users.c.username == username).values(**values))
 
     def _keep_an_admin(self, connection: Connection, account: Account) -> None:
@@ -239,7 +264,7 @@ class AccountStore:
             raise AccountError("this is the last active admin: make another admin first")
 
     def _event(self, actor: str, action: str, username: str, details: dict[str, Any]) -> None:
-        with self._engine.begin() as connection:
+        with at_once(self._engine) as connection:
             connection.execute(insert(account_events).values(at=self._now(), actor=actor, action=action, username=username.strip().lower()[:64], details=details))
 
     def _account(self, row: Row[Any]) -> Account:

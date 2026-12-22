@@ -9,9 +9,9 @@
 <h1 class="h3">Admin console</h1>
 {% set section = "settings" %}{% include "admin/_nav.html" %}
 
-<section class="col-xl-8" aria-labelledby="limits-title">
-  <h2 class="h5" id="limits-title">Run limits</h2>
-  <p class="text-body-secondary small" id="limits-help">How much one run of the agents may use: the run a new request starts, or a resumed one.
+<section class="panel" aria-labelledby="limits-title">
+  <h2 class="section-title" id="limits-title">Run limits</h2>
+  <p class="text-body-secondary small measure" id="limits-help">How much one run of the agents may use: the run a new request starts, or a resumed one.
     Before each model call the run's tokens so far and an estimate of the call's prompt are checked against the limit, so a run stops
     calling models before it passes it, to within the estimate (about a tenth either way). Past a limit the run carries on: each
     step that needed a model falls back to code, and the request says so. New limits apply from the next run.</p>
@@ -39,15 +39,15 @@
   </form>
 </section>
 
-<section class="mt-4" aria-labelledby="changes-title">
-  <h2 class="h5" id="changes-title">Changes</h2>
+<section class="panel" aria-labelledby="changes-title">
+  <h2 class="section-title" id="changes-title">Changes</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="changes-title">
       <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">Limit</th><th scope="col" class="text-end">From</th><th scope="col" class="text-end">To</th></tr></thead>
       <tbody>
         {% for change in limits.history %}
           <tr>
-            <td>{{ change.set_at.strftime("%d %b %Y %H:%M") }}</td><td>{{ change.set_by }}</td><td>{{ label(change.key) }}</td>
+            <td>{{ change.set_at | utc }}</td><td>{{ change.set_by }}</td><td>{{ label(change.key) }}</td>
             <td class="text-end">{{ number(change.old_value) if change.old_value is not none else "the default" }}</td><td class="text-end">{{ number(change.new_value) }}</td>
           </tr>
         {% else %}

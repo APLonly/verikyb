@@ -7,11 +7,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from verikyb import cli
 from verikyb.accounts import passwords
+from verikyb.accounts import store as account_store
 from verikyb.accounts.models import AccountChange, NewAccount
 from verikyb.accounts.passwords import hash_password, password_problem, temporary_password, verify_password
 from verikyb.accounts.store import LOCKOUT, MAX_FAILED_LOGINS, AccountError, AccountNotFoundError, AccountStore, SignInRefusedError
@@ -339,6 +340,57 @@ def test_the_search_filters_and_pages_and_hides_deleted_accounts(store: AccountS
     assert [a.username for a in page.accounts] == ["user00", "user02", "user03", "user04", "user05"]
     assert [a.username for a in reviewers.accounts] == ["user00", "user03", "user06", "user09"]
     assert store.search(active=False).total == 0  # deleted is not "deactivated"
+
+
+def test_an_account_is_not_looked_up_again_for_a_while_and_a_change_made_here_is_seen_at_once(store: AccountStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The API asks who is calling at every call: with the database far away, that was most of the wait."""
+    _signed_up(store)
+    looked_up: list[str] = []
+    real = AccountStore._row
+    monkeypatch.setattr(AccountStore, "_row", lambda self, username: looked_up.append(username) or real(self, username))
+
+    found = [store.find(name) for name in ("asha", "Asha ", "ASHA")]
+    asked = len(looked_up)
+    nobody = [store.find("nobody"), store.find("nobody")]
+    asked_for_nobody = len(looked_up) - asked
+    store.change("asha", AccountChange(role=Persona.REVIEWER), by="admin-1")
+    changed = store.find("asha")
+    store.delete("asha", by="admin-1")
+
+    assert {account.username for account in found if account} == {"asha"}
+    assert (asked, asked_for_nobody) == (1, 1)
+    assert nobody == [None, None]
+    assert changed is not None
+    assert changed.role is Persona.REVIEWER
+    assert store.find("asha") is None
+
+
+def test_every_store_in_a_process_sees_what_another_changed(store: AccountStore, db_engine: Engine) -> None:
+    _signed_up(store)
+    other = AccountStore(db_engine)
+    before = other.find("asha")
+
+    store.change("asha", AccountChange(active=False), by="admin-1")
+    after = other.find("asha")
+
+    assert before is not None
+    assert after is not None
+    assert (before.active, after.active) == (True, False)
+
+
+def test_a_change_made_by_another_process_is_seen_once_what_is_known_is_old(store: AccountStore, db_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    _signed_up(store)
+    store.find("asha")
+    with db_engine.begin() as connection:  # the command line, say
+        connection.execute(update(users).where(users.c.username == "asha").values(active=False))
+
+    kept = store.find("asha")
+    monkeypatch.setattr(account_store, "KNOWN_SECONDS", -1.0)  # time passes
+    seen = store.find("asha")
+
+    assert kept is not None
+    assert seen is not None
+    assert (kept.active, seen.active) == (True, False)
 
 
 def test_account_events_cannot_be_rewritten(store: AccountStore, db_engine: Engine) -> None:

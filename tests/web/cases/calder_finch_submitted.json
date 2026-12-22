@@ -10,7 +10,8 @@
         "risk_tier": "medium",
         "assignee": "analyst-1",
         "created_by": "analyst-1",
-        "created_at": "2026-12-18T12:22:46.764645Z"
+        "created_as": "analyst",
+        "created_at": "2026-12-22T11:45:56.917165Z"
       },
       "document_paths": [],
       "registry": {
@@ -84,7 +85,7 @@
             "companies_house:99000105:profile"
           ]
         },
-        "last_refreshed": "2026-12-18T12:22:47.079818Z"
+        "last_refreshed": "2026-12-22T11:45:57.068122Z"
       },
       "officers": [
         {
@@ -376,7 +377,7 @@
         {
           "question_id": "legal_form",
           "status": "auto_filled",
-          "value": "ltd",
+          "value": "Private limited company",
           "source": "companies_house",
           "evidence_ids": [
             "companies_house:99000105:profile"
@@ -578,8 +579,8 @@
       "report": {
         "request_id": "KYB-01",
         "version": 1,
-        "generated_at": "2026-12-18T12:22:47.160337Z",
-        "summary": "Calder & Finch Payments Ltd: the rules engine suggests a medium risk tier with 1 risk flag. Not available: screening adjudication: no reasoning model answered; candidates left for review; sanctions lists not searched (not downloaded): ofac_sdn, un_consolidated, opensanctions_sanctions; nature of business: no extraction model answered. This report was assembled from the case facts without a language model.",
+        "generated_at": "2026-12-22T11:45:57.178111Z",
+        "summary": "Calder & Finch Payments Ltd (number 99000105) is a private limited company, incorporated on 3 October 2017. Its registry status is active. The rules suggest a medium risk tier: 1 open flag. First to look at: Overdue at the registry: accounts (due 2026-06-30). It is owned by Morag Calder (50-75%), Samuel Finch (25-50%). Screening found no sanctions or PEP match that needs review. Its accounts to 30 September 2024 show equity of £144,400. 4 checks were not completed; the report lists them.",
         "sections": [
           {
             "title": "Identity and registration",
@@ -596,13 +597,13 @@
             "title": "Ownership and control",
             "claims": [
               {
-                "text": "Morag Calder holds 50-75% (ubo).",
+                "text": "Morag Calder holds 50-75% (beneficial owner).",
                 "evidence_ids": [
                   "companies_house:99000105:owners"
                 ]
               },
               {
-                "text": "Samuel Finch holds 25-50% (ubo).",
+                "text": "Samuel Finch holds 25-50% (beneficial owner).",
                 "evidence_ids": [
                   "companies_house:99000105:owners"
                 ]
@@ -613,7 +614,7 @@
             "title": "Screening and adverse media",
             "claims": [
               {
-                "text": "Sanctions and PEP screening: Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: synthetic; 0 candidate matches.",
+                "text": "Sanctions and PEP screening: Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: Demo list; 0 candidate matches.",
                 "evidence_ids": [
                   "sanctions:screening:KYB-01"
                 ]
@@ -668,8 +669,10 @@
         "risk_level": "low",
         "override_reason": "Accounts filed since; confirmed with the registry",
         "decided_by": "reviewer-1",
-        "decided_at": "2026-12-18T12:22:47.261771Z",
-        "second_reviewer": null
+        "decided_as": "reviewer",
+        "decided_at": "2026-12-22T11:45:57.223508Z",
+        "second_reviewer": null,
+        "signed_off_as": "reviewer"
       },
       "returned_reviews": [],
       "evidence": [
@@ -679,7 +682,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/profile",
           "excerpt": "Calder & Finch Payments Ltd (99000105), active, incorporated 2017-10-03; registered office 21 Rose Street, EH2 2PR; activity codes 66190; accounts overdue: True, next due 2026-06-30; confirmation statement overdue: False",
-          "retrieved_at": "2026-12-18T12:22:47.044176Z"
+          "retrieved_at": "2026-12-22T11:45:57.035804Z"
         },
         {
           "evidence_id": "companies_house:99000105:officers",
@@ -687,7 +690,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/officers",
           "excerpt": "CALDER, Morag (director); FINCH, Samuel (director)",
-          "retrieved_at": "2026-12-18T12:22:47.064391Z"
+          "retrieved_at": "2026-12-22T11:45:57.054466Z"
         },
         {
           "evidence_id": "fca:search:calder-and-finch-payments",
@@ -695,7 +698,7 @@
           "source": "fca",
           "locator": "fca/search/calder-and-finch-payments",
           "excerpt": "No firm on the FCA register matches Calder & Finch Payments Ltd (99000105)",
-          "retrieved_at": "2026-12-18T12:22:47.070108Z"
+          "retrieved_at": "2026-12-22T11:45:57.058588Z"
         },
         {
           "evidence_id": "gleif:99000105",
@@ -703,7 +706,7 @@
           "source": "gleif",
           "locator": "gleif/99000105",
           "excerpt": "No LEI is registered with GLEIF for company number 99000105",
-          "retrieved_at": "2026-12-18T12:22:47.079798Z"
+          "retrieved_at": "2026-12-22T11:45:57.068096Z"
         },
         {
           "evidence_id": "companies_house:99000105:owners",
@@ -711,15 +714,15 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/owners",
           "excerpt": "Morag Calder holds 50-75% of Calder & Finch Payments Ltd; Samuel Finch holds 25-50% of Calder & Finch Payments Ltd",
-          "retrieved_at": "2026-12-18T12:22:47.108250Z"
+          "retrieved_at": "2026-12-22T11:45:57.109670Z"
         },
         {
           "evidence_id": "sanctions:screening:KYB-01",
           "request_id": "KYB-01",
           "source": "sanctions",
           "locator": "sanctions/screening/KYB-01",
-          "excerpt": "Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: synthetic; 0 candidate matches",
-          "retrieved_at": "2026-12-18T12:22:47.126331Z"
+          "excerpt": "Screened 3 of 3 parties: Calder & Finch Payments Ltd, Morag Calder, Samuel Finch; lists searched: Demo list; 0 candidate matches",
+          "retrieved_at": "2026-12-22T11:45:57.135860Z"
         },
         {
           "evidence_id": "news:search:calder-and-finch-payments",
@@ -727,7 +730,7 @@
           "source": "news",
           "locator": "news/search/calder-and-finch-payments",
           "excerpt": "News search for 'Calder & Finch Payments Ltd': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:47.128149Z"
+          "retrieved_at": "2026-12-22T11:45:57.139186Z"
         },
         {
           "evidence_id": "news:search:morag-calder",
@@ -735,7 +738,7 @@
           "source": "news",
           "locator": "news/search/morag-calder",
           "excerpt": "News search for 'Morag Calder': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:47.129017Z"
+          "retrieved_at": "2026-12-22T11:45:57.140318Z"
         },
         {
           "evidence_id": "news:search:samuel-finch",
@@ -743,7 +746,7 @@
           "source": "news",
           "locator": "news/search/samuel-finch",
           "excerpt": "News search for 'Samuel Finch': 0 articles",
-          "retrieved_at": "2026-12-18T12:22:47.129844Z"
+          "retrieved_at": "2026-12-22T11:45:57.141154Z"
         },
         {
           "evidence_id": "companies_house:99000105:OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
@@ -751,7 +754,7 @@
           "source": "companies_house",
           "locator": "companies_house/99000105/OuG8etA5nAmKBrnw9Q7zrXbXUkZ",
           "excerpt": "Filed accounts covering periods ending 2023-09-30, 2024-09-30",
-          "retrieved_at": "2026-12-18T12:22:47.148060Z"
+          "retrieved_at": "2026-12-22T11:45:57.161816Z"
         }
       ],
       "unavailable": [
@@ -768,23 +771,23 @@
   },
   "audit": [
     {
-      "event_id": "703b15e1ca1846a786d1456fffc340a4",
+      "event_id": "bc88bbdda6a34fe2a1762ff9aec7caf4",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:46.764722Z",
+      "at": "2026-12-22T11:45:56.917269Z",
       "action": "request_created",
       "target": null,
       "old_value": null,
-      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Calder & Finch Payments Ltd\",\"company_number\":\"99000105\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_at\":\"2026-12-18T12:22:46.764645Z\"}",
+      "new_value": "{\"request_id\":\"KYB-01\",\"customer_name\":\"Calder & Finch Payments Ltd\",\"company_number\":\"99000105\",\"jurisdiction\":\"GB\",\"status\":\"draft\",\"risk_tier\":null,\"assignee\":\"analyst-1\",\"created_by\":\"analyst-1\",\"created_as\":\"analyst\",\"created_at\":\"2026-12-22T11:45:56.917165Z\"}",
       "reason": null
     },
     {
-      "event_id": "debd496494e244bc9b53d7fff7332e5e",
+      "event_id": "009a66e4bb0b498b90ea6a785519b189",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:46.806953Z",
+      "at": "2026-12-22T11:45:57.009959Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "draft",
@@ -792,11 +795,11 @@
       "reason": null
     },
     {
-      "event_id": "59208bf7e7e34328b51a370814e2d293",
+      "event_id": "e7fd889137de4d1b90294e7e3cf8a05b",
       "request_id": "KYB-01",
       "user_id": "analyst-1",
       "persona": "analyst",
-      "at": "2026-12-18T12:22:47.161949Z",
+      "at": "2026-12-22T11:45:57.180971Z",
       "action": "status_changed",
       "target": "status",
       "old_value": "agents_running",
@@ -804,11 +807,23 @@
       "reason": null
     },
     {
-      "event_id": "b21caaa2a4ff432dadc93a28974adec5",
+      "event_id": "4846fb3e25854934a639352e0a7444a8",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:57.201105Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.2, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 10, \"tools\": [\"lookup_company\", \"get_officers\", \"search_fca_firm\", \"gleif_parents\", \"ownership_paths\", \"screen_name\", \"screen_name\", \"screen_name\", \"get_financials\", \"search_policy\"], \"steps\": {\"intake\": 0.01, \"entity_resolver\": 0.06, \"document_agent\": -0.0, \"registry_verifier\": -0.0, \"ownership_investigator\": 0.04, \"screening_agent\": 0.02, \"adverse_media_agent\": 0.01, \"financials_agent\": 0.02, \"questionnaire_filler\": 0.0, \"risk_officer\": 0.01, \"report_writer\": 0.01, \"critic\": 0.0}}",
+      "reason": null
+    },
+    {
+      "event_id": "223acf8ee53449f7b870d70914b4f205",
       "request_id": "KYB-01",
       "user_id": "reviewer-1",
       "persona": "reviewer",
-      "at": "2026-12-18T12:22:47.263344Z",
+      "at": "2026-12-22T11:45:57.225330Z",
       "action": "risk_level_overridden",
       "target": "risk_level",
       "old_value": "medium",
@@ -816,16 +831,28 @@
       "reason": "Accounts filed since; confirmed with the registry"
     },
     {
-      "event_id": "9cd61c2d70ca4720878e7b52df377f8b",
+      "event_id": "adf825846700435b91e45e3c79fe6764",
       "request_id": "KYB-01",
       "user_id": "reviewer-1",
       "persona": "reviewer",
-      "at": "2026-12-18T12:22:47.271188Z",
+      "at": "2026-12-22T11:45:57.227091Z",
       "action": "decision_submitted",
       "target": "status",
       "old_value": "ready_for_review",
       "new_value": "submitted (approve)",
       "reason": "Accounts filed since; confirmed with the registry"
+    },
+    {
+      "event_id": "1b7259843c2046efbe79c3156b4bb9e0",
+      "request_id": "KYB-01",
+      "user_id": "agents",
+      "persona": "analyst",
+      "at": "2026-12-22T11:45:57.230796Z",
+      "action": "run_usage",
+      "target": null,
+      "old_value": null,
+      "new_value": "{\"seconds\": 0.01, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"calls_without_token_counts\": 0, \"cost_usd\": 0.0, \"calls_without_cost\": 0, \"tool_calls\": 0, \"tools\": [], \"steps\": {\"human_review\": 0.01, \"decision\": 0.0}}",
+      "reason": null
     }
   ]
 }

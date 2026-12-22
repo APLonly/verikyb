@@ -1,14 +1,14 @@
-{# The chat beside a tab: this tab's thread, three suggested questions, and a question box. `chat`
-   is a ChatPanel, or none when the chat cannot be reached. A question without an answer in the
-   thread (the page moved on while it was answered) gets its streaming bubble back. #}
+{# The chat beside a tab: this tab's thread, three suggested questions for whoever is signed in, and a
+   question box. `chat` is a ChatPanel, or none when the chat cannot be reached. A question without an
+   answer in the thread (the page moved on while it was answered) gets its streaming bubble back. #}
 <section class="card mb-4" aria-labelledby="chat-title">
   <div class="card-body">
-    <h2 id="chat-title" class="h5">Ask about this customer</h2>
+    <h2 id="chat-title" class="section-title">Ask about this customer</h2>
     {% if chat is none %}
       <p class="small text-body-secondary mb-0">The chat is unavailable right now. The tab's content is up to date; try the chat again shortly.</p>
     {% else %}
       {% set ask_url = url_for("chat.ask", workspace=chat.workspace, request_id=chat.request_id, tab=chat.tab) %}
-      <p class="small text-body-secondary">Answers come only from the evidence this tab shows, with the IDs they rest on. The assistant does not recommend decisions.</p>
+      <p class="small text-body-secondary">Answers rest on this case's evidence and show it. The assistant does not recommend decisions.</p>
       {# A log: each message is read out once, when it is added whole. The answer streaming in is
          aria-busy (chat/_pending.html), so it is read when it is stored, not piece by piece. #}
       <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
@@ -20,9 +20,9 @@
           {% endif %}
         {% endfor %}
       </div>
-      <div class="d-flex flex-wrap gap-1 my-2" role="group" aria-label="Suggested questions">
+      <div class="d-flex flex-wrap gap-2 my-3" role="group" aria-label="Suggested questions">
         {% for question in chat.suggestions %}
-          <button type="button" class="btn btn-sm btn-outline-secondary text-start" hx-post="{{ ask_url }}"
+          <button type="button" class="btn btn-sm btn-outline-secondary chat-suggestion" hx-post="{{ ask_url }}"
                   hx-vals='{{ {"question": question} | tojson }}' hx-target="#chat-log" hx-swap="beforeend">{{ question }}</button>
         {% endfor %}
       </div>
@@ -30,8 +30,8 @@
       <form class="d-flex gap-2" hx-post="{{ ask_url }}" hx-target="#chat-log" hx-swap="beforeend"
             hx-on::after-request="if (event.detail.xhr.getResponseHeader('X-Asked') === 'yes') this.reset()">
         <label class="visually-hidden" for="chat-question">Your question</label>
-        <input class="form-control" id="chat-question" name="question" required maxlength="1000" placeholder="Ask a question">
-        <button type="submit" class="btn btn-primary">Ask</button>
+        <input class="form-control" id="chat-question" name="question" required maxlength="1000" placeholder="Ask a question" autocomplete="off">
+        <button type="submit" class="btn btn-primary" data-busy="Asking…">Ask</button>
       </form>
       <noscript><p class="small text-body-secondary mt-2 mb-0">The chat needs JavaScript.</p></noscript>
     {% endif %}

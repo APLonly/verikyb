@@ -1,0 +1,159 @@
+{
+  "url": "https://register.fca.org.uk/services/V0.1/Search?q=EXL+LTD&type=firm",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "recorded_at": "2026-12-22T09:39:33.225647Z",
+  "synthetic": false,
+  "body": {
+    "Status": "FSR-API-04-01-00",
+    "ResultInfo": {
+      "Next": "https://register.fca.org.uk/services/V0.1/Search?q=EXL LTD&type=firm&pgnp=2",
+      "page": "1",
+      "per_page": "20",
+      "total_count": "46"
+    },
+    "Message": "Ok. Search successful",
+    "Data": [
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/832993",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "832993",
+        "Type of business or Individual": "Firm",
+        "Name": "Amy Carroll (Postcode: CO16 7HF)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/833255",
+        "Status": "Appointed representative",
+        "Reference Number": "833255",
+        "Type of business or Individual": "Firm",
+        "Name": "Funeral Partners Limited (Postcode: GU21 6LR)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/838489",
+        "Status": "Authorised",
+        "Reference Number": "838489",
+        "Type of business or Individual": "Firm",
+        "Name": "Apollo Claims Ltd (Postcode: M8 8EL)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/840152",
+        "Status": "Appointed representative - introducer",
+        "Reference Number": "840152",
+        "Type of business or Individual": "Firm",
+        "Name": "Revive Dental Care Limited (Postcode: M30 9LY)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/956826",
+        "Status": "Appointed representative",
+        "Reference Number": "956826",
+        "Type of business or Individual": "Firm",
+        "Name": "DENTAL BEAUTY BEXLEYHEATH LTD (Postcode: DA7 4RX)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/966786",
+        "Status": "Appointed representative",
+        "Reference Number": "966786",
+        "Type of business or Individual": "Firm",
+        "Name": "Zental (Bexleyheath) Ltd (Postcode: DA6 7DU)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/972758",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "972758",
+        "Type of business or Individual": "Firm",
+        "Name": "EXLEY SMITH ELECTRICAL LIMITED (Postcode: YO11 2YH)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/975247",
+        "Status": "Authorised",
+        "Reference Number": "975247",
+        "Type of business or Individual": "Firm",
+        "Name": "EXLService (UK) Limited (Postcode: AL5 4EE)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/183726",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "183726",
+        "Type of business or Individual": "Firm",
+        "Name": "Group Financial Advisors (Postcode: TW3 2JG)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/193124",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "193124",
+        "Type of business or Individual": "Firm",
+        "Name": "Exley Oldroyd Financial Partnership (Postcode: WF5 9AR)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/201843",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "201843",
+        "Type of business or Individual": "Firm",
+        "Name": "Age Concern Bexley Trading Ltd (Postcode: DA14 6BY)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/216030",
+        "Status": "Appointed representative",
+        "Reference Number": "216030",
+        "Type of business or Individual": "Firm",
+        "Name": "Exley Financial Planning Ltd (Postcode: NP7 9AX)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/213921",
+        "Status": "Authorised",
+        "Reference Number": "213921",
+        "Type of business or Individual": "Firm",
+        "Name": "Greenwich & Bexley Credit Union Limited (Postcode: SE18 6HQ)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/216521",
+        "Status": "No longer registered as an Appointed Representative",
+        "Reference Number": "216521",
+        "Type of business or Individual": "Firm",
+        "Name": "Tony Exley (Postcode: LN6 7AS)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/309424",
+        "Status": "Authorised",
+        "Reference Number": "309424",
+        "Type of business or Individual": "Firm",
+        "Name": "Lookers Motor Group Limited (Postcode: ST4 4GU)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/309041",
+        "Status": "Authorised",
+        "Reference Number": "309041",
+        "Type of business or Individual": "Firm",
+        "Name": "COVERSURE INSURANCE SERVICES LIMITED (Postcode: PE29 6SR)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/310503",
+        "Status": "Authorised",
+        "Reference Number": "310503",
+        "Type of business or Individual": "Firm",
+        "Name": "MARSHALL MOTOR GROUP LIMITED (Postcode: MK10 0BN)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/306510",
+        "Status": "No longer authorised",
+        "Reference Number": "306510",
+        "Type of business or Individual": "Firm",
+        "Name": "S G Smith (Motors) Crown Point Limited (Postcode: SE19 3HD)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/306574",
+        "Status": "No longer authorised",
+        "Reference Number": "306574",
+        "Type of business or Individual": "Firm",
+        "Name": "S G Smith (Motors) Beckenham Limited (Postcode: BR3 3PT)"
+      },
+      {
+        "URL": "https://register.fca.org.uk/services/V0.1/Firm/415268",
+        "Status": "Appointed representative",
+        "Reference Number": "415268",
+        "Type of business or Individual": "Firm",
+        "Name": "exl Service.com (India) Private Limited (Postcode: 411013)"
+      }
+    ]
+  }
+}

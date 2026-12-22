@@ -114,6 +114,7 @@ llm_calls = Table(
     Column("provider_cost_usd", Numeric(14, 6)),
     Column("streamed", Boolean, nullable=False),
     Column("seconds", Float, nullable=False),
+    Column("error", Text),  # why no model answered: such a call cost nothing
     Index("llm_calls_by_time", "at"),
     Index("llm_calls_by_user", "user_id", "at"),
     Index("llm_calls_by_request", "request_id"),
@@ -174,6 +175,8 @@ request_summaries = Table(
     Column("open_flags", Integer, nullable=False),
     Column("failed_step", String(64)),
     Column("updated_at", DateTime(timezone=True), nullable=False),
+    Column("request", JSONB),  # the request as it is now; empty while a run is changing it
+    Column("portfolio", JSONB),  # what the portfolio measures compare (finance/concentration.py)
     Index("request_summaries_by_created", "created_at"),
 )
 

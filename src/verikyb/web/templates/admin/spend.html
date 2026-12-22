@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf_field, label %}
+{% from "_macros.html" import chart as draw, csrf_field, label %}
 
 {% block title %}Spend · Admin · VeriKYB{% endblock %}
 
@@ -15,8 +15,8 @@
 {% macro unpriced(totals) %}{% if totals.unpriced_calls %} <span class="badge text-bg-warning" title="These calls have no price, so the cost shown is less than the real one">+ {{ totals.unpriced_calls }} unpriced</span>{% endif %}{% endmacro %}
 
 {% macro breakdown(title, rows, table_id, key_label) %}
-  <section class="col-lg-6" aria-labelledby="{{ table_id }}-title">
-    <h2 class="h6" id="{{ table_id }}-title">{{ title }}</h2>
+  <section class="col-lg-6" aria-labelledby="{{ table_id }}-title"><div class="card h-100"><div class="card-body">
+    <h2 class="section-title" id="{{ table_id }}-title">{{ title }}</h2>
     <div class="table-responsive">
       <table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
         <thead><tr><th scope="col">{{ key_label }}</th><th scope="col" class="text-end">Calls</th><th scope="col" class="text-end">Tokens in / out</th><th scope="col" class="text-end">Cost</th></tr></thead>
@@ -29,12 +29,53 @@
         </tbody>
       </table>
     </div>
-  </section>
+  </div></div></section>
 {% endmacro %}
 
 {% block content %}
 <h1 class="h3">Admin console</h1>
 {% set section = "spend" %}{% include "admin/_nav.html" %}
+
+{# Whether the models answer comes first: when none does, nothing is spent, and this says why. Before the
+   first call since the service started, the ledger says it: by the last call, if that one failed. #}
+{% set problem = models.problem or (report.last_failure.error if models.working is none and report.last_failure and not report.last_failure.answered_since else none) %}
+<section class="panel" aria-labelledby="models-title">
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+    <div>
+      <h2 class="section-title" id="models-title">Language models
+        {% if models.working %}<span class="badge text-bg-success">Working</span>
+        {% elif problem %}<span class="badge text-bg-danger">Not answering</span>
+        {% else %}<span class="badge text-bg-light">Not used yet</span>{% endif %}</h2>
+      {% if models.working %}
+        <p class="mb-0">The last call was answered{% if models.at %}, {{ models.at | utc("%d %b %H:%M") }} UTC{% endif %}.</p>
+      {% elif problem %}
+        <p class="mb-1">{{ problem[:1] | upper }}{{ problem[1:] }}. A call nobody answers costs nothing, so it adds nothing to the spend below.</p>
+        <p class="mb-0 small text-body-secondary">Until this is fixed, the agents and the chat work from the case facts alone. Check the key and the account with the model provider (MESH_API_KEY in the server's settings), then test.</p>
+      {% else %}
+        <p class="mb-0">No model has been called since the service started.</p>
+      {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('admin.check_models') }}">
+      {{ csrf_field() }}
+      <button class="btn btn-outline-primary" type="submit" data-busy="Testing…">Test the connection</button>
+    </form>
+  </div>
+  {% if checks %}
+    <table class="table table-sm mt-3" aria-labelledby="models-title">
+      <thead><tr><th scope="col">Used for</th><th scope="col">Result</th><th scope="col" class="text-end">Seconds</th></tr></thead>
+      <tbody>
+        {% for check in checks %}
+          <tr><td>{{ label(check.task) }}</td><td>{% if check.problem %}<span class="badge text-bg-danger">No answer</span> {{ check.problem }}{% else %}<span class="badge text-bg-success">Answered</span> {{ check.model }}{% endif %}</td><td class="text-end">{{ check.seconds }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% elif checks is not none %}
+    <p class="small mt-3 mb-0">The service was started without its language models, so there is nothing to test.</p>
+  {% endif %}
+  {% if report.failed_calls %}
+    <p class="small text-body-secondary mt-3 mb-0">{{ "{:,}".format(report.failed_calls) }} call{{ "" if report.failed_calls == 1 else "s" }} went unanswered in the last {{ report.days }} days, the latest on {{ report.last_failure.at | utc("%d %b at %H:%M") }} UTC.</p>
+  {% endif %}
+</section>
 
 <form class="d-flex align-items-end gap-2 mb-3" method="get" action="{{ url_for('admin.spend') }}" aria-label="Choose the period">
   <div>
@@ -49,10 +90,10 @@
 <div class="row g-3 mb-3">
   {% for name, totals in (("Today (UTC)", report.today), ("This month", report.this_month), ("The last " ~ report.days ~ " days", report.period)) %}
     <section class="col-md-4" aria-label="{{ name }}">
-      <div class="card h-100"><div class="card-body">
-        <p class="text-body-secondary small mb-1">{{ name }}</p>
-        <p class="fs-3 mb-1">{{ usd(totals.cost_usd) }}{{ unpriced(totals) }}</p>
-        <p class="small mb-0">{{ "{:,}".format(totals.calls) }} model call{{ "" if totals.calls == 1 else "s" }}, {{ "{:,}".format(totals.input_tokens + totals.output_tokens) }} tokens</p>
+      <div class="card h-100"><div class="stat">
+        <p class="stat-label">{{ name }}</p>
+        <p class="stat-value tabular mb-0">{{ usd(totals.cost_usd) }}{{ unpriced(totals) }}</p>
+        <p class="stat-note">{{ "{:,}".format(totals.calls) }} model call{{ "" if totals.calls == 1 else "s" }}, {{ "{:,}".format(totals.input_tokens + totals.output_tokens) }} tokens</p>
       </div></div>
     </section>
   {% endfor %}
@@ -67,10 +108,15 @@
 <p class="small text-body-secondary">Costs are the provider's own figure when it gives one, otherwise each call's tokens at the price below
   in force on its day. The provider's bill is the final word.</p>
 
-<section class="mb-4" aria-labelledby="by-day-title">
-  <h2 class="h5" id="by-day-title">By day</h2>
-  <canvas class="mb-2" role="img" aria-label="Model cost by day in US dollars, oldest first. The table below has the same numbers." aria-describedby="by-day-table"
-          data-kind="spend" data-chart='{{ chart | tojson }}'></canvas>
+<section class="panel" aria-labelledby="by-day-title">
+  <h2 class="section-title" id="by-day-title">By day</h2>
+  {% if report.period.cost_usd %}
+  {{ draw("spend", chart, "Model cost by day in US dollars, oldest first.", "by-day-table") }}
+  {% elif report.period.unpriced_calls %}
+  <p class="text-body-secondary">The models called in this period have no price yet, so there is no cost to draw. Set their prices below.</p>
+  {% else %}
+  <p class="text-body-secondary">Nothing was spent in this period.</p>
+  {% endif %}
   <details>
     <summary>The numbers, day by day</summary>
     <div class="table-responsive">
@@ -87,21 +133,21 @@
   </details>
 </section>
 
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-3">
   {{ breakdown("By model", report.by_model, "by-model", "Model") }}
   {{ breakdown("By user", report.by_user, "by-user", "User") }}
   {{ breakdown("The costliest requests", report.by_request, "by-request", "Request") }}
   {{ breakdown("By purpose", report.by_purpose, "by-purpose", "Purpose") }}
 </div>
 
-<section aria-labelledby="prices-title">
-  <h2 class="h5" id="prices-title">Prices</h2>
+<section class="panel" aria-labelledby="prices-title">
+  <h2 class="section-title" id="prices-title">Prices</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="prices-title">
       <thead><tr><th scope="col">Model</th><th scope="col" class="text-end">Input, per million tokens</th><th scope="col" class="text-end">Output, per million tokens</th><th scope="col">From</th><th scope="col">Set by</th></tr></thead>
       <tbody>
         {% for price in report.prices %}
-          <tr><td>{{ price.model }}</td><td class="text-end">${{ "{:,.4f}".format(price.input_usd_per_million) }}</td><td class="text-end">${{ "{:,.4f}".format(price.output_usd_per_million) }}</td><td>{{ price.effective_from.strftime("%d %b %Y") }}</td><td>{{ price.set_by }}</td></tr>
+          <tr><td>{{ price.model }}</td><td class="text-end">${{ "{:,.4f}".format(price.input_usd_per_million) }}</td><td class="text-end">${{ "{:,.4f}".format(price.output_usd_per_million) }}</td><td>{{ price.effective_from | utc("%d %b %Y") }}</td><td>{{ price.set_by }}</td></tr>
         {% else %}
           <tr><td colspan="5" class="text-body-secondary">No prices set yet.</td></tr>
         {% endfor %}

@@ -2,8 +2,9 @@
 
 The reasoning model writes from a fenced fact sheet in which every fact carries its evidence ID,
 and must cite those IDs; the critic then removes anything it cannot back. Without a model, the
-report is assembled from the facts in code, so a request is never left without one. Either way,
-checks that could not run or were withheld are named in the summary: a gap is never silence.
+report is assembled from the facts in code (wording.py), so a request is never left without one.
+Either way the summary says when checks could not run, and the report lists them: a gap is never
+silence.
 """
 
 from datetime import UTC, datetime
@@ -17,8 +18,9 @@ from verikyb.guardrails.injection import as_data
 from verikyb.llm.gateway import LLMUnavailableError, ModelTask
 from verikyb.llm.prompts import prompt_messages
 from verikyb.llm.structured import complete_structured
-from verikyb.models import FIGURES, CitedFigure, Claim, DomainModel, Evidence, Insight, InsightKind, Report, ReportSection, Source
+from verikyb.models import FIGURES, CitedFigure, Claim, DomainModel, Evidence, Insight, InsightKind, Report, ReportSection, Source, most_severe_first
 from verikyb.resolution.matcher import display_name
+from verikyb.wording import HOLDING_STATUS, LISTS, case_summary, plain_note, registry_status, share_held
 
 SECTIONS = ("Identity and registration", "Ownership and control", "Screening and adverse media", "Financials", "Risk assessment")
 FINANCIAL_PERIODS = 3
@@ -43,8 +45,8 @@ async def run(case: CaseState, deps: Deps) -> dict[str, Any]:
         messages = prompt_messages("report", as_data("case facts", as_json(facts(case))))
         draft = await complete_structured(deps.llm, ModelTask.REASONING, messages, ReportDraft)
     except LLMUnavailableError as error:
-        draft = _from_facts(case)
         unavailable.append(f"report writer: {error}; report assembled from the facts")
+        draft = _from_facts(case.model_copy(update={"unavailable": [*case.unavailable, *unavailable]}))  # the summary counts this gap too
     report = Report(
         request_id=case.request.request_id,
         version=case.report.version + 1 if case.report else 1,
@@ -75,23 +77,16 @@ def facts(case: CaseState) -> dict[str, Any]:
         "ratios": [r.model_dump(mode="json") for r in case.ratios],
         "document_issues": [i.model_dump(mode="json") for i in case.document_issues],
         "risk_flags": [f.model_dump(mode="json") for f in case.flags],
-        "not_available": case.unavailable,
+        "not_available": [plain_note(note) for note in case.unavailable],
         "withheld": case.withheld,
     }
 
 
 def _from_facts(case: CaseState) -> ReportDraft:
     """The report without a model: the same sections, each claim citing its evidence."""
-    claims = (_identity(case), _ownership(case), _screening(case), _financials(case), [Claim(text=f"{f.severity.upper()}: {f.title}.", evidence_ids=f.evidence_ids) for f in case.flags])
+    claims = (_identity(case), _ownership(case), _screening(case), _financials(case), [Claim(text=f"{f.severity.upper()}: {f.title}.", evidence_ids=f.evidence_ids) for f in most_severe_first(case.flags)])
     sections = [ReportSection(title=title, claims=found) for title, found in zip(SECTIONS, claims, strict=True) if found]
-    name = case.registry.name if case.registry else case.request.customer_name
-    summary = f"{name}: the rules engine suggests a {case.request.risk_tier or 'pending'} risk tier with {len(case.flags)} risk flag{'' if len(case.flags) == 1 else 's'}."
-    if case.unavailable:
-        summary += f" Not available: {'; '.join(case.unavailable)}."
-    if case.withheld:
-        summary += f" Withheld: {'; '.join(case.withheld)}."
-    summary += " This report was assembled from the case facts without a language model."
-    return ReportDraft(summary=summary, sections=sections)
+    return ReportDraft(summary=case_summary(case), sections=sections)
 
 
 def _identity(case: CaseState) -> list[Claim]:
@@ -101,7 +96,7 @@ def _identity(case: CaseState) -> list[Claim]:
     profile = registry_record_id(case.request.jurisdiction, registry.number, "profile")
     sources = customer.field_sources if customer else {}
     incorporated = f", incorporated {registry.incorporated_on}" if registry.incorporated_on else ""
-    claims = [Claim(text=f"{registry.name} is registered under number {registry.number}{incorporated}, status {registry.status}.", evidence_ids=sources.get("legal_name") or [profile])]
+    claims = [Claim(text=f"{registry.name} is registered under number {registry.number}{incorporated}, status {registry_status(registry.status)}.", evidence_ids=sources.get("legal_name") or [profile])]
     if customer and customer.frn:
         claims.append(Claim(text=f"FCA register: FRN {customer.frn}, {customer.fca_status or 'status not recorded'}.", evidence_ids=sources.get("frn", [])))
     return claims
@@ -112,7 +107,7 @@ def _ownership(case: CaseState) -> list[Claim]:
     if analysis is None:
         return []
     every = _edge_ids(analysis)
-    claims = [Claim(text=f"{h.name} holds {h.min_pct:g}-{h.max_pct:g}% ({h.status.replace('_', ' ')}).", evidence_ids=_holding_ids(analysis, h) or every) for h in analysis.holdings]
+    claims = [Claim(text=f"{h.name} holds {share_held(h)} ({HOLDING_STATUS[h.status]}).", evidence_ids=_holding_ids(analysis, h) or every) for h in analysis.holdings]
     claims += [Claim(text=f"Circular ownership: {' -> '.join(cycle)}.", evidence_ids=every) for cycle in analysis.cycles]
     return claims
 
@@ -122,7 +117,7 @@ def _screening(case: CaseState) -> list[Claim]:
     # search that missed lists.
     summary_id = screening_summary_id(case.request.request_id)
     claims = [Claim(text=f"Sanctions and PEP screening: {e.excerpt}.", evidence_ids=[summary_id]) for e in case.evidence if e.evidence_id == summary_id]
-    claims += [Claim(text=f"{h.screened_name} ({h.party_role}) against {h.matched_name} on {h.list_name}: {h.adjudication.replace('_', ' ')}.", evidence_ids=h.evidence_ids) for h in case.screening_hits]
+    claims += [Claim(text=f"{h.screened_name} ({h.party_role}) against {h.matched_name} on {LISTS[h.list_name]}: {h.adjudication.replace('_', ' ')}.", evidence_ids=h.evidence_ids) for h in case.screening_hits]
     reported = [m for m in case.media if m.adverse is not False]
     claims += [Claim(text=f"{'Adverse' if m.adverse else 'Unassessed'} news about {m.subject}: {m.title} ({m.outlet}).", evidence_ids=m.evidence_ids) for m in reported]
     news = [e.evidence_id for e in _searches(case) if e.source is Source.NEWS]

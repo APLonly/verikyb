@@ -5,11 +5,10 @@
 {% set kyb = detail.case.request %}
 {% set decision = detail.case.decision %}
 {% set waiting = detail.waiting_for %}
-{% set persona = current_user.persona %}
 {% set open_flags = detail.case.flags | selectattr("status", "equalto", "open") | list %}
 <section class="card mb-4" aria-labelledby="decision-title">
   <div class="card-body">
-    <h2 id="decision-title" class="h5">Decision</h2>
+    <h2 id="decision-title" class="section-title">Decision</h2>
 
     {% if detail.running %}
       <p class="small text-body-secondary mb-0" id="panel-state">The agents are working; the decision opens when they finish.</p>
@@ -23,7 +22,7 @@
 
     {% elif detail.failed %}
       <p class="small text-danger" id="panel-state">The run stopped at {{ detail.failed.step | replace("_", " ") }}: {{ detail.failed.error }}</p>
-      {% if persona == "analyst" %}
+      {% if current_user.can_prepare %}
         <form method="post" action="{{ url_for('.retry', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}">
           <button type="submit" class="btn btn-outline-primary w-100">Run again from there</button>
@@ -41,7 +40,7 @@
       {% if waiting.error %}
         <p class="small alert alert-danger py-1" role="alert">The last decision was refused: {{ waiting.error }}</p>
       {% endif %}
-      {% if persona == "reviewer" %}
+      {% if current_user.can_review %}
         <form method="post" action="{{ url_for('.decide', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}">
           <fieldset class="mb-3">
@@ -62,7 +61,7 @@
           <p id="risk-help" class="form-text">The rules suggest {{ waiting.suggested_risk_level }}. Approving at high risk needs a second, different reviewer.</p>
           <label class="form-label" for="override_reason">Reason, if you change the risk level</label>
           <textarea class="form-control mb-3" id="override_reason" name="override_reason" rows="2" maxlength="2000"></textarea>
-          <button type="submit" class="btn btn-primary w-100">Record the decision</button>
+          <button type="submit" class="btn btn-primary w-100" data-busy="Recording…">Record the decision</button>
         </form>
         {% if open_flags %}
           <details class="mt-3">
@@ -73,7 +72,7 @@
                 <label class="form-label small mb-1" for="clear-{{ flag.flag_id }}">{{ risk_badge(flag.severity) }} {{ flag.title }}</label>
                 <div class="input-group input-group-sm">
                   <input class="form-control" id="clear-{{ flag.flag_id }}" name="reason" required maxlength="2000" placeholder="Why it does not apply">
-                  <button type="submit" class="btn btn-outline-secondary">Clear</button>
+                  <button type="submit" class="btn btn-outline-secondary" data-busy="Clearing…">Clear</button>
                 </div>
               </form>
             {% endfor %}
@@ -88,18 +87,18 @@
       {% if waiting.error %}
         <p class="small alert alert-danger py-1" role="alert">The last answer was refused: {{ waiting.error }}</p>
       {% endif %}
-      {% if persona == "reviewer" and current_user.id != waiting.first_reviewer %}
+      {% if current_user.can_review and current_user.id != waiting.first_reviewer %}
         <form method="post" action="{{ url_for('.second_review', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="approve" value="yes">
-          <button type="submit" class="btn btn-primary w-100">Sign off as second reviewer</button>
+          <button type="submit" class="btn btn-primary w-100" data-busy="Signing off…">Sign off as second reviewer</button>
         </form>
         <form class="mt-3" method="post" action="{{ url_for('.second_review', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="approve" value="no">
           <label class="form-label small" for="return-reason">Or send it back, saying why</label>
           <textarea class="form-control mb-2" id="return-reason" name="reason" rows="2" required maxlength="2000"></textarea>
-          <button type="submit" class="btn btn-outline-danger w-100">Send back</button>
+          <button type="submit" class="btn btn-outline-danger w-100" data-busy="Sending back…">Send back</button>
         </form>
-      {% elif persona == "reviewer" %}
+      {% elif current_user.can_review %}
         <p class="small mb-0">You made this decision, so a different reviewer must sign it off.</p>
       {% else %}
         <p class="small mb-0">A reviewer other than {{ waiting.first_reviewer }} signs it off.</p>
@@ -107,7 +106,7 @@
 
     {% elif waiting and waiting.kind == "confirm_entity" %}
       <p class="small" id="panel-state">Which company is this? {{ waiting.reason }}</p>
-      {% if persona == "analyst" %}
+      {% if current_user.can_prepare %}
         <form method="post" action="{{ url_for('.confirm_entity', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}">
           <fieldset class="mb-3">
@@ -123,15 +122,15 @@
               <label class="form-check-label small" for="candidate-none">None of these: the company is not in the registers</label>
             </div>
           </fieldset>
-          <button type="submit" class="btn btn-primary w-100">Confirm</button>
+          <button type="submit" class="btn btn-primary w-100" data-busy="Confirming…">Confirm</button>
         </form>
       {% else %}
         <p class="small mb-0">An analyst confirms the company; the agents then carry on.</p>
       {% endif %}
 
     {% else %}
-      <p class="small text-body-secondary mb-0" id="panel-state">Nothing to decide: the run stopped before finishing.{{ " Run it again to carry on." if persona == "analyst" else " An analyst can run it again." }}</p>
-      {% if persona == "analyst" %}
+      <p class="small text-body-secondary mb-0" id="panel-state">Nothing to decide: the run stopped before finishing.{{ " Run it again to carry on." if current_user.can_prepare else " An analyst can run it again." }}</p>
+      {% if current_user.can_prepare %}
         <form class="mt-2" method="post" action="{{ url_for('.retry', request_id=kyb.request_id) }}">
           {{ csrf_field() }}<input type="hidden" name="tab" value="{{ tab }}">
           <button type="submit" class="btn btn-outline-primary w-100">Run again</button>
@@ -144,7 +143,7 @@
 {# The report, for everyone, from every tab: the same file the report tab's link downloads. #}
 <section class="card mb-4" aria-labelledby="pdf-title">
   <div class="card-body">
-    <h2 id="pdf-title" class="h6">Report</h2>
+    <h2 id="pdf-title" class="section-title">Report</h2>
     {% if detail.case.report %}
       <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('.report_pdf', request_id=kyb.request_id) }}" download>Download the PDF{{ " (draft)" if kyb.status != "submitted" }}</a>
     {% else %}

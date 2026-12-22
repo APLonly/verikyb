@@ -7,9 +7,9 @@
 <h1 class="h3 mb-3">New KYB request</h1>
 {# The API's reason for refusing a post, whoever sent it: a form posted directly still gets one. #}
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-{% if current_user.persona != "analyst" %}
+{% if not current_user.can_prepare %}
   {# The API refuses anyone else; the form is only not offered. #}
-  <p class="alert alert-info">Only an analyst creates requests. Switch to an analyst in the header to create one.</p>
+  <p class="alert alert-info">Only an analyst or an admin creates requests. Switch to an analyst in the header to create one.</p>
 {% else %}
   {# multipart/form-data: the only encoding that carries files. The API checks every field and file again. #}
   <form class="card card-body request-form" method="post" action="{{ url_for('.create') }}" enctype="multipart/form-data">
@@ -44,7 +44,7 @@
       </div>
     </div>
     <div>
-      <button type="submit" class="btn btn-primary">Create and run the agents</button>
+      <button type="submit" class="btn btn-primary" data-busy="Creating…">Create and run the agents</button>
       <a class="btn btn-link" href="{{ url_for('.index') }}">Cancel</a>
     </div>
   </form>
