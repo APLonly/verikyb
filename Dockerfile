@@ -37,6 +37,27 @@ COPY src/ ./src/
 RUN --network=none uv sync --locked --offline --no-dev --no-editable --python /usr/local/bin/python \
     && .venv/bin/python -c "import uvicorn; from verikyb.api.app import create_app; create_app()"
 
+# Preserve each wheel path and its exact bytes. Share storage only between
+# identical, root-owned package assets that the runtime user cannot modify.
+RUN --network=none python - <<'PY'
+import filecmp
+import os
+from pathlib import Path
+
+assets = {}
+for path in sorted(Path("/app/.venv").rglob("*")):
+    if path.suffix not in {".onnx", ".png", ".json"} or path.is_symlink() or not path.is_file():
+        continue
+    info = path.stat()
+    if info.st_size < 65536 or info.st_uid != 0 or info.st_mode & 0o022:
+        continue
+    key = (info.st_size, info.st_gid, info.st_mode)
+    original = assets.setdefault(key, path)
+    if original != path and filecmp.cmp(original, path, shallow=False):
+        path.unlink()
+        os.link(original, path)
+PY
+
 FROM base AS runtime
 
 ENV PATH="/app/.venv/bin:${PATH}"

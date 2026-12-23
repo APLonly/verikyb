@@ -189,6 +189,7 @@ def test_pages_that_draw_nothing_load_no_library_and_the_script_is_served(web: F
     code = script.text
     assert "data: series.data" in code  # passed through: null stays null
     assert 'locale = "en-GB"' in code  # the axis writes its numbers as the table does, whatever the browser's own way
+    assert 'notation: "standard", maximumSignificantDigits: 6' in code  # and a small part of a cent as an amount, not as 0
     assert "yAxisID" not in code  # one scale to a chart: on two, lines cross where nothing does
     assert ".innerHTML" not in code
     assert 'typeof cytoscape !== "undefined"' in code  # no library, no graph: the table stays

@@ -1,7 +1,7 @@
 {# The customer at a glance: identifiers, regulatory status, the latest figures, the top open
    risks, and what could not be checked. Every value shows its evidence, or "not found"; nothing
    missing is left blank. #}
-{% from "_macros.html" import cite, fact, figure, label, risk_badge, when %}
+{% from "_macros.html" import cite, columns, fact, figure, label, risk_badge, when %}
 {% set case = detail.case %}
 {% set customer = case.customer %}
 {% set sources = customer.field_sources if customer else {} %}
@@ -38,14 +38,15 @@
 <section class="panel" aria-labelledby="key-financials-title">
   <h2 id="key-financials-title" class="section-title">Key financials</h2>
   {% if latest %}
-    <table class="table table-sm small align-top">
+    <div class="table-responsive"><table class="table table-sm small align-top">
       <caption>The latest reported period, ending {{ latest.period_end }}, in {{ latest.currency }}. A figure the filing does not give shows as missing, never 0.</caption>
+      {{ columns(30, 70) }}
       <tbody>
         {% for key in ["revenue", "net_income", "total_assets", "equity", "cash"] %}
           <tr><th scope="row" class="fw-normal">{{ label(key) }}</th><td>{{ figure(latest[key], latest.currency) }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% else %}
     <p class="small text-body-secondary">No financial statements were found.</p>
   {% endif %}

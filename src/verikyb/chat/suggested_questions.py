@@ -1,6 +1,6 @@
 """Three suggested questions for each tab of both workspaces, shown under its chat: an analyst's, who
 prepares the request, and a reviewer's, who decides on it. An admin does both, and gets some of each.
-Each can be answered from what its tab shows."""
+Each is about what its tab shows, and has an answer without a model too (without_model.py)."""
 
 from verikyb.models import Persona, Tab, Workspace
 
@@ -36,6 +36,8 @@ REVIEWER: dict[Workspace, dict[Tab, Questions]] = {
         Tab.CONCENTRATION: ("Is any party in a high-risk country?", "How concentrated is the ownership?", "How many other requests are in the same group?"),
     },
 }
+
+SUGGESTED = frozenset(question for persona in (ANALYST, REVIEWER) for tabs in persona.values() for asked in tabs.values() for question in asked)
 
 
 def suggested_questions(workspace: Workspace, tab: Tab, persona: Persona) -> list[str]:

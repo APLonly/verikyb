@@ -1,13 +1,17 @@
 """The spend ledger: every model call recorded for whom it was made, and dollars worked out when the
 spend is read: the provider's own cost first, otherwise the tokens at the price in force on the
-call's day; a call with neither is unpriced, never free."""
+call's day, or at the model's first price if the call is older; a call with neither is unpriced,
+never free."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, insert, text
 
-from verikyb.observability.spend import SPEND, Call, NewPrice, SpendContext, SpendLedger
+from verikyb.db.schema import model_prices
+from verikyb.observability.spend import SPEND, Call, NewPrice, Price, SpendContext, SpendLedger
 
 MODEL = "openai/gpt-oss-20b"
 
@@ -40,6 +44,11 @@ def _record(ledger: SpendLedger, call: Call, user: str = "analyst-1", request: s
         ledger.record(call)
     finally:
         SPEND.reset(token)
+
+
+def _price(ledger: SpendLedger, usd: float, model: str = MODEL, day: date | None = None) -> Price:
+    """A price for a million tokens in; tokens out are free."""
+    return ledger.set_price(NewPrice(model=model, input_usd_per_million=usd, output_usd_per_million=0, effective_from=day), by="admin-1")
 
 
 def test_a_call_is_charged_to_whom_the_context_names_and_to_system_otherwise(ledger: SpendLedger) -> None:
@@ -87,6 +96,7 @@ def test_each_call_keeps_the_price_in_force_on_its_day(ledger: SpendLedger, cloc
     _record(ledger, _call(tokens=(1_000_000, 0)))  # at $1
     clock.now = datetime(2026, 12, 15, tzinfo=UTC)
     ledger.set_price(NewPrice(model=MODEL, input_usd_per_million=3, output_usd_per_million=0), by="admin-1")  # from now
+    _price(ledger, 9, day=date(2027, 1, 1))  # announced, not in force yet
     clock.now = datetime(2026, 12, 20, tzinfo=UTC)
     _record(ledger, _call(tokens=(1_000_000, 0)))  # at $3
 
@@ -96,13 +106,93 @@ def test_each_call_keeps_the_price_in_force_on_its_day(ledger: SpendLedger, cloc
     assert [p.input_usd_per_million for p in report.prices] == [3.0]  # the one in force now
 
 
-def test_a_price_dated_in_the_past_covers_the_calls_made_since(ledger: SpendLedger) -> None:
+def test_a_models_first_price_covers_the_calls_already_made_and_a_later_one_leaves_them(ledger: SpendLedger, clock: Clock) -> None:
+    clock.now = datetime(2026, 12, 10, 9, tzinfo=UTC)
     _record(ledger, _call(tokens=(2_000_000, 0)))
-    assert ledger.report(7).today.unpriced_calls == 1
+    clock.now = datetime(2026, 12, 15, 9, tzinfo=UTC)
+    _record(ledger, _call(tokens=(2_000_000, 0)))
+    assert ledger.report(30).unpriced_models == [MODEL]
 
-    ledger.set_price(NewPrice(model=MODEL, input_usd_per_million=0.5, output_usd_per_million=0, effective_from=date(2026, 12, 20)), by="admin-1")
+    clock.now = datetime(2026, 12, 15, 14, tzinfo=UTC)
+    _price(ledger, 0.5)
+    first = ledger.report(30)
+    clock.now = datetime(2026, 12, 16, 9, tzinfo=UTC)
+    _price(ledger, 5)
+    _record(ledger, _call(tokens=(2_000_000, 0)))
+    later = ledger.report(30)
 
-    assert ledger.report(7).today.cost_usd == pytest.approx(1.0)
+    assert (first.period.cost_usd, first.period.unpriced_calls, first.unpriced_models) == (pytest.approx(2.0), 0, [])
+    assert later.period.cost_usd == pytest.approx(2.0 + 10.0)
+
+
+def test_a_price_saved_without_a_day_counts_for_the_whole_day(ledger: SpendLedger, clock: Clock) -> None:
+    _price(ledger, 1, day=date(2026, 12, 1))
+    _record(ledger, _call(tokens=(1_000_000, 0)))  # at noon
+    clock.now += timedelta(hours=2)
+    saved = _price(ledger, 3)
+
+    assert saved.effective_from == datetime(2026, 12, 21, tzinfo=UTC)
+    assert ledger.report(7).today.cost_usd == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize("name", [MODEL, "OpenAI/GPT-OSS-20B"])
+@pytest.mark.parametrize("saved_at", [datetime(2026, 12, 21, tzinfo=UTC), datetime(2026, 12, 21, 11, 40, tzinfo=UTC)])  # prices once counted from the minute they were saved
+def test_a_price_saved_again_for_its_day_corrects_it_everywhere(ledger: SpendLedger, clock: Clock, db_engine: Engine, name: str, saved_at: datetime) -> None:
+    _record(ledger, _call(tokens=(1_000_000, 0)))
+    with db_engine.begin() as connection:
+        connection.execute(insert(model_prices).values(model=name, input_usd_per_million=70, output_usd_per_million=0, effective_from=saved_at, set_by="admin-1", set_at=saved_at))  # meant as 0.07
+    assert ledger.report(7).today.cost_usd == pytest.approx(70)
+
+    clock.now += timedelta(days=1)
+    _record(ledger, _call(tokens=(1_000_000, 0)))
+    _price(ledger, 0.07, day=date(2026, 12, 21))
+
+    assert ledger.report(7).period.cost_usd == pytest.approx(0.14)
+    assert [(price.model, price.input_usd_per_million) for price in ledger.prices()] == [(MODEL, 0.07)]
+
+
+def test_a_model_is_one_model_with_or_without_capitals(ledger: SpendLedger) -> None:
+    for name in ("deepseek-ai/DeepSeek-V3", "deepseek-ai/deepseek-v3", "deepseek-ai/DeepSeek-V3"):  # one provider answers with both
+        _record(ledger, _call(name, tokens=(1_000_000, 0)))
+    before = ledger.report(7)
+
+    _price(ledger, 0.32, model="deepseek-ai/DeepSeek-V3", day=date(2026, 12, 1))
+    after = ledger.report(7)
+    _price(ledger, 0.50, model="deepseek-ai/deepseek-v3")  # its next price, under the other name
+    repriced = ledger.report(7)
+
+    assert before.unpriced_models == ["deepseek-ai/deepseek-v3"]
+    assert [(row.key, row.calls, row.unpriced_calls) for row in after.by_model] == [("deepseek-ai/deepseek-v3", 3, 0)]
+    assert after.today.cost_usd == pytest.approx(0.96)
+    assert after.unpriced_models == []
+    assert (repriced.today.calls, repriced.today.cost_usd) == (3, pytest.approx(1.50))  # each call once, at one price
+    assert [price.input_usd_per_million for price in repriced.prices] == [0.50]
+
+
+@pytest.mark.parametrize("day", [None, date(2026, 12, 1), date(2026, 12, 21), date(2027, 1, 15)])
+def test_a_model_with_a_price_in_the_list_is_never_said_to_have_none(ledger: SpendLedger, day: date | None) -> None:
+    _record(ledger, _call())
+    _record(ledger, _call("meta-llama/llama-4-scout"))
+
+    _price(ledger, 1, day=day)
+    report = ledger.report(7)
+
+    assert [price.model for price in report.prices] == [MODEL]
+    assert report.unpriced_models == ["meta-llama/llama-4-scout"]
+    assert report.today.unpriced_calls == 1
+
+
+def test_a_price_sent_again_while_the_first_is_being_saved_is_not_an_error(ledger: SpendLedger, db_engine: Engine) -> None:
+    day = datetime(2026, 12, 21, tzinfo=UTC)
+    with ThreadPoolExecutor(1) as pool, db_engine.connect() as first, db_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as watcher:
+        first.execute(insert(model_prices).values(model=MODEL, input_usd_per_million=7, output_usd_per_million=0, effective_from=day, set_by="admin-1", set_at=day))
+        second = pool.submit(_price, ledger, 0.07)
+        while not second.done() and not watcher.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")).scalar_one():
+            time.sleep(0.01)  # until it waits for the first
+        first.commit()
+        second.result(timeout=10)
+
+    assert [price.input_usd_per_million for price in ledger.prices()] == [0.07]
 
 
 def test_a_call_whose_provider_reported_no_tokens_stays_unpriced_even_with_a_price(ledger: SpendLedger) -> None:
@@ -143,13 +233,6 @@ def test_the_costliest_requests_come_first(ledger: SpendLedger) -> None:
         _record(ledger, _call(tokens=(tokens, 0)), request=request)
 
     assert [row.key for row in ledger.report(7).by_request] == ["KYB-02", "KYB-03", "KYB-01"]
-
-
-def test_a_new_price_for_the_same_moment_replaces_the_old(ledger: SpendLedger) -> None:
-    for value in (1.0, 2.0):
-        ledger.set_price(NewPrice(model=MODEL, input_usd_per_million=value, output_usd_per_million=value, effective_from=date(2026, 12, 1)), by="admin-1")
-
-    assert [p.input_usd_per_million for p in ledger.prices()] == [2.0]
 
 
 @pytest.mark.parametrize(("model", "price", "message"), [(MODEL, -1.0, "cannot be negative"), ("  ", 1.0, "name the model")])

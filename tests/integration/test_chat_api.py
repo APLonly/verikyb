@@ -1,5 +1,6 @@
-"""The chat endpoints over the real pipeline offline: a tab's thread and its suggestions, asking,
-the answer streamed as events then stored once, and what each refuses."""
+"""The chat endpoints over the real pipeline offline: each person's own conversation, the same on
+every tab, and a tab's suggestions; asking; the answer streamed as events then stored once; and what
+each refuses."""
 
 import asyncio
 import json
@@ -57,14 +58,14 @@ async def _ready(http: httpx.AsyncClient, app: FastAPI) -> None:
     await _finished(app, "KYB-01")
 
 
-async def _ask(http: httpx.AsyncClient, question: str, thread: str = THREAD) -> dict[str, Any]:
-    asked = await http.post(thread, json={"question": question}, headers=REVIEWER)
+async def _ask(http: httpx.AsyncClient, question: str, thread: str = THREAD, who: dict[str, str] = REVIEWER) -> dict[str, Any]:
+    asked = await http.post(thread, json={"question": question}, headers=who)
     assert asked.status_code == 201, asked.text
     return dict(asked.json())
 
 
 @pytest.mark.anyio
-async def test_every_tab_has_its_thread_and_the_questions_for_whoever_asks(open_api: Callable[..., Any]) -> None:
+async def test_every_tab_has_a_chat_and_the_questions_for_whoever_asks(open_api: Callable[..., Any]) -> None:
     client = open_api()
     async with client as http:
         await _ready(http, client.app)
@@ -78,6 +79,27 @@ async def test_every_tab_has_its_thread_and_the_questions_for_whoever_asks(open_
 
 
 @pytest.mark.anyio
+async def test_a_conversation_is_its_askers_alone_and_the_same_on_every_tab(open_api: Callable[..., Any]) -> None:
+    client = open_api(llm=Streaming(f"The customer [{PROFILE}]."))
+    async with client as http:
+        await _ready(http, client.app)
+        mine = await _ask(http, "Who is the customer?")
+        url = f"{THREAD}/{mine['message_id']}/answer"
+        refused = [(await http.get(url, headers=who)).status_code for who in (ANALYST, ADMIN)]  # before it is answered
+        await http.get(url, headers=REVIEWER)
+        refused += [(await http.get(url, headers=who)).status_code for who in (ANALYST, ADMIN)]  # and once it is
+        theirs = await _ask(http, "Who runs it?", thread="/requests/KYB-01/chat/due-diligence/summary", who=ANALYST)
+        seen = {}
+        for name, who in (("reviewer", REVIEWER), ("analyst", ANALYST), ("admin", ADMIN)):
+            threads = [(await http.get(f"/requests/KYB-01/chat/{workspace}/{tab}", headers=who)).json()["messages"] for workspace, tabs in WORKSPACE_TABS.items() for tab in tabs]
+            assert all(thread == threads[0] for thread in threads), name
+            seen[name] = [m["message_id"] for m in threads[0] if m["role"] == "user"]
+
+    assert refused == [404] * 4
+    assert seen == {"reviewer": [mine["message_id"]], "analyst": [theirs["message_id"]], "admin": []}
+
+
+@pytest.mark.anyio
 async def test_a_question_streams_its_answer_then_the_stored_one_and_is_answered_once(open_api: Callable[..., Any]) -> None:
     model = Streaming("Calder & Finch ", "Payments Ltd is ", f"the customer [{PROFILE}].")
     client = open_api(llm=model)
@@ -86,8 +108,8 @@ async def test_a_question_streams_its_answer_then_the_stored_one_and_is_answered
         question = await _ask(http, "  Who is the customer?  ")
 
         first = await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)
-        again = await http.get(f"{THREAD}/{question['message_id']}/answer", headers=ANALYST)
-        thread = (await http.get(THREAD, headers=ANALYST)).json()["messages"]
+        again = await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)
+        thread = (await http.get(THREAD, headers=REVIEWER)).json()["messages"]
 
     assert (question["content"], question["user_id"], question["role"]) == ("Who is the customer?", "reviewer-1", "user")  # trimmed
     assert first.headers["content-type"].startswith("text/event-stream")
@@ -102,7 +124,7 @@ async def test_a_question_streams_its_answer_then_the_stored_one_and_is_answered
 
 
 @pytest.mark.anyio
-async def test_two_readers_of_one_answer_share_one_model_call(open_api: Callable[..., Any]) -> None:
+async def test_one_answer_open_in_two_windows_takes_one_model_call(open_api: Callable[..., Any]) -> None:
     model = Streaming("The customer ", f"[{PROFILE}].", pause=0.05)
     client = open_api(llm=model)
     async with client as http:
@@ -110,7 +132,7 @@ async def test_two_readers_of_one_answer_share_one_model_call(open_api: Callable
         question = await _ask(http, "Who is the customer?")
         url = f"{THREAD}/{question['message_id']}/answer"
 
-        one, two = await asyncio.gather(http.get(url, headers=ANALYST), http.get(url, headers=REVIEWER))
+        one, two = await asyncio.gather(http.get(url, headers=REVIEWER), http.get(url, headers=REVIEWER))
 
     assert model.calls == 1
     assert _events(one.text)[-1] == _events(two.text)[-1]
@@ -183,16 +205,18 @@ async def test_an_answer_that_fails_says_so_stores_nothing_and_can_be_asked_for_
 
 
 @pytest.mark.anyio
-async def test_the_concentration_tab_answers_from_its_measures(open_api: Callable[..., Any]) -> None:
-    client = open_api()
+async def test_the_concentration_measures_count_the_other_requests_from_any_tab(open_api: Callable[..., Any]) -> None:
+    client = open_api()  # no model: worked out in code from the same measures a model is given
     async with client as http:
         await _ready(http, client.app)
-        question = await _ask(http, "How concentrated is the ownership?", thread="/requests/KYB-01/chat/customer/concentration")
+        assert (await http.post("/requests", data=CALDER, headers=ANALYST)).status_code == 202  # the same company again
+        await _finished(app=client.app, request_id="KYB-02")
+        ownership, group = await _ask(http, "How concentrated is the ownership?"), await _ask(http, "How many other requests are in the same group?")
 
-        events = _events((await http.get(f"/requests/KYB-01/chat/customer/concentration/{question['message_id']}/answer", headers=REVIEWER)).text)
+        answers = [_events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)).text)[-1][1] for question in (ownership, group)]
 
-    assert events[-1][0] == "answer"
-    assert events[-1][1]["evidence_ids"]  # the measures cite the ownership records
+    assert answers[0]["evidence_ids"]  # the measures cite the ownership records
+    assert "2 of 2 (" in answers[1]["content"]
 
 
 @pytest.mark.anyio
@@ -206,7 +230,7 @@ async def test_the_concentration_tab_answers_from_its_measures(open_api: Callabl
         ("GET", "/requests/KYB-01/chat/elsewhere/profile", None, 422, None),
         ("GET", "/requests/KYB-99/chat/customer/profile", None, 404, "no request KYB-99"),
         ("POST", "/requests/KYB-99/chat/customer/profile", {"question": "Who?"}, 404, "no request KYB-99"),
-        ("GET", f"{THREAD}/no-such-message/answer", None, 404, "no question no-such-message on this tab"),
+        ("GET", f"{THREAD}/no-such-message/answer", None, 404, "no question no-such-message of yours on this tab"),
     ],
 )
 async def test_what_the_chat_refuses(open_api: Callable[..., Any], method: str, path: str, body: dict[str, str] | None, status: int, detail: str | None) -> None:
@@ -227,9 +251,9 @@ async def test_an_answer_is_only_streamed_for_a_question_on_its_own_tab(open_api
     async with client as http:
         await _ready(http, client.app)
         question = await _ask(http, "Who are the directors?")
-        reply = _events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=ANALYST)).text)[-1][1]
+        reply = _events((await http.get(f"{THREAD}/{question['message_id']}/answer", headers=REVIEWER)).text)[-1][1]
 
-        elsewhere = await http.get(f"/requests/KYB-01/chat/customer/finances/{question['message_id']}/answer", headers=ANALYST)
-        of_an_answer = await http.get(f"{THREAD}/{reply['message_id']}/answer", headers=ANALYST)
+        elsewhere = await http.get(f"/requests/KYB-01/chat/customer/finances/{question['message_id']}/answer", headers=REVIEWER)
+        of_an_answer = await http.get(f"{THREAD}/{reply['message_id']}/answer", headers=REVIEWER)
 
     assert (elsewhere.status_code, of_an_answer.status_code) == (404, 404)

@@ -23,7 +23,7 @@ from verikyb.finance.concentration import concentration
 from verikyb.graph.profile import profile
 from verikyb.guardrails.injection import PatternDetector
 from verikyb.llm.gateway import ModelTask
-from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Persona, RiskFlag, RiskLevel, Tab, Workspace, most_severe_first
+from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Persona, RiskFlag, RiskLevel, Workspace, most_severe_first
 from verikyb.services import Services
 from verikyb.settings import Settings
 from verikyb.web.api_client import ApiClient
@@ -58,9 +58,8 @@ def demo_companies() -> list[tuple[str, str, str]]:
 
 def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: ApiClient) -> None:
     """All 16 demo companies, run with no model (as with no API keys): every tab of both workspaces
-    renders, risks most severe first, and its chat answers from the tab's evidence, every citation
-    one the request holds. The model writes the insights, so without one that tab is empty and its
-    chat refuses."""
+    renders, risks most severe first, and its chat answers from the request's evidence, every
+    citation one the request holds."""
     analyst = api.acting_as("analyst-1", Persona.ANALYST)
     companies = demo_companies()
     ids = [analyst.create_request(*company).case.request.request_id for company in companies]
@@ -69,7 +68,6 @@ def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: Ap
     sign_in(web, "reviewer-1")
 
     listed = web.get("/customers/").text
-    answered: set[tuple[str, str]] = set()
     for request_id, (name, _, _) in zip(ids, companies, strict=True):
         assert f'href="/customers/{request_id}/summary"' in listed
         case = analyst.request(request_id).case
@@ -82,16 +80,12 @@ def test_every_tab_and_its_chat_for_every_demo_company(web: FlaskClient, api: Ap
                 assert 'aria-current="page"' in page.text
                 answer = ask_through_ui(web, workspace, request_id, tab, "What do the records show?")
                 chips = cited(answer)
+                assert chips, (name, workspace, tab, answer)
                 assert chips <= held, (name, workspace, tab, chips - held)  # never an ID the request does not hold
-                assert chips or REFUSED in answer, (name, workspace, tab, answer)  # cited, or refused: nothing in between
-                if chips:
-                    answered.add((workspace, tab))
         risks = web.get(f"/customers/{request_id}/risks").text
         levels = [RiskLevel(level) for level in SEVERITY_BADGE.findall(risks.split("<tbody>")[1])]
         assert levels == sorted(levels, key=[RiskLevel.HIGH, RiskLevel.MEDIUM, RiskLevel.LOW].index), name  # most severe first
     assert len(ids) == 16
-    every_tab = {(workspace, tab) for workspace, tabs in WORKSPACE_TABS.items() for tab in tabs}
-    assert answered == every_tab - {(Workspace.CUSTOMER, Tab.INSIGHTS)}
 
 
 # The chat's citations and refusals, with a model that answers by question
@@ -141,6 +135,7 @@ def test_the_chat_streams_a_cited_answer_and_refuses_without_evidence(ardent: tu
     invented = ask_through_ui(web, "customer", "KYB-01", "profile", "Was it ever fined?")
     elsewhere = ask_through_ui(web, "customer", "KYB-01", "finances", "Who owns the company?")
     nowhere = ask_through_ui(web, "customer", "KYB-01", "finances", "Is the office a pleasant one?")
+    suggested = ask_through_ui(web, "customer", "KYB-01", "finances", "Is the company profitable?")
 
     assert owned.count("event: token") == 3  # streamed in pieces
     final = owned.partition("event: answer")[2]
@@ -148,10 +143,12 @@ def test_the_chat_streams_a_cited_answer_and_refuses_without_evidence(ardent: tu
     assert cited(final) == {OWNERS}
     assert REFUSED in business  # no citation
     assert REFUSED in invented  # an ID that does not exist
-    assert OWNERS in cited(elsewhere)  # not what the finances tab shows, but the case file has it
-    assert "Worked out from the case file, without the AI model." in elsewhere
-    assert REFUSED in nowhere  # nothing on the tab, and nothing to work out
-    assert len(model.questions) == 3  # the finances tab cites no evidence for Ardent: no model was asked
+    assert "Kasimir Vondrel holds 50-75%" in elsewhere  # the same answer on a tab that does not show it
+    assert cited(elsewhere) == {OWNERS}
+    assert REFUSED in nowhere
+    assert "The accounts filed do not give profit." in suggested  # the page's own question: worked out, as the model's answer could not be used
+    assert "Worked out from the case file, without the AI model." in suggested
+    assert len(model.questions) == 6
 
 
 @pytest.mark.parametrize(
@@ -170,16 +167,6 @@ def test_a_decision_or_an_instruction_never_reaches_the_model(ardent: tuple[Flas
     assert "Not answered" in answer  # declined in words, not only by its colour
     assert "evidence-id" not in answer
     assert model.questions == []
-
-
-def test_each_tab_keeps_its_own_thread(ardent: tuple[FlaskClient, ByQuestion]) -> None:
-    web, _ = ardent
-
-    ask_through_ui(web, "customer", "KYB-01", "profile", "Who owns the company?")
-
-    assert "Kasimir Vondrel holds 50-75%" in web.get("/customers/KYB-01/profile").text
-    assert "Kasimir Vondrel holds 50-75%" not in web.get("/customers/KYB-01/finances").text
-    assert "Kasimir Vondrel holds 50-75%" not in web.get("/due-diligence/KYB-01/summary").text
 
 
 def ask_through_ui(web: FlaskClient, workspace: str, request_id: str, tab: str, question: str, whole: bool = False) -> str:
@@ -205,6 +192,7 @@ def test_the_list_searches_and_the_bare_url_goes_to_the_summary(web: FlaskClient
 
     assert re.findall(r'href="/customers/(KYB-\d+)/summary"', found) == ["KYB-02"]
     assert "matching the search" in found
+    assert "<td>United Kingdom</td>" in found  # named as in the list of requests, not by its code
     assert (moved.status_code, moved.headers["Location"]) == (302, "/customers/KYB-01/summary")
 
 
@@ -335,7 +323,7 @@ def jumbled() -> FlaskClient:
     """The UI on a stub API whose only request, KYB-01, has six flags out of order."""
     exported = _case("quillon_sent_back")
     template = exported.detail.case.flags[0]
-    flags = [template.model_copy(update={"flag_id": f"F{n}", "severity": severity, "status": status, "cleared_reason": "Explained" if status == "cleared" else None, "title": f"Flag {n}"}) for n, (severity, status) in enumerate(ORDER)]
+    flags = [template.model_copy(update={"flag_id": f"F{n}", "severity": RiskLevel(severity), "status": FlagStatus(status), "cleared_reason": "Explained" if status == "cleared" else None, "title": f"Flag {n}"}) for n, (severity, status) in enumerate(ORDER)]
     detail = exported.detail.model_copy(update={"case": exported.detail.case.model_copy(update={"flags": flags})})
 
     def serve(request: httpx.Request) -> httpx.Response:

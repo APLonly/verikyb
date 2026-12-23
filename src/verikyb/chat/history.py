@@ -1,6 +1,7 @@
-"""Chat history: one thread per request, workspace and tab, kept in Postgres for good.
+"""Chat history: one conversation per person and request, kept in Postgres for good.
 
-Every question an analyst asks and every answer are kept, never deleted: they are the conversation,
+Whoever asks sees their own questions with the answers to them, on every tab of both workspaces, and
+nobody else's. Every question and every answer are kept, never deleted: they are the conversation,
 and the record QA reviews and any later model training reads. A question has at most one answer,
 which the database itself enforces, so a browser that reconnects, or two answers racing, can never
 store a second one.
@@ -8,12 +9,12 @@ store a second one.
 
 from collections.abc import Iterator
 
-from sqlalchemy import Engine, Select, insert, select
+from sqlalchemy import Engine, Select, func, insert, select
 from sqlalchemy.exc import IntegrityError
 
 from verikyb.db.engine import at_once
 from verikyb.db.schema import chat_messages
-from verikyb.models import ChatMessage, Tab, Workspace
+from verikyb.models import ChatMessage, ChatRole
 
 ONE_ANSWER_INDEX = "chat_one_answer"
 
@@ -48,10 +49,13 @@ class ChatHistory:
                 raise AlreadyAnsweredError(f"{message.reply_to} is answered already") from error
             raise
 
-    def thread(self, request_id: str, workspace: Workspace, tab: Tab) -> list[ChatMessage]:
-        """The thread's messages in the order they were added."""
-        query = _messages().where(chat_messages.c.request_id == request_id, chat_messages.c.workspace == workspace, chat_messages.c.tab == tab).order_by(chat_messages.c.created_at, chat_messages.c.seq)  # the same moment: the order added
-        return list(self._read(query))
+    def thread(self, request_id: str, user_id: str) -> list[ChatMessage]:
+        """What this person asked about the request, on any tab, and the answers, in the order they
+        were added."""
+        message, asked = chat_messages.c, chat_messages.alias().c
+        theirs = select(asked.message_id).where(asked.request_id == request_id, asked.role == ChatRole.USER, asked.user_id == user_id)
+        question = func.coalesce(message.reply_to, message.message_id)  # an answer's question, or the question itself
+        return list(self._read(_messages().where(message.request_id == request_id, question.in_(theirs)).order_by(message.created_at, message.seq)))  # the same moment: the order added
 
     def get(self, message_id: str) -> ChatMessage | None:
         return next(self._read(_messages().where(chat_messages.c.message_id == message_id)), None)

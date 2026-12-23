@@ -1,6 +1,7 @@
 // What every page needs: a click is answered at once (the button says it is working, a bar shows a
-// page is on its way), a failed update is said in words, clocks tick, and the chat shows its newest
-// message. Without JavaScript every link and form still works.
+// page is on its way), a failed update is said in words, clocks tick, a long table shows five rows at
+// a time, and the chat shows its newest message. Without JavaScript every link and form still works,
+// and every table is whole.
 "use strict";
 
 (() => {
@@ -34,6 +35,7 @@
   });
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[href]");
+    if (link && link.getAttribute("href").startsWith("#")) showRow(link.hash);
     if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || link.target || link.hasAttribute("download") || link.origin !== location.origin || link.getAttribute("href").startsWith("#")) return;
     loading(true);
   });
@@ -77,6 +79,46 @@
     });
   }, 1000);
 
+  // Long tables, five rows at a time. The rows are all in the page already, so turning to the next
+  // five asks the server for nothing. Where a table stands is written on it (data-page), and one
+  // listener serves every button: a page that htmx brings back on Back works as it was left.
+  const ROWS = 5;
+  const rowsOf = (table) => [...table.tBodies].flatMap((body) => [...body.rows]);
+  const turn = (table, page) => {
+    const rows = rowsOf(table);
+    rows.forEach((row, n) => { row.hidden = Math.floor(n / ROWS) !== page; });
+    table.dataset.page = page;
+    const [range, previous, next] = table.parentElement.nextElementSibling.children;
+    const first = page * ROWS + 1, last = Math.min((page + 1) * ROWS, rows.length);
+    range.textContent = `${first === last ? last : `${first}–${last}`} of ${rows.length}`;
+    [[previous, page === 0], [next, (page + 1) * ROWS >= rows.length]].forEach(([button, end]) => {
+      button.classList.toggle("disabled", end);
+      button.setAttribute("aria-disabled", end); // not `disabled`: the keyboard stays on the button
+    });
+  };
+  const paginate = (root) => root.querySelectorAll(".table-responsive > .table:not([data-page])").forEach((table) => {
+    if (rowsOf(table).length <= ROWS) return;
+    table.parentElement.insertAdjacentHTML("afterend", `<div class="pager" role="group" aria-label="Rows of the table"><span role="status"></span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-turn="-1">Previous</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-turn="1">Next</button></div>`);
+    turn(table, 0);
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-turn]");
+    if (!button || button.getAttribute("aria-disabled") === "true") return;
+    const table = button.parentElement.previousElementSibling.querySelector(".table");
+    turn(table, Number(table.dataset.page) + Number(button.dataset.turn));
+    if (table.getBoundingClientRect().top < 0) table.scrollIntoView(); // read on from the first of the new rows
+  });
+  // A link to a row turns its table to the row first.
+  const showRow = (hash) => {
+    const row = hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1)));
+    const table = row && row.closest(".table[data-page]");
+    if (table) turn(table, Math.floor(rowsOf(table).indexOf(row) / ROWS));
+  };
+  paginate(document);
+  showRow(location.hash);
+
   // The chat shows its newest message, from its first line when it is a long one, as it is written.
   // Once the reader scrolls it stays where they put it, until they ask the next question.
   const newest = (log) => { const last = log.lastElementChild; if (last) log.scrollTop = last.offsetTop - log.offsetTop; };
@@ -89,8 +131,8 @@
   });
   document.addEventListener("DOMContentLoaded", () => watch(document));
   document.addEventListener("htmx:afterSwap", (event) => {
-    const { target, elt } = event.detail;
-    if (target.id === "chat-log") { target.classList.remove("is-read"); newest(target); }
-    else if (elt.querySelectorAll) watch(elt);
+    const { target, elt } = event.detail; // no target when it is a stream that swaps
+    if (target && target.id === "chat-log") { target.classList.remove("is-read"); newest(target); }
+    else if (elt.querySelectorAll) { watch(elt); paginate(elt); }
   });
 })();

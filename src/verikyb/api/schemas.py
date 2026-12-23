@@ -133,7 +133,7 @@ class FlagClearing(DomainModel):
 
 
 class ChatThread(DomainModel):
-    """One tab's chat: its messages in order, and the questions it suggests."""
+    """The caller's own conversation about a request, in order, and the questions the tab suggests."""
 
     messages: list[ChatMessage]
     suggestions: list[str]

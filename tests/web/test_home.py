@@ -83,16 +83,19 @@ def test_whoever_may_create_a_request_is_offered_it(web: FlaskClient, user_id: s
     assert "No requests yet. Create the first one with New request." in page
 
 
-def test_what_waits_for_review_is_listed_riskiest_first_then_oldest() -> None:
+def test_all_that_waits_for_review_is_listed_riskiest_first_then_oldest_and_the_latest_twenty_five() -> None:
+    """app.js shows each list five at a time, so Next reaches every one."""
     tiers = [RiskLevel.LOW, RiskLevel.HIGH, None, RiskLevel.MEDIUM, RiskLevel.HIGH, RiskLevel.MEDIUM, RiskLevel.LOW]
     start = datetime(2026, 12, 1, tzinfo=UTC)
-    requests = [KYBRequest(request_id=f"KYB-{n:02}", customer_name=f"Company {n}", jurisdiction="GB", created_by="analyst-1", created_at=start + timedelta(days=n), status=RequestStatus.READY_FOR_REVIEW, risk_tier=tier) for n, tier in enumerate(tiers, 1)]
+    decided = [(RequestStatus.SUBMITTED, RiskLevel.HIGH)] * 20  # the oldest
+    states = [*decided, *((RequestStatus.READY_FOR_REVIEW, tier) for tier in tiers)]
+    requests = [KYBRequest(request_id=f"KYB-{n:02}", customer_name=f"Company {n}", jurisdiction="GB", created_by="analyst-1", created_at=start + timedelta(hours=n), status=status, risk_tier=tier) for n, (status, tier) in enumerate(states, 1)]
     newest_first = [request.model_dump(mode="json") for request in reversed(requests)]
 
     page = sign_in(web_answered_by(with_accounts(lambda _: httpx.Response(200, json={"requests": newest_first}))), "reviewer-1").get("/").text
 
-    assert listed(page, "next-title") == ["KYB-02", "KYB-05", "KYB-04", "KYB-06", "KYB-01"]  # five of the seven
-    assert listed(page, "recent-title") == ["KYB-07", "KYB-06", "KYB-05", "KYB-04", "KYB-03"]
+    assert listed(page, "next-title") == ["KYB-22", "KYB-25", "KYB-24", "KYB-26", "KYB-21", "KYB-27", "KYB-23"]
+    assert listed(page, "recent-title") == [f"KYB-{n:02}" for n in range(27, 2, -1)]
 
 
 @pytest.mark.parametrize("handler", [unreachable, lambda _: httpx.Response(500), lambda _: httpx.Response(403, json={"detail": "not now"})], ids=["unreachable", "failing", "refusing"])

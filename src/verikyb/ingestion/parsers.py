@@ -1,6 +1,6 @@
 """Reading uploaded documents: each page's text, or images of the pages for a vision model or OCR.
 
-PDF, PNG and JPEG are read (PyMuPDF; see docs/adr/0012 on its licence). `extract_text` is the
+PDF, PNG and JPEG are read (PyMuPDF; see the README on its licence). `extract_text` is the
 code-only path: a PDF page's text layer, and Tesseract OCR for a page that has none (a scan) or
 for an image. A page nothing could read is reported, never passed off as blank. The calls block
 (OCR can take a while), so async callers run them in a thread.

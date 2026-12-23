@@ -1,5 +1,6 @@
-"""The chat beside every tab: one thread per request, workspace and tab. A question is saved by a
-POST; its answer streams from a GET as server-sent events, and is stored once.
+"""The chat beside every tab: one conversation per person and request, the same on every tab, and
+nobody else's to read. A question is saved by a POST; its answer streams from a GET as server-sent
+events, and is stored once.
 
 Saving the question first means reading the answer changes nothing a second read would see: a
 browser that reconnects gets the stored answer again, and no second model call.
@@ -16,11 +17,10 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from verikyb.api.dependencies import Anyone, AssistantDep, PipelineDep
-from verikyb.api.routes.customers import concentration_of
 from verikyb.api.schemas import ChatQuestion, ChatThread, ErrorResponse
-from verikyb.chat.context import tab_content
+from verikyb.chat.context import File
 from verikyb.chat.suggested_questions import suggested_questions
-from verikyb.chat.without_model import File
+from verikyb.finance.concentration import concentration
 from verikyb.models import WORKSPACE_TABS, ChatMessage, ChatRole, Tab, Thinking, Workspace
 
 logger = logging.getLogger(__name__)
@@ -32,15 +32,17 @@ router = APIRouter(
     responses={
         401: {"model": ErrorResponse, "description": "No valid API token (when one is set), or no user or persona given"},
         403: {"model": ErrorResponse, "description": "The persona may not do this"},
-        404: {"model": ErrorResponse, "description": "No request has this ID, the workspace has no such tab, or the tab no such question"},
+        404: {"model": ErrorResponse, "description": "No request has this ID, the workspace has no such tab, or the caller asked no such question on it"},
     },
 )
 
 
-@router.get(THREAD, summary="A tab's chat: its messages and suggested questions")
+@router.get(THREAD, summary="The caller's own conversation about a request, and a tab's suggested questions")
 async def thread(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, pipeline: PipelineDep, assistant: AssistantDep) -> ChatThread:
+    """The messages are the same on every tab: what the caller asked anywhere in the request, and
+    the answers. The suggestions are the tab's."""
     _check(workspace, tab)
-    _, messages = await asyncio.gather(pipeline.load(request_id), asyncio.to_thread(assistant.history.thread, request_id, workspace, tab))  # 404 for an unknown request
+    _, messages = await asyncio.gather(pipeline.load(request_id), asyncio.to_thread(assistant.history.thread, request_id, actor.user_id))  # 404 for an unknown request
     return ChatThread(messages=messages, suggestions=suggested_questions(workspace, tab, actor.persona))
 
 
@@ -61,29 +63,27 @@ async def ask(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, bo
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events: `thinking` (a Thinking) as each stage begins, `token` (a JSON string) for each piece, then `answer` (the stored ChatMessage), or `error`"}},
 )
-async def answer(_: Anyone, request_id: str, workspace: Workspace, tab: Tab, message_id: str, pipeline: PipelineDep, assistant: AssistantDep) -> StreamingResponse:
+async def answer(actor: Anyone, request_id: str, workspace: Workspace, tab: Tab, message_id: str, pipeline: PipelineDep, assistant: AssistantDep) -> StreamingResponse:
     """`event: thinking` as each stage begins, with how full the model's context is once that is known;
     `event: token` for each piece of the reply as it is written; then `event: answer`, the
-    answer as stored, which can differ: a reply that cites no evidence, or evidence outside the
-    tab, is stored as a refusal. A question already answered gets just its `answer`. If answering
-    fails, `event: error` says so and nothing is stored, so the question can be asked again.
+    answer as stored, which can differ: a reply that cites nothing, or a source the request does
+    not hold, is stored as a refusal. A question already answered gets just its `answer`. If
+    answering fails, `event: error` says so and nothing is stored, so the question can be asked again.
 
-    Everything that can be refused (an unknown question, a request that is gone) is checked
-    before the stream opens, so it gets a status code, not an event."""
+    Everything that can be refused (a question that is unknown or somebody else's, a request that
+    is gone) is checked before the stream opens, so it gets a status code, not an event."""
     _check(workspace, tab)
     question, stored = await asyncio.gather(asyncio.to_thread(assistant.history.get, message_id), asyncio.to_thread(assistant.history.answer_to, message_id))
-    if question is None or question.role is not ChatRole.USER or (question.request_id, question.workspace, question.tab) != (request_id, workspace, tab):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no question {message_id} on this tab")
+    if question is None or question.role is not ChatRole.USER or (question.user_id, question.request_id, question.workspace, question.tab) != (actor.user_id, request_id, workspace, tab):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no question {message_id} of yours on this tab")
     if stored:
         return _streamed(_replayed(stored))
-    case = (await pipeline.load(request_id)).case
-    measures = await concentration_of(pipeline, case) if tab is Tab.CONCENTRATION else None
-    content = tab_content(case, tab, pipeline.deps.questionnaire, measures)
-    file = File(case, pipeline.deps.questionnaire, pipeline.deps.high_risk, measures)
+    view, portfolio = await asyncio.gather(pipeline.load(request_id), pipeline.portfolio())
+    file = File(view.case, pipeline.deps.questionnaire, concentration(view.case, portfolio, pipeline.deps.high_risk))
 
     async def stream() -> AsyncIterator[str]:
         try:
-            async for part in assistant.answer(case, question, content, file):
+            async for part in assistant.answer(question, file):
                 yield _event("token", json.dumps(part)) if isinstance(part, str) else _event("thinking" if isinstance(part, Thinking) else "answer", part.model_dump_json())
         except Exception:  # the stream has begun: an error page is no longer possible, so say it in the stream
             logger.exception("answering %s failed", message_id)

@@ -1,0 +1,13 @@
+# Never publish a port or rebuild the candidate image during an automated check.
+services:
+  init-keys:
+    image: ${VERIKYB_SMOKE_IMAGE:?Select a locally built image}
+  api:
+    image: ${VERIKYB_SMOKE_IMAGE:?Select a locally built image}
+  ui:
+    image: ${VERIKYB_SMOKE_IMAGE:?Select a locally built image}
+    ports: !reset []
+
+networks:
+  frontend:
+    internal: true

@@ -1,6 +1,7 @@
 """The chat panel, through the UI on the real API: it says what it is doing, the answer streams in
-escaped, then the stored answer, with its citations, replaces it; a refusal replaces it too; a
-question left unanswered gets its stream back; the panel never takes the tab down with it."""
+escaped, then the stored answer, with its citations, replaces it; a refusal replaces it too; whoever
+signs in sees their own conversation, on every tab; a question left unanswered gets its stream back;
+the panel never takes the tab down with it."""
 
 import html
 import re
@@ -179,18 +180,36 @@ def test_every_tab_of_both_workspaces_has_its_chat(chat: Callable[..., FlaskClie
             assert page.count('hx-vals=\'{"question": ') == 3  # the suggested questions
 
 
-def test_a_question_left_unanswered_gets_its_stream_back_and_each_tab_keeps_its_thread(chat: Callable[..., FlaskClient]) -> None:
+PAGES = ("/customers/KYB-01/profile", "/customers/KYB-01/finances", "/due-diligence/KYB-01/summary")
+
+
+def test_a_question_left_unanswered_gets_its_stream_back_on_whichever_tab_is_opened(chat: Callable[..., FlaskClient]) -> None:
     web = chat(f"The customer [{PROFILE}].")
     stream = _stream_url(_ask(web, "Who is the customer?").text)  # asked, then the page moved on
 
-    before = web.get("/customers/KYB-01/profile").text
+    before = [web.get(page).text for page in PAGES]
     assert "event: answer" in web.get(stream).text
-    after = web.get("/customers/KYB-01/profile").text
+    after = [web.get(page).text for page in PAGES]
 
-    assert f'sse-connect="{stream}"' in before
-    assert 'sse-connect="/chat/' not in after  # answered now: shown, not streamed
-    assert "Who is the customer?" in after
-    assert "Who is the customer?" not in web.get("/customers/KYB-01/finances").text
+    assert all(f'sse-connect="{stream}"' in page for page in before)  # from the tab it was asked on
+    assert not any('sse-connect="/chat/' in page for page in after)  # answered now: shown, not streamed
+    assert all("Who is the customer?" in page for page in after)
+
+
+def test_whoever_signs_in_sees_their_own_conversation_and_nobody_elses(chat: Callable[..., FlaskClient]) -> None:
+    web = chat(f"The customer [{PROFILE}].")
+    web.get(_stream_url(_ask(web, "Who is the customer?").text))
+    asked_by_the_analyst = [web.get(page).text for page in PAGES]
+
+    for user in ("reviewer-1", "admin-1"):
+        for page in PAGES:
+            assert "Who is the customer?" not in sign_in(web, user).get(page).text, (user, page)
+    back = sign_in(web, "analyst-1").get(PAGES[0]).text
+
+    assert all("Who is the customer?" in page for page in asked_by_the_analyst)
+    assert "Who is the customer?" in back  # kept, for them
+    assert re.search(r'<p class="chat-meta mb-0">You, ', back)
+    assert "Your own conversation about this customer, the same on every tab." in back
 
 
 @pytest.mark.parametrize("path", ["/chat/due-diligence/KYB-01/profile", "/chat/customer/KYB-01/questionnaire", "/chat/elsewhere/KYB-01/profile", "/chat/customer/kyb-01/profile"])

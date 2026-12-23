@@ -21,7 +21,7 @@ from verikyb.web.api_client import ApiRejectedError, at_once
 from verikyb.web.users import require_sign_in, user_api
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
-PAGE = 50
+PAGE = 5  # users on a page, as many as every other table shows at a time
 ROLES = list(Persona)
 FIELDS = ("username", "email", "full_name", "role")  # a new user's form
 PERIODS = (7, 30, 90)  # days the spend page offers
@@ -44,8 +44,9 @@ def index() -> ResponseReturnValue:
 
 
 @bp.get("/users")
-def users() -> str:
-    """Every account, a page at a time; the filters stay in the URL."""
+def users() -> ResponseReturnValue:
+    """Every account, a page at a time; the filters stay in the URL. Past the last page (its users
+    were deleted, or the URL is an old one) it goes to the last."""
     q = request.args.get("q", "").strip()
     role = request.args.get("role", "")
     status = request.args.get("status", "")
@@ -54,8 +55,10 @@ def users() -> str:
     active = {"active": True, "inactive": False}.get(status)
     found = user_api().accounts(q=q or None, role=chosen, active=active, offset=(page - 1) * PAGE, limit=PAGE)
     pages = max((found.total + PAGE - 1) // PAGE, 1)
-    filters = {"q": q, "role": role if chosen else "", "status": status if active is not None else ""}
-    return render_template("admin/users.html", found=found, filters=filters, page=page, pages=pages, roles=ROLES)
+    filters: dict[str, Any] = {"q": q, "role": role if chosen else "", "status": status if active is not None else ""}
+    if page > pages:
+        return redirect(url_for(".users", page=pages, **filters))
+    return render_template("admin/users.html", found=found, filters=filters, page=page, pages=pages, page_size=PAGE, roles=ROLES)
 
 
 @bp.get("/users/new")
@@ -136,13 +139,13 @@ def _spend(checks: list[ModelCheck] | None = None) -> str:
     days = days if days in PERIODS else 30
     api = user_api()
     report, models = at_once(lambda: api.spend(days), api.model_status)
-    chart = {"currency": "USD", "labels": [row.key for row in report.by_day], "datasets": [{"label": "Cost (USD)", "data": [round(row.cost_usd, 4) for row in report.by_day]}]}
+    chart = {"currency": "USD", "labels": [row.key for row in report.by_day], "datasets": [{"label": "Cost (USD)", "data": [round(row.cost_usd, 6) for row in report.by_day]}]}
     return render_template("admin/spend.html", report=report, models=models, checks=checks, chart=chart, periods=PERIODS, error=None, form={"model": request.args.get("model", ""), "input": "", "output": "", "effective_from": ""})
 
 
 @bp.post("/prices")
 def set_price() -> ResponseReturnValue:
-    """A model's price per million tokens, in force from a day (or from now)."""
+    """A model's price per million tokens, from a day on (today when the day is left empty)."""
     form = {name: request.form.get(name, "").strip() for name in ("model", "input", "output", "effective_from")}
     try:
         user_api().set_price(form["model"], float(form["input"]), float(form["output"]), form["effective_from"] or None)

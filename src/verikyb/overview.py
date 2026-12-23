@@ -26,7 +26,7 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 
 from verikyb.audit.log import REQUEST_CREATED, request_as_created
 from verikyb.case import CaseView
-from verikyb.chat.assistant import DECISION, INSTRUCTION, NO_MODEL, REFUSAL
+from verikyb.chat.assistant import DECISION, INSTRUCTION, NO_MODEL, REFUSAL, UNANSWERED
 from verikyb.db.engine import at_once
 from verikyb.db.schema import admin_events, audit_events, request_summaries
 from verikyb.finance.concentration import PortfolioEntry, portfolio_entry
@@ -318,7 +318,7 @@ class OverviewReports:
 def _kind(answer: str | None) -> str:
     if answer is None:
         return "unanswered"
-    return {REFUSAL: "refused: no evidence", INSTRUCTION: "refused: an instruction", DECISION: "refused: asks for a decision"}.get(answer, "closest evidence, no model" if answer.startswith(NO_MODEL) else "answered")
+    return {REFUSAL: "refused: no evidence", INSTRUCTION: "refused: an instruction", DECISION: "refused: asks for a decision", UNANSWERED: "not answered, no model"}.get(answer, "closest evidence, no model" if answer.startswith(NO_MODEL) else "answered")
 
 
 def _cell(value: Any) -> Any:

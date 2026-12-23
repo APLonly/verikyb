@@ -1,4 +1,4 @@
-"""Download the public sanctions and PEP lists and turn them into one entry shape (`make data`)."""
+"""Download the public sanctions and PEP lists and turn them into one entry shape (`make lists`)."""
 
 import os
 import sys
@@ -19,7 +19,7 @@ from verikyb.sources.sanctions import (
 ROOT = Path(__file__).resolve().parents[2]
 RAW, PROCESSED = ROOT / "data" / "raw", ROOT / "data" / "processed" / "sanctions"
 USER_AGENT = "VeriKYB/0.1 (open-source KYB portfolio project)"
-ONE_DAY = 24 * 3600  # seconds; the lists change at most daily
+FRESH_SECONDS = 20 * 3600  # the lists change at most daily; less than a day, so a daily job always finds yesterday's out of date
 OFAC = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports"
 OPENSANCTIONS = "https://data.opensanctions.org/datasets/latest"
 DOWNLOADS = {
@@ -47,7 +47,7 @@ def download(client: httpx.Client, url: str, target: Path) -> None:
 
 
 def fresh(path: Path) -> bool:
-    return path.exists() and time.time() - path.stat().st_mtime < ONE_DAY
+    return path.exists() and time.time() - path.stat().st_mtime < FRESH_SECONDS
 
 
 def policies(client: httpx.Client, root: Path) -> list[str]:

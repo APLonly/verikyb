@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from verikyb.models import FIGURES, WORKSPACE_TABS, FlagStatus, Tab, Workspace, most_severe_first
 from verikyb.web.api_client import at_once
 from verikyb.web.blueprints.chat import chat_panel
+from verikyb.web.blueprints.due_diligence import JURISDICTIONS
 from verikyb.web.charts import figures_chart, ratios_charts
 from verikyb.web.users import require_sign_in, user_api
 
@@ -29,7 +30,7 @@ def index() -> str:
     """Every customer, one per request, newest first; the search matches the customer name, the
     company number or the request ID, as the API does."""
     q = request.args.get("q", "").strip()
-    return render_template("customers/index.html", requests=user_api().requests(q=q or None), q=q)
+    return render_template("customers/index.html", requests=user_api().requests(q=q or None), q=q, jurisdictions=JURISDICTIONS)
 
 
 @bp.get("/<request_id:request_id>")

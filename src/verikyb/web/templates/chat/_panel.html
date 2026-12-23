@@ -1,6 +1,7 @@
-{# The chat beside a tab: this tab's thread, three suggested questions for whoever is signed in, and a
-   question box. `chat` is a ChatPanel, or none when the chat cannot be reached. A question without an
-   answer in the thread (the page moved on while it was answered) gets its streaming bubble back. #}
+{# The chat beside a tab: the reader's own conversation about the customer, the same on every tab; three
+   questions the open tab suggests to them; and a question box. `chat` is a ChatPanel, or none when the
+   chat cannot be reached. A question without an answer yet (the page moved on while it was answered)
+   gets its streaming bubble back, from the tab it was asked on. #}
 <section class="card mb-4" aria-labelledby="chat-title">
   <div class="card-body">
     <h2 id="chat-title" class="section-title">Ask about this customer</h2>
@@ -8,7 +9,7 @@
       <p class="small text-body-secondary mb-0">The chat is unavailable right now. The tab's content is up to date; try the chat again shortly.</p>
     {% else %}
       {% set ask_url = url_for("chat.ask", workspace=chat.workspace, request_id=chat.request_id, tab=chat.tab) %}
-      <p class="small text-body-secondary">Answers rest on this case's evidence and show it. The assistant does not recommend decisions.</p>
+      <p class="small text-body-secondary">Your own conversation about this customer, the same on every tab. Answers come from the case file and show their evidence; the assistant does not recommend decisions. Messages are kept for quality checks.</p>
       {# A log: each message is read out once, when it is added whole. The answer streaming in is
          aria-busy (chat/_pending.html), so it is read when it is stored, not piece by piece. #}
       <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
@@ -16,7 +17,7 @@
         {% for message in chat.messages %}
           {% with error = none %}{% include "chat/_message.html" %}{% endwith %}
           {% if message.role == "user" and message.message_id not in answered %}
-            {% with workspace = chat.workspace, request_id = chat.request_id, tab = chat.tab, message_id = message.message_id %}{% include "chat/_pending.html" %}{% endwith %}
+            {% with workspace = message.workspace, request_id = message.request_id, tab = message.tab, message_id = message.message_id %}{% include "chat/_pending.html" %}{% endwith %}
           {% endif %}
         {% endfor %}
       </div>

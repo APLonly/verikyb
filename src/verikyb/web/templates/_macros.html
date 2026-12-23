@@ -61,6 +61,9 @@
 {# A moment, in UTC, as people read it: "16 Dec 2026 14:05". #}
 {% macro when(value) %}{{ value | utc if value else "" }}{% endmacro %}
 
+{# An amount in US dollars. A model call can cost a small part of a cent: shown as that, never as nothing. #}
+{% macro usd(value) %}{% if 0 < value < 0.0001 %}&lt;$0.0001{% else %}${{ ("{:,.4f}" if 0 < value < 0.01 else "{:,.2f}").format(value) }}{% endif %}{% endmacro %}
+
 {# A share in whole percent; a trace of something is 1%, not none. #}
 {% macro share_of(used, total) %}{{ [1, (100 * used / total) | round | int] | max if used else 0 }}%{% endmacro %}
 
@@ -71,6 +74,24 @@
   <div class="meter-figures"><span>{{ name }}</span><span>{{ figures }}</span></div>
   <div class="meter{{ ' is-high' if limit and share >= 85 }}" aria-hidden="true"><span style="width: {{ "%.1f" | format(share) }}%"></span></div>
 {%- endmacro %}
+
+{# How a table divides its width, in percent, column by column. Every table's columns are fixed
+   (verikyb.css), so the same table looks the same for every customer, whatever is written in it: a
+   long word wraps inside its own column. Columns with no share given divide what is left. Put each
+   table in a .table-responsive of its own: on a narrow screen it scrolls there, and app.js shows a
+   long one five rows at a time. #}
+{% macro columns() %}<colgroup>{% for share in varargs %}<col style="width: {{ share }}%">{% endfor %}</colgroup>{% endmacro %}
+
+{# Under a table that shows one page of a longer list: where it stands, and the pages beside it, a URL
+   or none each. app.js draws the same under a table whose rows are all in the page. #}
+{% macro pager(first, last, total, previous, next) %}
+  <nav class="pager" aria-label="Pages"><span>{{ first if first == last else first ~ "–" ~ last }} of {{ total }}</span>
+    {% for name, url in (("Previous", previous), ("Next", next)) %}
+      {% if url %}<a class="btn btn-sm btn-outline-secondary" href="{{ url }}">{{ name }}</a>
+      {% else %}<span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">{{ name }}</span>{% endif %}
+    {% endfor %}
+  </nav>
+{% endmacro %}
 
 {# A chart, drawn by customers.js from data the server worked out: a gap where a value is missing. The
    table it names, below it, holds the same numbers. #}

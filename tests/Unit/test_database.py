@@ -10,6 +10,7 @@ from alembic.runtime.migration import MigrationContext
 from psycopg.pq import TransactionStatus
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import Connection, Engine, inspect
+from sqlalchemy.dialects.postgresql.base import ischema_names
 from sqlalchemy.exc import OperationalError
 
 from verikyb import cli
@@ -17,7 +18,7 @@ from verikyb.db import DatabaseNotConfiguredError, WrongEnvironmentError, connin
 from verikyb.db import engine as database
 from verikyb.db.engine import at_once, warm
 from verikyb.db.migrate import current, head, marked_environment, upgrade_database
-from verikyb.db.schema import metadata
+from verikyb.db.schema import Vector, metadata
 from verikyb.db.temporary import NoTestDatabaseError, temporary_database
 from verikyb.settings import Environment, Settings
 
@@ -113,7 +114,8 @@ def test_a_database_marked_for_another_environment_is_refused_unchanged(fresh: E
     assert marked_environment(fresh) == marked.value
 
 
-def test_the_tables_the_code_queries_are_the_tables_the_migrations_make(fresh: Engine) -> None:
+def test_the_tables_the_code_queries_are_the_tables_the_migrations_make(fresh: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(ischema_names, "vector", Vector)  # else SQLAlchemy reads pgvector's columns as unknown, and leaves them out of the comparison
     upgrade_database(fresh, DEV)
 
     with fresh.connect() as connection:

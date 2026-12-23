@@ -17,7 +17,7 @@ from verikyb.rag.corpus import PolicyChunk
 from verikyb.rag.hybrid import DENSE_SIZE, SHORTLIST, text_hash, vector_literal
 from verikyb.rag.retriever import PolicyIndex, PolicySearchUnavailableError
 
-POLICY = Path(__file__).resolve().parents[2] / "data" / "policies" / "internal_risk_policy.md"
+POLICY = Path(__file__).resolve().parents[2] / "config" / "policies" / "internal_risk_policy.md"
 SIZE = DENSE_SIZE  # the tables' vectors have the real model's size
 
 
@@ -221,7 +221,7 @@ async def test_a_changed_passage_is_embedded_again_and_a_removed_one_is_gone(db_
 
     assert later.embedded == ["second text"]
     with db_engine.connect() as connection:
-        assert dict(connection.execute(select(policy_chunks.c.chunk_id, policy_chunks.c.text)).tuples().all()) == {"a": "second text", "b": "kept as it is"}
+        assert dict(connection.execute(select(policy_chunks.c.chunk_id, policy_chunks.c.text)).all()) == {"a": "second text", "b": "kept as it is"}
 
 
 @pytest.mark.anyio

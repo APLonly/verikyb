@@ -1,6 +1,6 @@
 {# The concentration measures the API computes (finance/concentration.py documents each formula):
    ownership, geography, sector and portfolio, and what is not computed, and why. #}
-{% from "_macros.html" import cite %}
+{% from "_macros.html" import cite, columns %}
 {% set ownership = concentration.ownership %}
 
 <section class="panel" aria-labelledby="ownership-title">
@@ -12,14 +12,15 @@
       {% if ownership.highly_concentrated is true %}highly concentrated, even at the low end.
       {%- elif ownership.highly_concentrated is false %}not above the 2,500 line for high concentration, even at the high end.
       {%- else %}highly concentrated or not, depending on the exact holdings within the bands.{% endif %}</p>
-    <table class="table table-sm small" aria-labelledby="ownership-title">
+    <div class="table-responsive"><table class="table table-sm small" aria-labelledby="ownership-title">
+      {{ columns(45, 25, 30) }}
       <thead><tr><th scope="col">Direct shareholder</th><th scope="col">Share</th><th scope="col">Source</th></tr></thead>
       <tbody>
         {% for holding in ownership.shareholdings %}
           <tr><td>{{ holding.holder }}</td><td>{{ percent(holding.min_pct, holding.max_pct) }}</td><td>{{ cite(holding.evidence_ids) }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% else %}
     <p class="small text-body-secondary">No disclosed shareholdings, so there is no index to compute.</p>
   {% endif %}
@@ -33,7 +34,8 @@
 
 <section class="panel" aria-labelledby="geography-title">
   <h2 id="geography-title" class="section-title">Geography</h2>
-  <table class="table table-sm small align-top" aria-labelledby="geography-title">
+  <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="geography-title">
+    {{ columns(22, 36, 18, 24) }}
     <thead><tr><th scope="col">Country</th><th scope="col">Parties</th><th scope="col">FATF</th><th scope="col">Source</th></tr></thead>
     <tbody>
       {% for country in concentration.countries %}
@@ -52,7 +54,7 @@
         <tr><td colspan="4" class="text-body-secondary">No countries recorded{{ ": the company is not identified in the registers" if detail.case.registry is none }}.</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="form-text">The countries of the group's companies, of the owners and of the serving officers (where they
     live), marked when the FATF lists them for a call for action or increased monitoring.</p>
 </section>
@@ -78,7 +80,8 @@
 
 <section class="panel" aria-labelledby="portfolio-title">
   <h2 id="portfolio-title" class="section-title">Portfolio</h2>
-  <table class="table table-sm small align-top" aria-labelledby="portfolio-title">
+  <div class="table-responsive"><table class="table table-sm small align-top" aria-labelledby="portfolio-title">
+    {{ columns(13, 24, 21, 42) }}
     <thead><tr><th scope="col">Same</th><th scope="col">Value</th><th scope="col">Share of all requests</th><th scope="col">Requests</th></tr></thead>
     <tbody>
       {% for share in concentration.portfolio %}
@@ -90,7 +93,7 @@
         </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="form-text">Share = requests in the workbench with the same group (the GLEIF ultimate parent, else the largest
     company owner, else the company itself), sector division or country, out of all requests, this one included.</p>
 </section>

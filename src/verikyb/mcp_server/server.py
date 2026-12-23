@@ -1,7 +1,7 @@
 """The VeriKYB MCP server: ten read-only KYB data tools.
 
 The pipeline's agents reach every registry, list and policy through these tools, and so can any
-MCP client, such as Claude Desktop (docs/mcp.md). No tool can change, approve or submit a request:
+MCP client, such as Claude Desktop. No tool can change, approve or submit a request:
 none takes a request ID, and none writes anywhere.
 """
 

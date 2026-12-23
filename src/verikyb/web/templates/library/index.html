@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf_field %}
+{% from "_macros.html" import columns, csrf_field %}
 
 {% block title %}Library · VeriKYB{% endblock %}
 
@@ -50,6 +50,7 @@
 <div class="card table-card"><div class="table-responsive">
   <table class="table align-middle">
     <caption>{{ documents | length }} document{{ "" if documents | length == 1 else "s" }} in the library, newest first.</caption>
+    {{ columns(*((34, 16, 16, 18, 16) if admin else (40, 20, 20, 20))) }}
     <thead><tr><th scope="col">Document</th><th scope="col">Applies to</th><th scope="col">Uploaded</th><th scope="col">Search</th>{% if admin %}<th scope="col">Manage</th>{% endif %}</tr></thead>
     <tbody>
       {% for document in documents %}

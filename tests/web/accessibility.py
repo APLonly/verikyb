@@ -14,7 +14,9 @@ returns the problems it found as sentences, empty when there are none:
   by a click on an element that is not a link, a button or a form control; no positive tabindex;
   `autofocus` only where focus can go;
 - streamed content (`sse-swap`) inside a live region, so what arrives is announced;
-- a chart (`canvas`) or a drawn graph that describes itself and points at a table of the same data.
+- a chart (`canvas`) or a drawn graph that describes itself and points at a table of the same data;
+- a table in a scroll box of its own, so the page itself never scrolls sideways (WCAG 1.4.10), with
+  a share of the width fixed for its columns, so it looks the same whatever is written in it.
 """
 
 import re
@@ -197,6 +199,8 @@ def _common(nodes: list[Node]) -> list[str]:
             problems.append(f"{node.describe()} has no caption")
         if node.tag == "table" and not [n for n in node.walk() if n.tag == "th"]:
             problems.append(f"{node.describe()} has no header cells")
+        if node.tag == "table" and (problem := _layout_problem(node)):
+            problems.append(f"{node.describe()} {problem}")
         if node.tag == "fieldset" and not _children(node, "legend"):
             problems.append(f"{node.describe()} has no legend")
         if node.get("role") in ("group", "region", "img", "dialog") and not (node.get("aria-label") or node.get("aria-labelledby")):
@@ -226,6 +230,17 @@ def _common(nodes: list[Node]) -> list[str]:
                 problems.append(f"{node.describe()} points at no table of the same data")
 
     return problems
+
+
+def _layout_problem(table: Node) -> str | None:
+    box = table.parent
+    if box is None or "table-responsive" not in (box.get("class") or "").split() or len(box.children) > 1:
+        return "is not in a .table-responsive of its own"
+    shares = [float(share) for col in table.walk() if col.tag == "col" for share in re.findall(r"width: ([\d.]+)%", col.get("style") or "")]
+    columns = len([cell for cell in next(row for row in table.walk() if row.tag == "tr").children if isinstance(cell, Node)])
+    if not shares or len(shares) > columns or sum(shares) > 100 or (len(shares) == columns and sum(shares) != 100):
+        return f"divides its {columns} columns as {shares}, not as 100% of its width"
+    return None
 
 
 def _by_tag(nodes: list[Node]) -> dict[str, list[Node]]:

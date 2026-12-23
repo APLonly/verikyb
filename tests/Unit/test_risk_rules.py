@@ -17,7 +17,7 @@ from verikyb.sources.fca import FcaFirm
 from verikyb.sources.registry import RegistryCompany, RegistryOfficer
 
 ROOT = Path(__file__).resolve().parents[2]
-POLICY = ROOT / "data" / "policies" / "internal_risk_policy.md"
+POLICY = ROOT / "config" / "policies" / "internal_risk_policy.md"
 CONFIG = ROOT / "config"
 CONTEXT = RuleContext(load_thresholds(CONFIG), load_high_risk_countries(CONFIG))
 NOW = datetime(2026, 12, 1, tzinfo=UTC)

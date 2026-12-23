@@ -2,6 +2,7 @@
 in order with who made it and the value before, and a run that reads them when it starts. The
 gateway holds a run to its token limit before each call, by an estimate of the prompt."""
 
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -145,6 +146,26 @@ def test_a_prompt_is_estimated_from_its_text_images_and_tools() -> None:
     assert 400 <= plain <= 600  # 50 sentences of 9 or so tokens
     assert with_image - plain >= 1_000
     assert with_tools > plain + 100
+
+
+@pytest.mark.anyio
+async def test_a_prompt_is_counted_off_the_event_loop(sent: tuple[LLMGateway, list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch) -> None:
+    """A long prompt takes a while to count, and the first count loads the word list: nobody else waits for it."""
+    counted_in: list[threading.Thread] = []
+
+    def noted(messages: Any, options: Any = None) -> int:
+        counted_in.append(threading.current_thread())
+        return 100
+
+    monkeypatch.setattr("verikyb.llm.gateway.estimate_tokens", noted)
+    token = _in_run(tokens=10_000)
+    try:
+        await sent[0].complete(ModelTask.EXTRACTION, PROMPT)  # type: ignore[arg-type]
+    finally:
+        RUN_USAGE.reset(token)
+
+    assert len(counted_in) == 1
+    assert counted_in != [threading.current_thread()]
 
 
 @pytest.mark.anyio

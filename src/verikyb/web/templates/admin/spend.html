@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chart as draw, csrf_field, label %}
+{% from "_macros.html" import chart as draw, columns, csrf_field, label, usd %}
 
 {% block title %}Spend · Admin · VeriKYB{% endblock %}
 
@@ -11,7 +11,6 @@
   <script src="{{ url_for('static', filename='customers.js') }}" defer></script>
 {% endblock %}
 
-{% macro usd(value) %}${{ "{:,.2f}".format(value) if value >= 0.01 or value == 0 else "{:,.4f}".format(value) }}{% endmacro %}
 {% macro unpriced(totals) %}{% if totals.unpriced_calls %} <span class="badge text-bg-warning" title="These calls have no price, so the cost shown is less than the real one">+ {{ totals.unpriced_calls }} unpriced</span>{% endif %}{% endmacro %}
 
 {% macro breakdown(title, rows, table_id, key_label) %}
@@ -19,6 +18,7 @@
     <h2 class="section-title" id="{{ table_id }}-title">{{ title }}</h2>
     <div class="table-responsive">
       <table class="table table-sm small" aria-labelledby="{{ table_id }}-title">
+        {{ columns(28, 18, 34, 20) }}
         <thead><tr><th scope="col">{{ key_label }}</th><th scope="col" class="text-end">Calls</th><th scope="col" class="text-end">Tokens in / out</th><th scope="col" class="text-end">Cost</th></tr></thead>
         <tbody>
           {% for row in rows %}
@@ -61,14 +61,15 @@
     </form>
   </div>
   {% if checks %}
-    <table class="table table-sm mt-3" aria-labelledby="models-title">
+    <div class="table-responsive mt-3"><table class="table table-sm" aria-labelledby="models-title">
+      {{ columns(24, 62, 14) }}
       <thead><tr><th scope="col">Used for</th><th scope="col">Result</th><th scope="col" class="text-end">Seconds</th></tr></thead>
       <tbody>
         {% for check in checks %}
           <tr><td>{{ label(check.task) }}</td><td>{% if check.problem %}<span class="badge text-bg-danger">No answer</span> {{ check.problem }}{% else %}<span class="badge text-bg-success">Answered</span> {{ check.model }}{% endif %}</td><td class="text-end">{{ check.seconds }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   {% elif checks is not none %}
     <p class="small mt-3 mb-0">The service was started without its language models, so there is nothing to test.</p>
   {% endif %}
@@ -122,6 +123,7 @@
     <div class="table-responsive">
       <table class="table table-sm small" id="by-day-table">
         <caption>Model calls, tokens and cost per day (UTC), oldest first.</caption>
+        {{ columns(28, 18, 34, 20) }}
         <thead><tr><th scope="col">Day</th><th scope="col" class="text-end">Calls</th><th scope="col" class="text-end">Tokens in / out</th><th scope="col" class="text-end">Cost</th></tr></thead>
         <tbody>
           {% for row in report.by_day %}
@@ -144,6 +146,7 @@
   <h2 class="section-title" id="prices-title">Prices</h2>
   <div class="table-responsive">
     <table class="table table-sm small" aria-labelledby="prices-title">
+      {{ columns(26, 20, 20, 17, 17) }}
       <thead><tr><th scope="col">Model</th><th scope="col" class="text-end">Input, per million tokens</th><th scope="col" class="text-end">Output, per million tokens</th><th scope="col">From</th><th scope="col">Set by</th></tr></thead>
       <tbody>
         {% for price in report.prices %}
@@ -174,7 +177,7 @@
       <input class="form-control" id="effective_from" name="effective_from" type="date" aria-describedby="from-help">
     </div>
     <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit">Save price</button></div>
-    <div class="form-text col-12" id="from-help">Leave the day empty for "from now". A day in the past prices the calls made since then too.</div>
+    <div class="form-text col-12" id="from-help">Leave the day empty for today. A model's first price also covers the calls made before it; a later one counts from its day on. To correct a price, save it again with the same day.</div>
   </form>
 </section>
 {% endblock %}
