@@ -1,0 +1,194 @@
+name: verikyb-local
+
+x-restricted: &restricted
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  init: true
+
+x-app: &app
+  <<: *restricted
+  image: verikyb-local:phase2
+  pull_policy: never
+  platform: linux/amd64
+  user: "10001:10001"
+  stop_grace_period: 30s
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+
+services:
+  # Generate independent local values once. Only the intended services mount each volume.
+  init-keys:
+    <<: *restricted
+    image: verikyb-local:phase2
+    pull_policy: never
+    platform: linux/amd64
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["python", "-I", "-S", "-B", "-c"]
+    command:
+      - |
+        from pathlib import Path
+        import re
+        import secrets
+
+        for name in ("admin", "database", "api", "web"):
+            key = Path("/keys") / name / "value"
+            if key.exists():
+                if not re.fullmatch("[a-f0-9]{64}", key.read_text()):
+                    raise SystemExit("Invalid local key volume. Inspect the local project.")
+                continue
+            temporary = key.with_suffix(".new")
+            temporary.write_text(secrets.token_hex(32))
+            temporary.chmod(0o444)
+            temporary.replace(key)
+    volumes:
+      - admin-key:/keys/admin
+      - database-key:/keys/database
+      - api-key:/keys/api
+      - web-key:/keys/web
+
+  database:
+    image: pgvector/pgvector:0.8.2-pg16-bookworm@sha256:6d5c7b5aa3eb2098a2365f6d8cff723fded9e0e680757908b0b144b47f9c069c
+    platform: linux/amd64
+    depends_on:
+      init-keys:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: verikyb
+      POSTGRES_PASSWORD_FILE: /keys/admin/value
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - admin-key:/keys/admin:ro
+      - database-key:/keys/database:ro
+      - type: bind
+        source: ./bootstrap.sql
+        target: /docker-entrypoint-initdb.d/10-verikyb.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [storage]
+    mem_limit: 768m
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$(cat /keys/database/value)"
+          psql -X -h 127.0.0.1 -U verikyb -d verikyb -Atqc
+          "SELECT 1 FROM pg_extension, pg_roles WHERE extname = 'vector'
+          AND string_to_array(extversion, '.')::int[] >= ARRAY[0,8]
+          AND rolname = current_user AND NOT (rolsuper OR rolcreatedb OR rolcreaterole)" | grep -qx 1
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 10s
+
+  api:
+    <<: *app
+    build:
+      context: ../..
+      additional_contexts:
+        dependency_wheels: ${VERIKYB_WHEELHOUSE:-../../../verikyb-phase2-wheelhouse}
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [app, storage]
+    mem_limit: 2g
+    environment:
+      VERIKYB_ENVIRONMENT: development
+      VERIKYB_SOURCES: replay
+      VERIKYB_STATE_DIR: /home/app/state
+      VERIKYB_MODELS_DIR: /home/app/models
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        VERIKYB_API_TOKEN="$$(cat /keys/api/value)"
+        db_password="$$(cat /keys/database/value)"
+        test -n "$$VERIKYB_API_TOKEN" && test -n "$$db_password" || exit 1
+        export VERIKYB_API_TOKEN
+        export VERIKYB_DATABASE_URL="postgresql://verikyb:$$db_password@database:5432/verikyb"
+        exec uvicorn verikyb.api.app:create_app --factory --host 0.0.0.0 --port 8000 --workers 1 --no-access-log
+    volumes:
+      - database-key:/keys/database:ro
+      - api-key:/keys/api:ro
+      - app-data:/home/app
+      - type: bind
+        source: ../../data/fixtures
+        target: /app/data/fixtures
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../data/policies
+        target: /app/data/policies
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3) as response:
+              raise SystemExit(0 if response.status == 200 and json.load(response)["status"] == "ok" else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  ui:
+    <<: *app
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [frontend, app]
+    ports: ["127.0.0.1:5000:5000"]
+    mem_limit: 1g
+    environment:
+      VERIKYB_API_URL: http://api:8000
+      VERIKYB_WEB_SECURE_COOKIES: "false"
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      HOME: /tmp
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        VERIKYB_API_TOKEN="$$(cat /keys/api/value)"
+        VERIKYB_WEB_SECRET_KEY="$$(cat /keys/web/value)"
+        test -n "$$VERIKYB_API_TOKEN" && test -n "$$VERIKYB_WEB_SECRET_KEY" || exit 1
+        export VERIKYB_API_TOKEN VERIKYB_WEB_SECRET_KEY
+        exec flask --app verikyb.web.app:create_app run --host 0.0.0.0 --port 5000 --with-threads --no-reload --no-debugger
+    volumes:
+      - api-key:/keys/api:ro
+      - web-key:/keys/web:ro
+      - type: bind
+        source: ./smoke.py
+        target: /opt/preview/smoke.py
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "/opt/preview/smoke.py", "--ui-only"]
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 20s
+
+networks:
+  frontend: {}
+  app:
+    internal: true
+  storage:
+    internal: true
+
+volumes:
+  admin-key:
+  database-key:
+  api-key:
+  web-key:
+  pg-data:
+  app-data:

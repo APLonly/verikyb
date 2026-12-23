@@ -3,7 +3,6 @@
 set -euo pipefail
 python3 -I -B -u - <<'PY'
 import hashlib
-import http.client
 import json
 import os
 import re
@@ -12,9 +11,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
-import urllib.error
-import urllib.request
 import uuid
 from pathlib import Path
 
@@ -112,42 +108,19 @@ def rotate_cache(cache, exported, root):
         shutil.rmtree(scoped_path(backup, root))
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def smoke(base):
-    require(re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", base), "Smoke tests require a loopback-only port.")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    deadline = time.monotonic() + 90
-
-    def get(path, maximum, per_request):
-        remaining = deadline - time.monotonic()
-        require(remaining > 0, "Local smoke-test deadline expired.")
-        with opener.open(base + path, timeout=min(per_request, remaining)) as response:
-            payload = response.read(maximum + 1)
-            require(len(payload) <= maximum, "Local smoke response exceeded its size limit.")
-            return response.status, payload
-
-    while time.monotonic() < deadline:
-        try:
-            status, body = get("/health", 4096, 3)
-            health = json.loads(body)
-            if status == 200 and isinstance(health, dict) and health.get("status") == "ok":
-                break
-        except (OSError, ValueError, http.client.HTTPException) as _error:
-            pass
-        time.sleep(min(1, max(0, deadline - time.monotonic())))
-    else:
-        raise SystemExit("The built image did not pass /health; no release artifact is permitted.")
-    status, body = get("/openapi.json", 2 * 1024 * 1024, 10)
-    schema = json.loads(body)
-    require(status == 200 and isinstance(schema, dict) and schema.get("openapi")
-            and isinstance(schema.get("paths"), dict) and "/health" in schema["paths"], "OpenAPI smoke test failed.")
-    status, body = get("/docs", 1024 * 1024, 10)
-    require(status == 200 and b"swagger-ui" in body, "Swagger smoke test failed.")
-    return {"health": 200, "docs": 200, "openapi": 200}
+def smoke(tag, image_id):
+    runner = Path(os.environ["BUILD_SOURCESDIRECTORY"]) / "deploy" / "local" / "verify_image.py"
+    require(runner.is_file(), "Private image verifier is missing.")
+    arguments = [sys.executable, "-I", "-B", str(runner), tag, "--expected-id", image_id, "--prepare-database"]
+    try:
+        receipt = json.loads(command(arguments, timeout=720))
+    except (ValueError, TypeError):
+        raise SystemExit("Malformed smoke verification evidence.") from None
+    require(isinstance(receipt, dict) and receipt.get("imageId") == image_id, "Private smoke image identity differs.")
+    result = receipt.get("smoke")
+    require(isinstance(result, dict) and set(result) == {"health", "docs", "openapi"}
+            and all(type(code) is int and code == 200 for code in result.values()), "Incomplete private smoke evidence.")
+    return result
 
 
 def main():
@@ -186,22 +159,12 @@ def main():
     require(temporary_root.is_dir(), "Agent temporary directory is unavailable.")
     builder = "verikyb-ci-" + run + "-" + attempt + "-" + uuid.uuid4().hex[:12]
     created = False
-    cidfile = None
     try:
         with tempfile.TemporaryDirectory(prefix="verikyb-image-", dir=temporary_root) as temporary:
             directory = Path(temporary)
             docker_config = directory / "docker-config"
             docker_config.mkdir()
             environment["DOCKER_CONFIG"] = str(docker_config)
-            cidfile = directory / "container.id"
-
-            def remove_container():
-                if cidfile.exists():
-                    identifier = cidfile.read_text(encoding="ascii").strip()
-                    require(re.fullmatch(r"[0-9a-f]{64}", identifier), "Unexpected local smoke container identity.")
-                    command(["docker", "rm", "--force", identifier])
-                    cidfile.unlink()
-
             try:
                 # A random builder name, explicit driver and no --use preserve global builder selection.
                 command(["docker", "buildx", "create", "--name", builder, "--driver", "docker-container"])
@@ -220,13 +183,10 @@ def main():
                 require(image.get("revision") == commit and image.get("source") == "https://github.com/APLonly/verikyb"
                         and image.get("run") == run and image.get("definition") == definition, "Built image source labels differ.")
                 require(re.fullmatch(r"sha256:[0-9a-f]{64}", image.get("id", "")), "Missing actual image identity.")
-                command(["docker", "run", "--detach", "--cidfile", str(cidfile), "--publish", "127.0.0.1::8000", tag])
-                identifier = cidfile.read_text(encoding="ascii").strip()
-                require(re.fullmatch(r"[0-9a-f]{64}", identifier), "Unexpected local smoke container identity.")
-                port = command(["docker", "port", identifier, "8000/tcp"])
-                require(re.fullmatch(r"127\.0\.0\.1:[0-9]{1,5}", port), "Unexpected local container port binding.")
-                result = smoke("http://" + port)
-                remove_container()
+                print("Checking the built image with private PostgreSQL, replay data and the UI.", flush=True)
+                result = smoke(tag, image["id"])
+                verified_id = command(["docker", "image", "inspect", tag, "--format", "{{.Id}}"])
+                require(verified_id == image["id"], "Build tag changed during verification.")
                 (evidence / "smoke.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
                 command(["docker", "image", "save", "--output", str(archive), tag], timeout=300)
                 require(archive.is_file() and archive.stat().st_size > 0, "Image archive was not created.")
@@ -239,7 +199,6 @@ def main():
                 rotate_cache(cache, exported, workspace)
                 print("Built and smoke-tested one production image; archive and actual build evidence are ready.", flush=True)
             finally:
-                remove_container()
                 if created:
                     command(["docker", "buildx", "rm", builder])
                     created = False

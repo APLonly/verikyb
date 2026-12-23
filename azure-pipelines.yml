@@ -238,7 +238,7 @@ stages:
                     "docker-layers-v1" | "$(Agent.OS)" | "$(Agent.OSArchitecture)" | "linux-amd64-python314-bookworm-uv0125" | Dockerfile | pyproject.toml | uv.lock | README.md
                   path: $(Pipeline.Workspace)/docker-cache
               - bash: bash deploy/ci/build_image.sh
-                displayName: Build production image once and verify local HTTP endpoints
+                displayName: Build once and verify the private UI, API and PostgreSQL
                 env:
                   CI_DEFINITION_ID: $(ciDefinitionId)
                   EXPECTED_SUBSCRIPTION: $(expectedSubscriptionId)
@@ -258,7 +258,8 @@ stages:
           - job: PublishImage
             displayName: Publish the same tested image without running application code
             dependsOn: BuildImage
-            condition: succeeded()
+            # Hold ACR publishing through the smoke and security rollout. Restoring it requires a reviewed change.
+            condition: and(succeeded(), false)
             timeoutInMinutes: 25
             steps:
               - checkout: self
