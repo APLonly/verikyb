@@ -323,7 +323,7 @@ def jumbled() -> FlaskClient:
     """The UI on a stub API whose only request, KYB-01, has six flags out of order."""
     exported = _case("quillon_sent_back")
     template = exported.detail.case.flags[0]
-    flags = [template.model_copy(update={"flag_id": f"F{n}", "severity": severity, "status": status, "cleared_reason": "Explained" if status == "cleared" else None, "title": f"Flag {n}"}) for n, (severity, status) in enumerate(ORDER)]
+    flags = [template.model_copy(update={"flag_id": f"F{n}", "severity": RiskLevel(severity), "status": FlagStatus(status), "cleared_reason": "Explained" if status == "cleared" else None, "title": f"Flag {n}"}) for n, (severity, status) in enumerate(ORDER)]
     detail = exported.detail.model_copy(update={"case": exported.detail.case.model_copy(update={"flags": flags})})
 
     def serve(request: httpx.Request) -> httpx.Response:

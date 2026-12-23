@@ -1,4 +1,5 @@
 import re
+import shutil
 from pathlib import Path
 
 import pymupdf
@@ -9,7 +10,7 @@ from verikyb.rag.chunking import chunk_pages, chunk_rules
 from verikyb.rag.corpus import load_policy_chunks, missing_documents
 
 ROOT = Path(__file__).resolve().parents[2]
-POLICY = ROOT / "data" / "policies" / "internal_risk_policy.md"
+POLICY = ROOT / "config" / "policies" / "internal_risk_policy.md"
 
 RULES = """# Policy
 
@@ -93,10 +94,10 @@ def test_a_blank_page_gives_no_passage() -> None:
 # The corpus
 
 
-def test_the_internal_policy_loads_as_rule_chunks(config_dir: Path, tmp_path: Path) -> None:
-    corpus = load_policy_corpus(config_dir)
-    (tmp_path / "data" / "policies").mkdir(parents=True)
-    (tmp_path / "data" / "policies" / "internal_risk_policy.md").write_text(POLICY.read_text(encoding="utf-8"), encoding="utf-8")
+def test_the_internal_policy_loads_as_rule_chunks_where_only_the_config_is(config_dir: Path, tmp_path: Path) -> None:
+    """As in production's image, which holds the code and config/ and nothing of data/."""
+    shutil.copytree(config_dir, tmp_path / "config")
+    corpus = load_policy_corpus(tmp_path / "config")
 
     chunks = load_policy_chunks(corpus, tmp_path)  # no regulator PDFs downloaded here
 

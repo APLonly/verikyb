@@ -156,9 +156,3 @@ async def test_models_get_the_same_tool_schemas_as_any_mcp_client(toolbox: Toolb
     assert screen["function"]["name"] == "screen_name"
     assert "Sanctions" in screen["function"]["description"]
     assert set(screen["function"]["parameters"]["required"]) == {"name", "kind"}
-
-
-def test_the_docs_list_every_tool() -> None:
-    docs = (ROOT / "docs" / "mcp.md").read_text(encoding="utf-8")
-
-    assert all(f"`{tool}(" in docs for tool in Tool)

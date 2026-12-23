@@ -3,6 +3,7 @@ never reads data/fixtures (the demo's recordings and synthetic world, which its 
 even hold), and it offers no jurisdiction whose registry is the demo's stand-in."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any, get_args
 
@@ -77,6 +78,34 @@ def test_production_refuses_the_demo_s_settings_from_the_environment(monkeypatch
 def test_production_offers_only_the_jurisdictions_with_a_real_registry(tmp_path: Path) -> None:
     assert Settings().jurisdictions == get_args(Jurisdiction)  # development: every one the API takes
     assert production(tmp_path).jurisdictions == ("GB",)  # India's registry is the demo's stand-in
+
+
+# The settings templates, .env.example and .env.production.example
+
+
+def shown_in(template: str) -> dict[str, str]:
+    """Every setting a template shows, the commented-out ones too, without the quotes around a value."""
+    lines = re.findall(r"^(?:# )?([A-Z_]+)=(.*)$", (ROOT / template).read_text(encoding="utf-8"), re.M)
+    return {name: value.strip("'\"") for name, value in lines}
+
+
+@pytest.mark.parametrize("template", [".env.example", ".env.production.example"])
+def test_a_template_names_only_settings_the_app_reads(template: str) -> None:
+    """A misspelled name would be ignored without a word."""
+    settings = {f"VERIKYB_{name.upper()}" for name in Settings.model_fields}
+    model_routes = set(re.findall(r"os\.environ/(\w+)", (ROOT / "config" / "models.yaml").read_text(encoding="utf-8")))
+
+    assert set(shown_in(template)) - settings - model_routes == set()
+
+
+def test_production_takes_every_value_its_template_shows(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in shown_in(".env.production.example").items():
+        monkeypatch.setenv(name, value)
+
+    settings = Settings()
+
+    assert (settings.environment, settings.web_secure_cookies, settings.smtp_security) == (Environment.PRODUCTION, True, "starttls")
+    assert all(getattr(settings, name) for name in (*SOURCE_KEYS, "database_url", "api_token", "web_secret_key"))
 
 
 # The sources

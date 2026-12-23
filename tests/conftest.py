@@ -14,7 +14,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
-import tldextract
 from dotenv import dotenv_values
 from pydantic import SecretStr
 from sqlalchemy import text
@@ -35,11 +34,6 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 _real_connect = socket.socket.connect
 _real_getaddrinfo = socket.getaddrinfo
 _real_sock_connect = BaseProactorEventLoop.sock_connect
-
-# Presidio's email recognizer checks domains with tldextract, which on its first run for each Python
-# version downloads the public suffix list (the cache is keyed by version, so a patch upgrade empties
-# it). The offline guard below is not an error tldextract falls back from, so it uses the list it ships.
-tldextract.tldextract.TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 
 ROOT = Path(__file__).resolve().parents[1]

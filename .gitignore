@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env*.example
 .envrc
 .venv
 env/
@@ -221,10 +223,13 @@ __marimo__/
 
 # experiments
 temp/
-docs/azure-changes.md
-docs/azure-changes.patch
-docs/deployment.md
 
+# What production does not need, on the developers' machines only: documents, evaluations and their tests.
+/internal/
+/tests/internal/
+
+# The archive `make package` writes.
+/verikyb.tar.gz
 
 # Downloaded lists and what they are parsed into: large and not all may be redistributed.
 data/raw/
@@ -242,10 +247,3 @@ data/cache/
 # The synthetic documents: `make data` draws them again, the same every time.
 data/synthetic/documents/
 
-# Rendered page sketches: `uv run python docs/sketches/render.py` makes them again.
-docs/sketches/html/
-docs/sketches/fields.md
-docs/demo-script.md
-
-# Evaluation outputs other than docs/eval-report.md (the fast run's report)
-evals/out/

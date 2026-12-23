@@ -1,0 +1,15 @@
+# What a server does not need: `make package` (git archive) leaves it out, as do GitHub's downloads.
+/.dockerignore             export-ignore
+/.env.example              export-ignore
+/.gitattributes            export-ignore
+/.github                   export-ignore
+/.gitignore                export-ignore
+/.pre-commit-config.yaml   export-ignore
+/Dockerfile                export-ignore
+/azure-pipelines*.yml      export-ignore
+/data/fixtures             export-ignore
+/data/scripts/record.py    export-ignore
+/data/synthetic            export-ignore
+/deploy                    export-ignore
+/main.py                   export-ignore
+/tests                     export-ignore

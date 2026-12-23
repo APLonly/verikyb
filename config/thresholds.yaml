@@ -61,7 +61,7 @@ guardrails:
   pii_score: 0.3
   # The injection screening's score (the higher of the patterns' and the classifier's) at or above
   # which a chat question is not answered, and a document is kept from the models. Measured on this
-  # project's text (evals/injection_scores.py): genuine questions score at most 0.013 and genuine document
+  # project's text (internal/evals/injection_scores.py): genuine questions score at most 0.013 and genuine document
   # sentences, split line by line, at most 0.006; every attack the classifier catches scores 0.9996 or
   # more. 0.5 sits far from both. (Lines joined first, genuine form text scores up to 0.96: why the
   # screening splits line by line.)

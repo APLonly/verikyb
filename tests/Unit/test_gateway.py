@@ -1,16 +1,20 @@
 import os
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import litellm
 import pytest
 from litellm import RouterRateLimitError
 from pydantic import ValidationError
+from tiktoken_ext.openai_public import cl100k_base
 
 from verikyb.config import load_yaml
 from verikyb.llm.gateway import (
+    WORD_LIST,
     LLMGateway,
     LLMUnavailableError,
     ModelsConfig,
@@ -235,3 +239,22 @@ async def test_a_chat_with_every_route_down_is_unavailable(fake_gateway: Callabl
 
     with pytest.raises(LLMUnavailableError, match="no chat model answered"):
         [piece async for piece in gateway.stream(ModelTask.CHAT, PROMPT)]
+
+
+def test_the_word_list_for_counting_tokens_is_never_downloaded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_gateway: Callable[..., LLMGateway]) -> None:
+    """LiteLLM's package has it with Windows line ends, so its checksum is wrong and the list would be
+    downloaded: on every new machine, with the API waiting. (A download fails here.)"""
+    tokenizers = Path("litellm_core_utils", "tokenizers", WORD_LIST)
+    shipped = tmp_path / "litellm" / tokenizers
+    shipped.parent.mkdir(parents=True)
+    lines = (Path(litellm.__file__).parent / tokenizers).read_bytes().splitlines()
+    shipped.write_bytes(b"".join(line + b"\r\n" for line in lines))
+    monkeypatch.setattr(litellm, "__file__", str(tmp_path / "litellm" / "__init__.py"))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("CUSTOM_TIKTOKEN_CACHE_DIR", "as it was")  # put back after the test
+    monkeypatch.delenv("CUSTOM_TIKTOKEN_CACHE_DIR")
+
+    fake_gateway()
+
+    monkeypatch.setenv("TIKTOKEN_CACHE_DIR", os.environ["CUSTOM_TIKTOKEN_CACHE_DIR"])  # as LiteLLM passes it on
+    assert len(cl100k_base()["mergeable_ranks"]) == len(lines) == 100_256

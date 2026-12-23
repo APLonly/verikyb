@@ -23,9 +23,14 @@ from typing import Any
 from urllib.parse import unquote
 
 import spacy
+import tldextract
 from presidio_analyzer import AnalyzerEngine, EntityRecognizer, Pattern, PatternRecognizer, RecognizerRegistry, RecognizerResult
 from presidio_analyzer.nlp_engine import SpacyNlpEngine
 from presidio_analyzer.predefined_recognizers import CreditCardRecognizer, EmailRecognizer, IbanRecognizer, InAadhaarRecognizer, InGstinRecognizer, InPanRecognizer, PhoneRecognizer, UkNinoRecognizer
+
+# Presidio checks an e-mail address's domain with tldextract, which on a new machine first downloads
+# the list of domain endings, without a time limit: the list it ships is used instead.
+tldextract.tldextract.TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 PLACEHOLDER = re.compile(r"<[A-Z_]+_\d+>")
 PARTIAL_PLACEHOLDER = re.compile(r"<[A-Z_]*\d*$")  # the start of one, cut off at the end of a piece of a stream

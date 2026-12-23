@@ -15,7 +15,7 @@
 # First-time setup order:  install make -> install uv -> make setup
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test fix api web run record data evals evals-fast judge redteam
+.PHONY: help setup test fix run-dev run api web run-prod api-prod web-prod db-prod lists package record data
 
 ENV_FILE := $(if $(wildcard .env),--env-file .env)
 
@@ -36,14 +36,60 @@ fix: ## Auto-fix lint issues and reformat
 	uv run ruff check --fix .
 	uv run ruff format .
 
-api: ## Run the API on http://127.0.0.1:8000, reloading on code changes
+# Development: the demo, with the settings in .env
+
+run-dev: ## Development: the whole app, API and UI, reloading on code changes; Ctrl+C stops both
+	$(MAKE) -j2 api web
+
+run: run-dev ## The same as run-dev
+
+api: ## Development: the API alone, on http://127.0.0.1:8000
 	uv run $(ENV_FILE) uvicorn verikyb.api.app:create_app --factory --port 8000 --reload
 
-web: ## Run the UI on http://127.0.0.1:5000, reloading on code changes
+web: ## Development: the UI alone, on http://127.0.0.1:5000
 	uv run $(ENV_FILE) flask --app verikyb.web.app:create_app run --port 5000 --debug
 
-run: ## Run the API and the UI together; Ctrl+C stops both
-	$(MAKE) -j2 api web
+# Production, and a test server: the settings are in .env.production (start from .env.production.example),
+# or already in the environment. Another file, or another address for the UI:
+#   make run-prod PROD_ENV=.env.qa WEB_BIND=0.0.0.0:5000
+PROD_ENV ?= .env.production
+WEB_BIND ?= 127.0.0.1:5000
+PROD := uv run --locked --no-dev $(if $(wildcard $(PROD_ENV)),--env-file $(PROD_ENV))
+LISTS := data/processed/sanctions/ofac_sdn.jsonl
+ifeq ($(OS),Windows_NT)
+# gunicorn runs on Linux and macOS only: this one is for trying production out on Windows.
+WEB_SERVER := flask --app verikyb.web.app:create_app run --port 5000
+else
+WEB_SERVER := gunicorn --config python:verikyb.web.gunicorn_conf --bind $(WEB_BIND)
+endif
+
+# Whatever the settings file says; and Flask is not to read development's .env on its own.
+db-prod api-prod web-prod: export VERIKYB_ENVIRONMENT := production
+web-prod: export FLASK_SKIP_DOTENV := 1
+
+run-prod: db-prod $(LISTS) ## Production: the whole app; tables, sanctions lists, then the API and the UI; Ctrl+C stops both
+	$(MAKE) -j2 api-prod web-prod
+
+api-prod: ## Production: the API alone, on http://127.0.0.1:8000
+	$(PROD) uvicorn verikyb.api.app:create_app --factory --host 127.0.0.1 --port 8000
+
+web-prod: ## Production: the UI alone, on http://127.0.0.1:5000
+	$(PROD) $(WEB_SERVER)
+
+db-prod: ## Production: create the tables, or bring them up to date
+	@$(if $(wildcard $(PROD_ENV)),,echo "There is no $(PROD_ENV) here: the settings are those already in the environment.")
+	$(PROD) verikyb db upgrade
+
+lists: ## Production: download today's sanctions lists (network); then restart the API
+	uv run --locked --no-dev python data/scripts/download.py
+
+$(LISTS): # the first time only
+	$(MAKE) lists
+
+package: ## Pack the last commit into verikyb.tar.gz for a server: no tests, no demo data (see .gitattributes)
+	git -c core.autocrlf=false archive --format=tar.gz --prefix=verikyb/ --output=verikyb.tar.gz HEAD
+
+# Demo data
 
 data: ## Build the synthetic world, then download the lists and policies (network)
 	uv run python data/synthetic/generate.py
@@ -52,14 +98,5 @@ data: ## Build the synthetic world, then download the lists and policies (networ
 record: ## Record the real demo firms into data/fixtures (keys from .env; GLEIF needs none)
 	uv run $(ENV_FILE) python data/scripts/record.py
 
-evals: ## Run the evaluation suite, write docs/eval-report.md, fail on a regression (a model with keys in .env)
-	uv run $(ENV_FILE) python -m evals.run_evals
-
-evals-fast: ## The golden requests only, no model and no ML models: what CI runs
-	uv run python -m evals.run_evals --fast --model none --report evals/out/eval-report-fast.md
-
-judge: ## Judge each report claim against its evidence with DeepEval, write docs/judge-report.md (after make evals; a key in .env)
-	uv run $(ENV_FILE) --script evals/judge.py
-
-redteam: ## Red-team the chat of a running API (make api) with DeepTeam, write docs/redteam-report.md (a key in .env)
-	uv run $(ENV_FILE) --script evals/redteam.py
+# The evaluations' targets, where that folder is: git does not hold it.
+-include internal/Makefile

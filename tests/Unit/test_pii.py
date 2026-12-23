@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import tldextract
 from litellm.types.utils import ChatCompletionMessageToolCall
 from presidio_analyzer import RecognizerResult
 
@@ -248,3 +249,9 @@ def test_a_line_that_cannot_be_masked_is_withheld_and_the_call_does_not_fail(cap
         unmask_logs()
 
     assert caplog.messages == ["log line withheld: it could not be masked (RuntimeError)"]
+
+
+def test_masking_an_email_address_downloads_nothing() -> None:
+    """On a new machine tldextract would fetch the list of domain endings first, without a time limit."""
+    assert tldextract.tldextract.TLD_EXTRACTOR.suffix_list_urls == ()
+    assert MASKER.mask("write to asha@example.co.uk", {}) == "write to <EMAIL_ADDRESS_1>"

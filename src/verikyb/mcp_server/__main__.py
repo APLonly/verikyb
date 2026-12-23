@@ -1,4 +1,4 @@
-"""Runs the MCP server over stdio, for MCP clients such as Claude Desktop: see docs/mcp.md."""
+"""Runs the MCP server over stdio, for MCP clients such as Claude Desktop: `uv run python -m verikyb.mcp_server`."""
 
 from verikyb.ingestion.pii import mask_logs
 from verikyb.mcp_server.server import create_server

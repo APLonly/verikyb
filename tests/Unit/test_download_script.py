@@ -1,9 +1,15 @@
-"""`make data`'s policies: a document that may be downloaded is saved only when the answer really is a PDF; anything else becomes a manual step saying where to save a copy, and a document already in place is left alone. Offline: the publishers are answered by a fake transport."""
+"""`make lists`: a list is downloaded again each day, but not twice in one. Of the policies, a document
+that may be downloaded is saved only when the answer really is a PDF; anything else becomes a manual
+step saying where to save a copy, and a document already in place is left alone. Offline: the
+publishers are answered by a fake transport."""
 
 import importlib.util
+import os
+import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("download", ROOT / "data" / "scripts" / "download.py")
@@ -49,3 +55,12 @@ def test_policies_are_saved_only_as_pdfs_and_the_rest_are_manual_steps(tmp_path:
     assert (tmp_path / "data/raw/policies/allowed.pdf").read_bytes().startswith(b"%PDF")
     assert not (tmp_path / "data/raw/policies/blocked.pdf").exists()
     assert steps == ["save 'A publisher that blocks them' from https://blocked.example/publications as data/raw/policies/blocked.pdf"]
+
+
+@pytest.mark.parametrize(("hours", "fresh"), [(1, True), (23.9, False)], ids=["the same day", "a daily job, a little early"])
+def test_a_daily_job_downloads_every_day(tmp_path: Path, hours: float, fresh: bool) -> None:
+    saved = tmp_path / "SDN.CSV"
+    saved.touch()
+    os.utime(saved, (time.time(), time.time() - hours * 3600))
+
+    assert download.fresh(saved) is fresh
