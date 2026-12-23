@@ -1,0 +1,4 @@
+# Copy outside Git, fill the reviewed names and pass -backend-config=key=... separately.
+storage_account_name = "<existing-state-account>"
+container_name       = "<private-state-container>"
+use_azuread_auth     = true
