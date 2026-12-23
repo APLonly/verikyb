@@ -15,7 +15,6 @@ HERE = Path(__file__).resolve().parent
 SOURCE = (HERE / "build_image.sh").read_text(encoding="utf-8").split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
 COMMIT = "a" * 40
 IMAGE_ID = "sha256:" + hashlib.sha256(b"mock image config").hexdigest()
-CONTAINER_ID = "b" * 64
 
 
 @pytest.fixture
@@ -136,6 +135,8 @@ def configured_main(helper, tmp_path, monkeypatch, cache_hit=False, smoke_failur
     temporary.mkdir()
     sources = workspace / "s"
     (sources / "deploy" / "ci").mkdir(parents=True)
+    (sources / "deploy" / "local").mkdir()
+    (sources / "deploy" / "local" / "verify_image.py").touch()
     (sources / "deploy" / "ci" / "image_evidence.py").write_text("# mocked helper", encoding="utf-8")
     cache = workspace / "docker-cache"
     if cache_hit:
@@ -179,19 +180,20 @@ def configured_main(helper, tmp_path, monkeypatch, cache_hit=False, smoke_failur
             destination = arguments[arguments.index("--cache-to") + 1].split("dest=", 1)[1].split(",", 1)[0]
             write_cache(Path(destination))
         elif arguments[:3] == ["docker", "image", "inspect"]:
+            if arguments[-1] == "{{.Id}}":
+                return IMAGE_ID
             return json.dumps({"id": IMAGE_ID, "user": "10001:10001", "os": "linux", "architecture": "amd64", "revision": COMMIT, "source": "https://github.com/APLonly/verikyb", "run": "10", "definition": "1"})
-        elif arguments[:2] == ["docker", "run"]:
-            Path(arguments[arguments.index("--cidfile") + 1]).write_text(CONTAINER_ID, encoding="ascii")
-            assert arguments[arguments.index("--publish") + 1] == "127.0.0.1::8000"
-            return CONTAINER_ID
-        elif arguments[:2] == ["docker", "port"]:
-            return "127.0.0.1:42800"
+        elif len(arguments) > 3 and arguments[3].endswith("verify_image.py"):
+            assert arguments[4:] == ["verikyb-backend:ci-10-1", "--expected-id", IMAGE_ID, "--prepare-database"]
+            assert timeout >= 600
+            if smoke_failure:
+                raise SystemExit("mock unhealthy image")
+            return json.dumps({"imageId": IMAGE_ID, "smoke": {"health": 200, "docs": 200, "openapi": 200}})
         elif arguments[:3] == ["docker", "image", "save"]:
             Path(arguments[arguments.index("--output") + 1]).write_bytes(b"mock saved image")
         return "" if capture else 0
 
     helper["command"] = fake_command
-    helper["smoke"] = Mock(side_effect=SystemExit("mock unhealthy image")) if smoke_failure else Mock(return_value={"health": 200, "docs": 200, "openapi": 200})
     return calls, cache, evidence, temporary
 
 
@@ -205,7 +207,8 @@ def test_full_build_flow_exports_archive_evidence_and_only_own_cleanup(helper, t
     assert json.loads((evidence / "smoke.json").read_text()) == {"health": 200, "docs": 200, "openapi": 200}
     assert (evidence / "image.tar").read_bytes() == b"mock saved image"
     assert helper["cache_available"](cache) is True
-    assert [c for c in calls if c[:3] == ["docker", "rm", "--force"]] == [["docker", "rm", "--force", CONTAINER_ID]]
+    assert len([c for c in calls if len(c) > 3 and c[3].endswith("verify_image.py")]) == 1
+    assert not any(c[:2] == ["docker", "run"] for c in calls)
     builders = [c for c in calls if c[:3] == ["docker", "buildx", "create"]]
     assert len(builders) == 1
     assert "docker-container" in builders[0]
@@ -226,7 +229,8 @@ def test_failed_smoke_cleans_container_but_never_archives_or_rotates(helper, tmp
     before = (cache / "index.json").read_bytes()
     with pytest.raises(SystemExit, match="mock unhealthy image"):
         helper["main"]()
-    assert [c for c in calls if c[:3] == ["docker", "rm", "--force"]] == [["docker", "rm", "--force", CONTAINER_ID]]
+    assert len([c for c in calls if len(c) > 3 and c[3].endswith("verify_image.py")]) == 1
+    assert not any(c[:2] == ["docker", "run"] for c in calls)
     assert not (evidence / "image.tar").exists()
     assert not (evidence / "smoke.json").exists()
     assert (cache / "index.json").read_bytes() == before
@@ -288,3 +292,27 @@ def test_wrong_ci_definition_rejected_before_any_build_commands(helper, tmp_path
     with pytest.raises(SystemExit, match="trusted CI definition"):
         helper["main"]()
     helper["command"].assert_not_called()
+
+
+@pytest.mark.parametrize("report", ["", "[]", "{}", '{"imageId":"other"}', json.dumps({"imageId": IMAGE_ID, "smoke": {"health": 200}}), json.dumps({"imageId": IMAGE_ID, "smoke": {"health": 200, "docs": 401, "openapi": 200}})])
+def test_smoke_rejects_missing_or_unverified_receipt(helper, tmp_path, monkeypatch, report):
+    configured_main(helper, tmp_path, monkeypatch)
+    helper["command"] = Mock(return_value=report)
+    with pytest.raises(SystemExit):
+        helper["smoke"]("verikyb-backend:ci-10-1", IMAGE_ID)
+
+
+def test_image_retagged_during_smoke_cannot_be_archived(helper, tmp_path, monkeypatch):
+    calls, _cache, evidence, _temporary = configured_main(helper, tmp_path, monkeypatch)
+    command = helper["command"]
+
+    def changed_id(arguments, **kwargs):
+        if arguments[-1] == "{{.Id}}":
+            return "sha256:" + "b" * 64
+        return command(arguments, **kwargs)
+
+    helper["command"] = changed_id
+    with pytest.raises(SystemExit, match="tag changed"):
+        helper["main"]()
+    assert not any(c[:3] == ["docker", "image", "save"] for c in calls)
+    assert not list(evidence.iterdir())
