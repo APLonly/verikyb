@@ -1,6 +1,7 @@
 """The UI's production web server: `gunicorn --config python:verikyb.web.gunicorn_conf`.
 
-gunicorn runs on Linux only, so in the container; `make web` is for development.
+gunicorn runs on Linux and macOS only: in the container, and on a server with `make web-prod`, which
+listens on 127.0.0.1:5000 instead. `make web` is for development.
 """
 
 wsgi_app = "verikyb.web.app:create_app()"

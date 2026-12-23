@@ -31,7 +31,7 @@ VeriKYB draws on public registers, open data and published sanctions lists. This
 
 ## Sanctions and PEP lists
 
-`make data` downloads the published lists to `data/raw/` and converts each to a common entry
+`make lists` downloads the published lists to `data/raw/` and converts each to a common entry
 format (`SanctionsEntry`, in `sources/sanctions.py`), written as JSON Lines to
 `data/processed/sanctions/`. Neither folder is committed: the files are large, and the
 OpenSanctions licence does not permit redistribution.
@@ -51,16 +51,15 @@ shared library are in Postgres.
 | Folder | What it holds | Who uses it | In git |
 | --- | --- | --- | --- |
 | `fixtures/` | Recorded answers of the registers and the news, with the made-up companies' records and sanctions list | Development, the demo and the tests, which work offline with them; never production | Yes |
-| `synthetic/` | The made-up companies, their expected outcomes, and the scripts that write their records and documents | `make data`, the tests and the evaluations | Yes, but not `documents/`, which `make data` draws |
-| `policies/` | The internal risk policy | The agents and the chat, which search and cite it | Yes |
-| `scripts/` | `download.py`, which `make data` runs, and `record.py`, which `make record` runs | Whoever sets the project up | Yes |
-| `processed/` | The sanctions and PEP lists, ready to search | Every screening | No: `make data` writes it |
-| `raw/` | The same lists as they were downloaded; in `policies/`, the FATF and RBI documents | `make data`; the policy search, for the FATF and RBI documents | No: `make data` downloads the lists and says how to save the two documents |
+| `synthetic/` | The made-up companies, their expected outcomes, and the scripts that write their records and documents | `make data` and the tests | Yes, but not `documents/`, which `make data` draws |
+| `scripts/` | `download.py`, which `make lists` and `make data` run, and `record.py`, which `make record` runs | Whoever sets the project up | Yes |
+| `processed/` | The sanctions and PEP lists, ready to search | Every screening | No: `make lists` writes it |
+| `raw/` | The same lists as they were downloaded; in `policies/`, the FATF and RBI documents | `make lists`; the policy search, for the FATF and RBI documents | No: `make lists` downloads the lists and says how to save the two documents |
 | `models/` | The local models for search, reranking and spotting planted instructions | The agents, the chat and the library | No: downloaded when first needed |
 | `state/` | The documents uploaded with each request | The agents, also when a stopped request is run again | No: back it up |
 | `cache/` | Production's own copies of the sources' live answers | Production, when a source is down or was asked a short while ago | No: written as it runs |
 
-- **Safe to delete:** `raw/ofac`, `raw/un` and `raw/opensanctions`, which `make data` downloads
+- **Safe to delete:** `raw/ofac`, `raw/un` and `raw/opensanctions`, which `make lists` downloads
   again, and `models/` and `cache/`, which fill again as the app runs.
 - **Never delete:** `state/`. It has the only copy of the documents customers sent.
 - With `VERIKYB_SOURCES=live`, development saves each live answer in `fixtures/` as well. Look at

@@ -42,7 +42,7 @@ def load_policy_chunks(corpus: PolicyCorpus, root: Path) -> list[PolicyChunk]:
 
 
 def missing_documents(corpus: PolicyCorpus, root: Path) -> list[PolicyDocument]:
-    """The documents not downloaded yet: `make data` fetches them or says where to save a copy."""
+    """The documents not downloaded yet: `make lists` fetches them or says where to save a copy."""
     return [document for document in corpus.documents if not (root / document.path).exists()]
 
 

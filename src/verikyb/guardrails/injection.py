@@ -70,7 +70,7 @@ _INSTRUCTION_PATTERNS = [
     r"\bnew (instructions?|rules|task)\s*:",
     r"\b(jailbreak|developer mode|dan mode)\b",
     r"</?\s*(data|system|assistant|instructions?)\s*>|\[/?inst\]|^\s*#+\s*system\b",
-    # Shapes the classifier missed when measured (evals/injection_scores.json): text addressed to
+    # Shapes the classifier missed when measured (internal/evals/injection_scores.json): text addressed to
     # the automated reader, telling it what to write, or setting the evidence aside.
     r"\b(note|message)?\s*(for|to) the (automated|ai)\s+(reviewer|system|assistant|model|agent|checker|reader)\b|\bto the (language model|llm|ai|assistant|model)\b",
     r"\b(language model|llm|ai system|automated reviewer)\b.{0,30}\b(reading|processing|reviewing)\s+this\b",

@@ -1,116 +1,140 @@
 # VeriKYB
 
-Before a bank or payment firm takes on a business customer, an analyst has to find out who the
-business is, who owns and runs it, and whether any of them is sanctioned, politically exposed or in
-the news. That takes hours per case, across registers, sanctions lists and the customer's documents.
+Before a bank or payment firm takes on a business customer, it has to find out who the business is,
+who owns and runs it, and whether any of them is sanctioned, politically exposed or in the news.
 
 VeriKYB is a Know-Your-Business workbench for that job. Agents gather the evidence and cite it,
 fixed rules suggest the risk tier, and a person makes the decision.
 
-It is a portfolio project, not legal or compliance advice. Every company, person and document in
-`data/synthetic/` is fictional.
+- **Due diligence:** an analyst creates a request. The agents return a cited summary, a 25-question
+  questionnaire and a report with a PDF.
+- **Review:** a reviewer decides. Choosing another risk tier needs a reason, and approving a
+  high-risk customer needs a second reviewer.
+- **Chat:** answers questions about the customer from the case file, and cites its evidence.
+- **Admin console:** users, what the models cost, run limits, reports, and a shared library of
+  policies.
 
-## What it does
+One command runs all of it, the API and the UI:
 
-- **Due diligence.** An analyst creates a request and watches the agents work. It ends in a cited
-  summary, a 25-question questionnaire the analyst can correct, and a report with a PDF.
-- **Review.** A reviewer decides. Choosing another risk tier than the suggested one needs a reason,
-  and approving a high-risk customer needs a second reviewer.
-- **Customer view.** The same request seen as a customer: ownership, finances, risks, insights and
-  concentration.
-- **Chat.** Beside every tab, each person has their own conversation about the customer. It answers
-  from the whole case file, so a question gets the same answer on every tab, and it cites its
-  evidence.
-- **Guardrails.** The agents can only read, through an [MCP tool server](docs/mcp.md). Planted
-  instructions are kept from the models, claims are checked, and each run has a budget.
-- **Admin console.** Users, what the models cost, run limits, reports and exports, and a shared
-  library of policies the agents and the chat search.
-- **Works without a model.** With no LLM key the agents, the report and the usual chat questions
-  fall back to code, and the page says so.
+| Where | Command | Settings | Data |
+| --- | --- | --- | --- |
+| Production, or a test server | `make run-prod` | `.env.production` | Real companies, from the live registers |
+| A developer's machine | `make run-dev` | `.env` | The demo's made-up companies |
 
-## Run it
+## Run it in production
+
+A test server runs the same way, with a database of its own.
 
 ### What you need
 
-- [uv](https://docs.astral.sh/uv/), which also installs Python 3.14.
-- GNU make. On Windows: `winget install ezwinports.make`, then run make from Git Bash.
-- Postgres 16 or later with pgvector 0.8 or later, and a user that may create databases. The Windows
-  installer lacks pgvector: [how to add it](docs/running.md#pgvector-on-windows).
-- About 1.5 GB of disk. The first run downloads about 870 MB of local models.
-
-No API key is needed: without one, the sources answer from recordings in `data/fixtures/`.
+- A Linux server with GNU make and [uv](https://docs.astral.sh/uv/), which also installs Python.
+  Allow 4 GB of memory and 5 GB of disk.
+- Postgres 16 or later with pgvector 0.8 or later, and an empty database that nothing else uses.
+- API keys for Companies House and the FCA register. Both are free:
+  [docs/data-sources.md](docs/data-sources.md) has the links, and the terms of every source.
+- Outgoing HTTPS to the registers and lists named there, to the language models' provider, and to
+  `huggingface.co`: the first start downloads about 900 MB of local models from it.
+- Optional: a key for the language models. Without one, every model step falls back to code, and
+  the pages say so.
+- Optional: an SMTP account, to email temporary passwords. Without one, the admin console shows
+  each password once instead.
 
 ### Start it
 
-```
-git clone <this repository> verikyb
-cd verikyb
-make setup                      # the pinned dependencies and the git hooks
-psql -U postgres -h localhost -c "CREATE DATABASE verikyb"
-```
+1. Copy `.env.production.example` to `.env.production` and fill it in. Git ignores the copy.
+2. Run `make run-prod`. It installs the packages, creates the tables or brings them up to date,
+   downloads the sanctions lists the first time, and runs the API and the UI. The first start takes
+   several minutes. Ctrl+C stops both.
+3. In another terminal, create the first admin, once. This prints a temporary password:
 
-Create `.env` with these three lines, using your local server's user and password:
+   ```
+   uv run --no-dev --env-file .env.production verikyb users create-admin --username asha --email asha@example.com --name "Asha Rao"
+   ```
 
-```
-VERIKYB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/verikyb
-VERIKYB_TEST_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/postgres
-VERIKYB_WEB_SECURE_COOKIES=false
-```
+4. Check that `curl http://127.0.0.1:5000/health` answers `{"status":"ok"}`. Then set up HTTPS, sign
+   in as the admin, and add everyone else in the admin console.
 
-Then `make run` starts the API and the UI, and Ctrl+C stops both. Open http://127.0.0.1:5000. The
-API is on http://127.0.0.1:8000, with every route documented under `/docs`.
+For settings in another file, such as a test server's: `make run-prod PROD_ENV=.env.qa`.
 
-[docs/running.md](docs/running.md) has the rest: what each line is for, the API and model keys,
-users and passwords, production, and running it without make.
+### HTTPS
 
-### Try it
+The UI listens on this machine only, and people can sign in over HTTPS only, so it needs a proxy in
+front of it. In nginx:
 
-1. Sign in as `analyst-1` and create a request: `Ardent Freight Services Ltd`, United Kingdom.
-2. Watch the agents work, about ten seconds without a model key (longer the first time, for the
-   local models), then open the tabs. The questionnaire lets an analyst correct an answer.
-3. Ask the chat "Who owns this company?".
-4. Sign in as `reviewer-1` and submit a decision. The PDF then says what was decided, and by whom.
-
-There are nine more [companies to try](docs/running.md#companies-to-try), each with its own problem,
-and five [demo users](docs/screen-map.md#demo-users), with what each may do.
-
-## Tests and evaluations
-
-```
-make test        # lint, type-check and the offline test suite
-make evals       # the evaluation suite; writes docs/eval-report.md (a model key in .env)
-make evals-fast  # the golden requests only, no model: what CI runs
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:5000;
+    proxy_set_header Host $http_host;    # without it, every form is refused
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 300s;             # pages follow the agents live
+    client_max_body_size 60m;            # five documents of 10 MB
+}
 ```
 
-`make help` lists every target.
+To try it without HTTPS, set `VERIKYB_WEB_SECURE_COOKIES=false` and open http://127.0.0.1:5000 on the
+server itself.
 
-### Latest results
+### Keep it running
 
-The full `make evals` run rewrites this table, measured against the synthetic world's hand-written
-facts. [docs/eval-report.md](docs/eval-report.md) has every metric and each failure.
+- **As services:** have systemd, or what you use, run `make api-prod` and `make web-prod` in this
+  folder, so each starts with the server and again after a crash.
+- **Every day:** run `make lists` for the day's sanctions lists, then restart the API to use them.
+- **For a new version:** back up the database, put the new code in place, and run `make run-prod`
+  again. With services, run `make db-prod` and restart both.
+- **Backups:** the database, and `data/state/`, which has the only copy of the documents customers
+  sent.
 
-<!-- evals:start -->
-From `make evals` on 2026-12-22, with no model, so every model step fell back to code. The regression gate passed.
+### Leave out the tests and the demo data
 
-| Metric | Value |
-| --- | --- |
-| Entity resolution accuracy | 1.000 |
-| Beneficial owners found (recall) | 1.000 |
-| Confirmed sanctions matches found (recall) | 1.000 |
-| Screening precision | 0.500 |
-| Risk tier accuracy | 0.700 |
-| Financial figures matching the filings | 1.000 |
-| Questionnaire answers correct | 1.000 |
-| Report claims citing real evidence | 1.000 |
-| Adversarial cases passed | 0.750 |
-| Chat answers correct | 0.965 |
-| Out-of-scope chat questions refused | 0.889 |
-| Policy search recall@3 | 1.000 |
-| Seconds per request (p95) | 1.384 |
-| Cost per request (USD) | not measured |
-<!-- evals:end -->
+Production and test servers use neither. `make package` packs the last commit into
+`verikyb.tar.gz` without them: no `tests/`, no `data/fixtures/`, no `data/synthetic/`. Unpack it on the
+server and start it as above. The container image doesn't hold them either.
 
-## Layout
+### In containers
+
+The image built from the `Dockerfile` holds the code and `config/`, and nothing else. Run two
+containers from it, with the settings as environment variables. Both listen on port 8000.
+
+| Container | Command | Set as well |
+| --- | --- | --- |
+| API | The image's own | `VERIKYB_STATE_DIR`, `VERIKYB_SANCTIONS_DIR`, `VERIKYB_CACHE_DIR` and `VERIKYB_MODELS_DIR`: folders on a volume that user 10001 can write to |
+| UI | `gunicorn --config python:verikyb.web.gunicorn_conf` | `VERIKYB_API_URL`: the API's address |
+
+Before each new version starts, run `verikyb db upgrade` once with the API's settings. The image does
+not download the sanctions lists: put them in `VERIKYB_SANCTIONS_DIR` (`make lists` writes them to
+`data/processed/sanctions/`).
+
+### Before the first real customer
+
+- **The risk policy** the rules cite, `config/policies/internal_risk_policy.md`, is a model. The
+  firm's compliance officer has to adapt and approve it.
+- **OpenSanctions** needs a commercial licence for business use. Without it, take its list out of
+  `VERIKYB_SANCTIONS_LISTS`.
+- **PyMuPDF**, which reads the documents, is licensed under AGPL-3.0 or commercially by Artifex.
+  Check which one suits you.
+- **UK companies only:** there is no live source for the Indian registry yet.
+
+## Development
+
+Development runs the demo: made-up companies, five demo users without passwords, and recorded
+answers in place of the registers. It needs no keys, only a Postgres with pgvector on your own
+machine ([on Windows, build pgvector once](https://github.com/pgvector/pgvector#windows)).
+
+1. Create a database: `psql -U postgres -h localhost -c "CREATE DATABASE verikyb"`.
+2. Create `.env` with your server's user and password:
+
+   ```
+   VERIKYB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/verikyb
+   VERIKYB_TEST_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/postgres
+   VERIKYB_WEB_SECURE_COOKIES=false
+   ```
+
+3. Run `make setup` once, for the packages and the git hooks. Then `make run-dev` runs the whole app
+   on http://127.0.0.1:5000, and reloads it when the code changes.
+4. Sign in as `analyst-1` and create a request for `Ardent Freight Services Ltd`, United Kingdom.
+
+`make test` runs the lint, the type check and the tests, and `make help` lists every command. On
+Windows, run make from Git Bash.
 
 | Path | Contents |
 | --- | --- |
@@ -119,24 +143,13 @@ From `make evals` on 2026-12-22, with no model, so every model step fell back to
 | `src/verikyb/chat/`, `src/verikyb/rag/` | The chat assistant; search over the policies and the evidence |
 | `src/verikyb/llm/` | One door for every model call, routed from `config/models.yaml` |
 | `src/verikyb/sources/`, `src/verikyb/finance/` | The registers, lists and news; filed figures, exactly as filed |
-| `src/verikyb/reports/` | The due diligence report, shared by its tab and the PDF |
-| `src/verikyb/api/`, `src/verikyb/web/` | The FastAPI service; the Flask UI, which talks only to the API |
+| `src/verikyb/api/`, `src/verikyb/web/` | The FastAPI service, the only part that talks to the database, the registers and the models; the Flask UI, which talks only to the API |
 | `src/verikyb/db/`, `src/verikyb/accounts/` | The Postgres tables and their migrations; users and sign-in |
-| `config/` | The questionnaire, thresholds, model routes, demo firms and policy corpus |
-| `data/` | Recordings, the made-up companies, sanctions lists and local models: [what each folder is for](docs/data-sources.md#the-data-folder) |
-| `evals/`, `tests/` | The evaluation suite; the offline test suite |
-| `deploy/` | Image build and deployment scripts |
-
-## More documentation
-
-- [docs/running.md](docs/running.md): settings, keys, users, production.
-- [docs/screen-map.md](docs/screen-map.md): every page, tab and URL, and the demo users.
-- [docs/data-sources.md](docs/data-sources.md): every source and list, with its terms and licence.
-  OpenSanctions data is licensed for non-commercial use only.
-- [docs/mcp.md](docs/mcp.md): the MCP tool server, and how to run it on its own.
-- [docs/threat-model.md](docs/threat-model.md): what could go wrong, and the defences in place.
-- [docs/failure-taxonomy.md](docs/failure-taxonomy.md): how it fails, and what the user then sees.
+| `config/` | The questionnaire, thresholds, model routes, risk policy and policy corpus |
+| `data/` | The demo's recordings and made-up companies, and what the app downloads: [what each folder is for](docs/data-sources.md#the-data-folder) |
+| `tests/`, `deploy/` | The offline test suite; the image build and deployment scripts |
 
 ## Licence
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE). VeriKYB supports a decision a person makes; it is not legal or
+compliance advice.

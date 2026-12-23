@@ -1,4 +1,4 @@
-# Policy documents for the policy RAG. `make data` downloads those with a `url`; FATF and RBI block scripted downloads, so for those it prints where to save a copy made with a browser.
+# Policy documents for the policy RAG. `make lists` downloads those with a `url`; FATF and RBI block scripted downloads, so for those it prints where to save a copy made with a browser.
 # Downloaded copies stay out of git (data/raw): the publishers own their copyright.
 
 documents:
@@ -18,4 +18,4 @@ documents:
   - id: verikyb-internal-risk-policy
     title: VeriKYB business customer risk assessment policy (model policy)
     jurisdiction: GB, IN
-    path: data/policies/internal_risk_policy.md
+    path: config/policies/internal_risk_policy.md

@@ -20,13 +20,15 @@ import asyncio
 import json
 import logging
 import os
+import tempfile
 import time
 from collections.abc import AsyncGenerator
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol, Self, cast, runtime_checkable
 
+import litellm
 import openai
 from litellm import RouterRateLimitError, model_cost, token_counter
 from litellm.router import Router
@@ -45,6 +47,7 @@ from verikyb.observability.spend import Call, SpendLedger
 from verikyb.observability.tracing import record, span
 
 _PRICED_MODELS = frozenset(model_cost)
+WORD_LIST = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"  # tiktoken's name for the file LiteLLM counts tokens with
 IMAGE_TOKENS = 1_500  # an allowance per image in a prompt: providers charge from about 85 to 1,600
 CHECK_SECONDS = 20.0  # an admin waits for the check of the models
 ANSWER_CAP_BELOW = 4_096  # tokens left in a run under which an answer's length is capped to them
@@ -145,6 +148,7 @@ class StreamingLLM(Protocol):
 
 class LLMGateway:
     def __init__(self, config: ModelsConfig, masker: PiiMasker | None = None, ledger: SpendLedger | None = None) -> None:
+        _own_word_list()  # LiteLLM counts tokens on its own too, as it streams
         self._masker = masker
         self._ledger = ledger  # records every call's use and cost (observability/spend.py)
         self._routes = {route.model_name: route for route in config.model_list}
@@ -175,7 +179,7 @@ class LLMGateway:
             options["response_format"] = response_format
         placeholders: dict[str, str] = {}
         messages = await self._masked(messages, placeholders)
-        if (cap := self._answer_cap(task, messages, options)) is not None:
+        if (cap := await self._answer_cap(task, messages, options)) is not None:
             options["max_tokens"] = cap
         started = time.monotonic()
         with span(f"llm {task}", "generation", _request(task)) as traced:
@@ -288,7 +292,7 @@ class LLMGateway:
 
         return list(await asyncio.gather(*map(asked, ModelTask)))
 
-    def _answer_cap(self, task: ModelTask, messages: list[AllMessageValues], options: dict[str, Any]) -> int | None:
+    async def _answer_cap(self, task: ModelTask, messages: list[AllMessageValues], options: dict[str, Any]) -> int | None:
         """Inside a run: refuses a call whose prompt would pass the run's token budget, as if no model
         answered, and returns the most tokens the answer may have when little is left (None: no cap,
         so a model's own output limit is never exceeded by asking for more than it allows). Whoever
@@ -296,7 +300,7 @@ class LLMGateway:
         run = RUN_USAGE.get()
         if run is None:
             return None
-        estimate = estimate_tokens(messages, options)
+        estimate = await asyncio.to_thread(estimate_tokens, messages, options)
         if refusal := run.llm_refusal(estimate):
             raise LLMUnavailableError(f"no {task} model call: {refusal}")
         if any(self.health.resting(name) is None for name in self._chains[task]):
@@ -331,9 +335,10 @@ def _within_budget(task: ModelTask) -> None:
 
 
 def estimate_tokens(messages: list[AllMessageValues], options: dict[str, Any] | None = None) -> int:
-    """About how many tokens a prompt is: its text by LiteLLM's tokenizer (bundled: no download),
-    a fixed allowance per image, and the tools and response schema sent with it. An estimate: models
-    tokenise differently, by a tenth or so either way."""
+    """About how many tokens a prompt is: its text by LiteLLM's tokenizer, a fixed allowance per
+    image, and the tools and response schema sent with it. An estimate: models tokenise differently,
+    by a tenth or so either way."""
+    _own_word_list()
     texts, images = [], 0
     for message in messages:
         content = message.get("content")
@@ -355,6 +360,24 @@ def estimate_tokens(messages: list[AllMessageValues], options: dict[str, Any] | 
     except Exception:  # a tokenizer that cannot load: a cruder count, never none
         counted = len(text) // 3
     return counted + images * IMAGE_TOKENS + 4 * len(messages)
+
+
+def _own_word_list() -> None:
+    """Gives LiteLLM a good copy of the word list it counts tokens with. The one in its package has
+    Windows line ends, so its checksum is wrong and LiteLLM downloads the list instead, without a
+    time limit and with every other request waiting: on a new machine during the first run, and in a
+    container, which cannot save it there, for every streamed answer."""
+    if "CUSTOM_TIKTOKEN_CACHE_DIR" in os.environ:  # done already, or the deployment has its own
+        return
+    shipped = Path(litellm.__file__).parent / "litellm_core_utils" / "tokenizers" / WORD_LIST
+    with suppress(OSError):  # nowhere to write it: LiteLLM downloads it, as before
+        own = Path(tempfile.gettempdir(), "verikyb-tokenizer", WORD_LIST)
+        if not own.is_file():
+            own.parent.mkdir(exist_ok=True)
+            part = own.with_name(f"{WORD_LIST}.{os.getpid()}")
+            part.write_bytes(shipped.read_bytes().replace(b"\r\n", b"\n"))
+            part.replace(own)  # whole from the start: another process may be reading it
+        os.environ["CUSTOM_TIKTOKEN_CACHE_DIR"] = str(own.parent)
 
 
 def _request(task: ModelTask) -> dict[str, str | None]:

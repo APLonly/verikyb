@@ -83,11 +83,13 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]  # the evaluation suite (evals/) is tested too
+pythonpath = ["."]  # for tests/internal, which test internal/ (documents and evaluations; not in git)
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
-filterwarnings = [
+filterwarnings = [  # what the libraries have to change themselves
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",
-    "ignore:Item 'summary' on TypedDict class 'ChatCompletionReasoningItem':UserWarning",
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:langsmith",
+    "ignore:The opentelemetry\\.(sdk\\.)?_logs module is deprecated:DeprecationWarning:(fastapi|litellm)",
+    "ignore:Items? '.+' on TypedDict class '.+' (is|are) using the `ReadOnly` qualifier:UserWarning:pydantic",
 ]
 
 [tool.pydantic-mypy]
