@@ -35,6 +35,14 @@ stages:
           - checkout: self
             persistCredentials: false
 
+          - bash: python3 -I -B deploy/security/scan.py --source-only
+            displayName: Scan tracked source for secrets with Gitleaks
+            timeoutInMinutes: 8
+
+          - bash: python3 -I -B deploy/security/scan.py --iac-only
+            displayName: Check Terraform adoption policy with Checkov
+            timeoutInMinutes: 12
+
           - task: UsePythonVersion@0
             name: selectPython
             displayName: Use Python 3.14
@@ -76,9 +84,9 @@ stages:
               from pathlib import Path
 
               # tiktoken names cache entries by URL. Only the SHA-256 below authenticates the bytes.
-              key = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
+              cache_filename = "9b5ad71b2ce5302211f9c61530b329a4922fc6a4"
               expected = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
-              source = distribution("litellm").locate_file("litellm/litellm_core_utils/tokenizers/" + key)
+              source = distribution("litellm").locate_file("litellm/litellm_core_utils/tokenizers/" + cache_filename)
               if not source.is_file():
                   raise SystemExit("The locked LiteLLM wheel is missing the cl100k_base tokenizer.")
               # Some wheels package this text file with Windows line endings.
@@ -87,7 +95,7 @@ stages:
                   raise SystemExit("The bundled cl100k_base tokenizer failed SHA-256 verification.")
               cache = Path(os.environ["AGENT_TEMPDIRECTORY"]) / "verikyb-tiktoken"
               cache.mkdir(mode=0o700)
-              (cache / key).write_bytes(data)
+              (cache / cache_filename).write_bytes(data)
               PY
             displayName: Verify the bundled offline tokenizer for pytest
 
@@ -161,7 +169,7 @@ stages:
               failTaskOnFailedTests: true
               testRunTitle: VeriKYB pytest
 
-          - script: uv run --no-sync pytest deploy/ci deploy/azure
+          - script: uv run --no-sync pytest deploy/ci deploy/azure deploy/security infra/terraform/adopt-group
             displayName: Verify release provenance, caching and private runtime gates offline
             env:
               PYTEST_ADDOPTS: '--junitxml=$(Common.TestResultsDirectory)/devops.xml'
@@ -249,6 +257,21 @@ stages:
                   BUILD_WHEELHOUSE_DIR: $(Pipeline.Workspace)/ci-dependency-seed
                   BUILD_EVIDENCE_DIR: $(Pipeline.Workspace)/ci-image-build
                   IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
+              - bash: |
+                  set -euo pipefail
+                  python3 -I -B deploy/security/scan.py --archive "$IMAGE_ARCHIVE" --reports "$SCAN_REPORTS"
+                displayName: Verify Terraform policy, image vulnerabilities and CycloneDX SBOM
+                timeoutInMinutes: 25
+                env:
+                  IMAGE_ARCHIVE: $(Pipeline.Workspace)/ci-image-build/image.tar
+                  SCAN_REPORTS: $(Agent.TempDirectory)/verikyb-security
+              - task: PublishPipelineArtifact@1
+                displayName: Retain sanitized security results for review
+                condition: and(succeededOrFailed(), eq(variables['securityResultsReady'], 'true'))
+                inputs:
+                  targetPath: $(Agent.TempDirectory)/verikyb-security
+                  artifact: ci-security
+
               - task: PublishPipelineArtifact@1
                 displayName: Hand off the tested image to the isolated publisher job
                 inputs:
