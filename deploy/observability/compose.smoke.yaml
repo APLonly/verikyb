@@ -1,0 +1,4 @@
+services:
+  grafana:
+    ports: !reset []
+    networks: !override [monitor]

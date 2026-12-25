@@ -1,0 +1,23 @@
+// Run each query independently in an approved Log Analytics workspace.
+// Discover the actual tables and columns first; the environment currently may have no workspace.
+ContainerAppSystemLogs_CL | getschema
+
+// System signal volume by revision. Output aggregate metadata only.
+ContainerAppSystemLogs_CL
+| where TimeGenerated > ago(24h)
+| extend App = tostring(column_ifexists("ContainerAppName_s", "")),
+         Revision = tostring(column_ifexists("RevisionName_s", ""))
+| where App in ("verikyb-dev", "verikyb-qa")
+| summarize Events=count() by App, Revision, bin(TimeGenerated, 15m)
+| order by TimeGenerated desc
+
+// Error-like console event counts without displaying application messages.
+ContainerAppConsoleLogs_CL
+| where TimeGenerated > ago(24h)
+| extend App = tostring(column_ifexists("ContainerAppName_s", "")),
+         Revision = tostring(column_ifexists("RevisionName_s", "")),
+         Message = tostring(column_ifexists("Log_s", ""))
+| where App in ("verikyb-dev", "verikyb-qa")
+| summarize ErrorLikeEvents=countif(Message has_any ("error", "exception", "failed")), TotalEvents=count()
+    by App, Revision, bin(TimeGenerated, 15m)
+| order by TimeGenerated desc
