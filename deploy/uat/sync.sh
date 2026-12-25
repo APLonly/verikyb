@@ -168,6 +168,21 @@ def verify_checks(name, lock=False):
                 "The UAT synchronization environment requires an exclusive lock.")
 
 
+def require_completed_stage(records, identifier):
+    require(isinstance(records, list) and all(isinstance(r, dict) for r in records), "Malformed producer timeline.")
+    matches = [r for r in records if r.get("type") == "Stage" and r.get("identifier") == identifier]
+    require(bool(matches), "Required producer stage is missing.")
+    if len(matches) == 1:
+        latest = matches[0]
+    else:
+        attempts = [r.get("attempt") for r in matches]
+        require(all(type(n) is int and n > 0 for n in attempts) and len(set(attempts)) == len(matches),
+                "Ambiguous producer stage attempts.")
+        latest = max(matches, key=lambda r: r["attempt"])
+    require(latest.get("state") == "completed" and latest.get("result") == "succeeded",
+            "The latest required producer stage did not succeed.")
+
+
 def verify_ado(release, qa=False):
     validate_ci(ado_get(f'build/builds/{release["ciRunId"]}', **{"api-version": "7.1"}), release)
     run = ado_get(f'build/builds/{release["cdRunId"]}', **{"api-version": "7.1"})
@@ -177,10 +192,11 @@ def verify_ado(release, qa=False):
             and run.get("sourceBranch") == release["sourceBranch"]
             and run.get("repository", {}).get("id") == release["repositoryId"], "CD producer API evidence mismatch.")
     records = ado_get(f'build/builds/{release["cdRunId"]}/timeline', **{"api-version": "7.1"}).get("records", [])
-    require(any(r.get("type") == "Stage" and r.get("identifier") == "Deploy_dev"
-                and r.get("state") == "completed" and r.get("result") == "succeeded" for r in records),
-            "The producer Dev stage has not completed successfully.")
-    verify_checks("verikyb-qa" if qa else "verikyb-uat-sync", lock=not qa)
+    require_completed_stage(records, "Deploy_dev")
+    verify_checks("verikyb-uat-sync", lock=True)
+    if qa:
+        require_completed_stage(records, "Sync_uat")
+        verify_checks("verikyb-qa")
 
 
 def validate_provenance(proof, release, dev, release_hash, dev_hash):

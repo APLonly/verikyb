@@ -1,0 +1,22 @@
+[
+  {
+    "reason": "Public file name of the cl100k_base tokenizer: the SHA-1 of its download URL.",
+    "fingerprints": [
+      "2272b0b1b51f9b0dacb317e8891bdf4be371ed19:azure-pipelines.yml:generic-api-key:79",
+      "45b6c70db0bad5430eeba6526730b69096ab5193:azure-pipelines.yml:generic-api-key:79",
+      "5c2d8e68f20521a9e841985f53de636320b4ae42:azure-pipelines.yml:generic-api-key:79",
+      "6af2c8319324d77c81b2685b2100049765560c4a:azure-pipelines.yml:generic-api-key:79",
+      "7c4687c6f58474a5c0c6779dde86752a4ca3cd1f:azure-pipelines.yml:generic-api-key:79",
+      "892e6d621cf24f2b86b30dea90870aea0b806f9a:azure-pipelines.yml:generic-api-key:79",
+      "95444513bd8fdb72bfa724a356661712222ad80f:azure-pipelines.yml:generic-api-key:79"
+    ]
+  },
+  {
+    "reason": "Invented key in a test of the refused-key error message.",
+    "fingerprints": [
+      "5c2d8e68f20521a9e841985f53de636320b4ae42:tests/Unit/test_model_health.py:generic-api-key:282",
+      "85b4bdc67f57c79b83f6fc4105f8f9f05abf5c83:tests/Unit/test_model_health.py:generic-api-key:282",
+      "f8ed6960159e54368c44cfeaa966c2250ad3c7d2:tests/Unit/test_model_health.py:generic-api-key:282"
+    ]
+  }
+]
