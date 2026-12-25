@@ -1,0 +1,29 @@
+rule_files:
+  - alerts.yaml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="verikyb-private",service="api",instance="api"}'
+        values: '0+0x10'
+      - series: 'probe_success{job="verikyb-private",service="ui",instance="ui"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: VeriKYBPrivateHealthFailed
+        exp_alerts:
+          - exp_labels: {job: verikyb-private, service: api, instance: api, severity: warning}
+            exp_annotations: {summary: "Private synthetic probe failed for api"}
+      - eval_time: 3m
+        alertname: VeriKYBPrivateAPISampleMissing
+        exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="verikyb-private",service="ui",instance="ui"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: VeriKYBPrivateAPISampleMissing
+        exp_alerts:
+          - exp_labels: {job: verikyb-private, service: api, severity: warning}
+            exp_annotations: {summary: Private API availability is unknown}

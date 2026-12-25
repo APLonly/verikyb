@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: verikyb-local
+    orgId: 1
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana-dashboards

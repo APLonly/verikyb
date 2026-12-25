@@ -1,0 +1,33 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 8s
+  evaluation_interval: 30s
+
+rule_files: ["/etc/prometheus/alerts.yaml"]
+
+scrape_configs:
+  - job_name: verikyb-private
+    metrics_path: /probe
+    static_configs:
+      - targets: ["http://api:8000/health"]
+        labels:
+          service: api
+          module: verikyb_api
+      - targets: ["http://ui:5000/login"]
+        labels:
+          service: ui
+          module: verikyb_ui
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [module]
+        target_label: __param_module
+      - source_labels: [service]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+      - action: labeldrop
+        regex: module
+  - job_name: otel-synthetic
+    static_configs:
+      - targets: ["collector:9464"]
