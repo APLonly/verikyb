@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
-  "approval": null,
+  "approval": {
+    "approvedBy": "vivekshukla7876-cyber",
+    "approvedOn": "2026-12-25",
+    "reference": "https://github.com/APLonly/verikyb/pull/237"
+  },
   "exceptions": [
     {
       "id": "CVE-2025-69720",
