@@ -1,0 +1,15 @@
+{
+  "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/verikyb-rg/providers/Microsoft.App/containerApps/verikyb-dev",
+  "identityType": "SystemAssigned",
+  "principalId": "00000000-0000-4000-8000-000000000002",
+  "secrets": [
+    {"name": "database-url", "identity": "system", "keyVaultUrl": "https://example-vky-dev.vault.azure.net/secrets/verikyb-dev-database-url", "hasInlineValue": false},
+    {"name": "api-token", "identity": "system", "keyVaultUrl": "https://example-vky-dev.vault.azure.net/secrets/verikyb-dev-api-token", "hasInlineValue": false}
+  ],
+  "containers": [
+    {"env": [
+      {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url", "hasInlineValue": false},
+      {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "hasInlineValue": false}
+    ]}
+  ]
+}
