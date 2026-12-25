@@ -149,7 +149,7 @@ def test_build_and_application_checks_are_isolated_from_publisher_credentials():
     assert build["dependsOn"] == "PrepareDependencies"
     assert build["condition"] == "succeeded()"
     assert publisher["dependsOn"] == "BuildImage"
-    assert publisher["condition"] == "and(succeeded(), false)"
+    assert publisher["condition"] == "succeeded()"
     for job in (seed, build):
         assert not any(item.get("task") == "AzureCLI@2" for item in walk(job))
         assert not any("azureSubscription" in item for item in walk(job))

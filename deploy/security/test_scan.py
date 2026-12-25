@@ -281,4 +281,4 @@ def test_pipeline_cannot_hand_failed_security_result_to_publisher():
     assert build[handoff].get("condition", "succeeded()") == "succeeded()"
     assert "succeededOrFailed()" in build[receipt]["condition"]
     assert jobs["PublishImage"]["dependsOn"] == "BuildImage"
-    assert jobs["PublishImage"]["condition"] == "and(succeeded(), false)"
+    assert jobs["PublishImage"]["condition"] == "succeeded()"

@@ -281,8 +281,7 @@ stages:
           - job: PublishImage
             displayName: Publish the same tested image without running application code
             dependsOn: BuildImage
-            # Hold ACR publishing through the smoke and security rollout. Restoring it requires a reviewed change.
-            condition: and(succeeded(), false)
+            condition: succeeded()
             timeoutInMinutes: 25
             steps:
               - checkout: self
