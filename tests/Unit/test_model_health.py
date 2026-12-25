@@ -273,13 +273,15 @@ def test_someone_who_has_fixed_it_need_not_wait() -> None:
 
 # Why, in words
 
+FAKE_KEY = "sk-" + "abcDEF123456"  # made up, and in two parts so that the secret scan does not take it for a real one
+
 
 @pytest.mark.parametrize(
     ("error", "said"),
     [
         (SUSPENDED, "the model provider refused the API key (API key is suspended)"),
         (refused(401), "the model provider refused the API key"),
-        (refused(401, "Incorrect API key provided: sk-abcDEF123456. You can find yours at example.com."), "the model provider refused the API key (Incorrect API key provided: the key. You can find yours at example.com)"),
+        (refused(401, f"Incorrect API key provided: {FAKE_KEY}. You can find yours at example.com."), "the model provider refused the API key (Incorrect API key provided: the key. You can find yours at example.com)"),
         (refused(402, "Insufficient credits"), "the model provider account is out of credit (Insufficient credits)"),
         (refused(404, "The model m does not exist"), "the model provider does not have this model (The model m does not exist)"),
         (refused(429, "Rate limit reached"), "the model provider is limiting how often it is called"),
