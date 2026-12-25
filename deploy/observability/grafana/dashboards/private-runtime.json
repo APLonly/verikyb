@@ -1,0 +1,39 @@
+{
+  "uid": "verikyb-private-runtime",
+  "title": "VeriKYB private runtime",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Latest private probe",
+      "gridPos": {"h": 5, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "verikyb-prometheus"},
+      "targets": [{"refId": "A", "expr": "probe_success{job=\"verikyb-private\"}", "legendFormat": "{{service}}", "instant": true}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "FAILED", "color": "red"}, "1": {"text": "OK", "color": "green"}}}]}, "overrides": []}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Probe coverage (last 5 min)",
+      "gridPos": {"h": 5, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "verikyb-prometheus"},
+      "targets": [{"refId": "A", "expr": "clamp_max(count_over_time(probe_success{job=\"verikyb-private\"}[5m]) / 10, 1)", "legendFormat": "{{service}}", "instant": true}],
+      "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Private probe latency",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5},
+      "datasource": {"type": "prometheus", "uid": "verikyb-prometheus"},
+      "targets": [{"refId": "A", "expr": "probe_duration_seconds{job=\"verikyb-private\"}", "legendFormat": "{{service}}"}],
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Observed success ratio (5 min)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5},
+      "datasource": {"type": "prometheus", "uid": "verikyb-prometheus"},
+      "targets": [{"refId": "A", "expr": "avg_over_time(probe_success{job=\"verikyb-private\"}[5m])", "legendFormat": "{{service}}"}],
+      "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}
+    }
+  ]
+}

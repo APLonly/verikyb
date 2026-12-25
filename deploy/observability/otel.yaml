@@ -1,0 +1,39 @@
+# Only local synthetic metrics. No traces, logs, external export or app credentials.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  filter/synthetic:
+    error_mode: propagate
+    metrics:
+      metric:
+        - 'name != "verikyb.synthetic.requests"'
+  transform/sanitize:
+    error_mode: propagate
+    metric_statements:
+      - context: resource
+        statements:
+          - keep_keys(attributes, [])
+          - set(attributes["service.name"], "verikyb-synthetic")
+      - context: datapoint
+        statements:
+          - keep_keys(attributes, [])
+  batch:
+    timeout: 2s
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:9464
+    resource_to_telemetry_conversion:
+      enabled: false
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/synthetic, transform/sanitize, batch]
+      exporters: [prometheus]

@@ -1,0 +1,31 @@
+groups:
+  - name: verikyb-private-availability
+    rules:
+      - alert: VeriKYBPrivateHealthFailed
+        expr: probe_success{job="verikyb-private"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Private synthetic probe failed for {{ $labels.service }}"
+      - alert: VeriKYBPrivateAPISampleMissing
+        expr: absent_over_time(probe_success{job="verikyb-private",service="api"}[2m])
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Private API availability is unknown
+      - alert: VeriKYBPrivateUISampleMissing
+        expr: absent_over_time(probe_success{job="verikyb-private",service="ui"}[2m])
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Private UI availability is unknown
+      - alert: VeriKYBPrivateProbeSlow
+        expr: probe_duration_seconds{job="verikyb-private"} > 3
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Private synthetic probe exceeded 3 seconds for {{ $labels.service }}"
