@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.14-slim-bookworm AS base
+FROM python:3.14-slim-trixie@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -64,6 +64,13 @@ ENV PATH="/app/.venv/bin:${PATH}"
 
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin app
+
+# The application runs from its own environment and never installs packages.
+RUN --network=none python -m pip uninstall --yes pip \
+    && python -c "import shutil, sysconfig; shutil.rmtree(sysconfig.get_path('stdlib') + '/ensurepip')"
+
+# No program in the image may gain root rights through setuid or setgid.
+RUN --network=none find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 
 WORKDIR /app
 
