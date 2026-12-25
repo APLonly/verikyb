@@ -1,0 +1,11 @@
+{
+  id: id,
+  identityType: identity.type,
+  principalId: identity.principalId,
+  secrets: map(&{
+    name: name, identity: identity, keyVaultUrl: keyVaultUrl, hasInlineValue: value != `null`
+  }, properties.configuration.secrets),
+  containers: map(&{
+    env: map(&{name: name, secretRef: secretRef, hasInlineValue: value != `null`}, env)
+  }, properties.template.containers)
+}
