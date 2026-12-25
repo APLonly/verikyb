@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 import uuid
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +20,8 @@ GITLEAKS = "zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c6
 TRIVY = "aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
 CHECKOV = "bridgecrew/checkov@sha256:acd111fb24e3d81856817aa2fbd113f39f0d40fcc895fb7670e5421731a053bc"
 DENY = {"CRITICAL", "HIGH"}
+EXCEPTIONS = ROOT / "deploy/security/exceptions.json"
+MAX_EXCEPTION_DAYS = 30
 INTERRUPTED = (subprocess.TimeoutExpired, KeyboardInterrupt)
 
 
@@ -188,6 +190,32 @@ def archive_config(archive, tag, build_image_id):
         return config_id
 
 
+def approved_exceptions(path, today):
+    """Return the approved, unexpired exceptions. Without a recorded approval there are none."""
+    document = json.loads(path.read_bytes(), object_pairs_hook=unique_object)
+    require(set(document) == {"schemaVersion", "approval", "exceptions"} and document["schemaVersion"] == 1, "Unexpected exception file format.")
+    approval = document["approval"]
+    if approval is not None:
+        require(set(approval) == {"approvedBy", "approvedOn", "reference"} and all(isinstance(v, str) and v.strip() for v in approval.values()), "Incomplete exception approval.")
+        approved = date.fromisoformat(approval["approvedOn"])
+        require(approved <= today, "Exception approval is dated in the future.")
+    active = {}
+    for row in document["exceptions"]:
+        require(set(row) == {"id", "severity", "packages", "reason", "owner", "expiresOn"}, "Unexpected exception fields.")
+        require(all(isinstance(row[k], str) and row[k].strip() for k in ("id", "reason", "owner", "expiresOn")) and row["severity"] in DENY, "Incomplete exception.")
+        require(isinstance(row["packages"], dict) and row["packages"], "An exception must name its packages.")
+        expires = date.fromisoformat(row["expiresOn"])
+        for name, version in row["packages"].items():
+            require(isinstance(version, str) and version.strip(), "An exception must name exact versions.")
+            key = (row["id"], name, version, row["severity"])
+            require(key not in active, "Duplicate exception.")
+            active[key] = expires
+    if approval is None:
+        return {}
+    require(all(expires - approved <= timedelta(days=MAX_EXCEPTION_DAYS) for expires in active.values()), "An exception lasts longer than 30 days.")
+    return {key: expires for key, expires in active.items() if today <= expires}
+
+
 def scan_archive(archive, work, reports, expected_config):
     work = Path(tempfile.mkdtemp(dir=work))
     cache = work / "cache"
@@ -218,7 +246,20 @@ def summarize(work, reports, updated, expected_config):
     counts = Counter(row["Severity"] for row in findings)
     require(set(counts) <= {"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"}, "Unknown severity format.")
     shutil.copyfile(inventory, reports / inventory.name)
-    return {"passed": not DENY.intersection(counts), "databaseUpdatedAt": updated, "imageConfig": image_ids[0], "components": len(sbom["components"]), "counts": counts, "findings": findings}
+    exceptions = approved_exceptions(EXCEPTIONS, datetime.now(UTC).date())
+    blocking = []
+    accepted = 0
+    for row in findings:
+        if row["Severity"] not in DENY:
+            continue
+        expires = exceptions.get((row["VulnerabilityID"], row["PkgName"], row["InstalledVersion"], row["Severity"]))
+        # A finding with a published fix always blocks, even when an exception names it.
+        if expires is None or row["FixedVersion"]:
+            blocking.append(row)
+        else:
+            row["exceptionExpiresOn"] = expires.isoformat()
+            accepted += 1
+    return {"passed": not blocking, "databaseUpdatedAt": updated, "imageConfig": image_ids[0], "components": len(sbom["components"]), "counts": counts, "accepted": accepted, "blocking": len(blocking), "findings": findings}
 
 
 def digest(path):
@@ -261,7 +302,7 @@ def main():
         require(digest(archive) == expected, "Archive changed during analysis.")
         result = {"archiveSha256": expected, "checkov": policy, "trivy": scan}
         (reports / "summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        print("Checkov", policy["counts"], "Trivy", dict(scan["counts"]), "SBOM components", scan["components"])
+        print("Checkov", policy["counts"], "Trivy", dict(scan["counts"]), "SBOM components", scan["components"], "accepted", scan["accepted"], "blocking", scan["blocking"])
         print("##vso[task.setvariable variable=securityResultsReady;isReadOnly=true]true")
         return policy["passed"] and scan["passed"]
 
