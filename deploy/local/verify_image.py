@@ -23,6 +23,9 @@ def run(*args: str, timeout: int = 45) -> str:
         raise SystemExit("Local Docker or Compose command unavailable or timed out.") from None
     if result.returncode:
         operation = args[args.index("compose.smoke.yaml") + 1] if "compose.smoke.yaml" in args else args[1]
+        if operation == "up":
+            # Compose reports mount, pull and health errors here. It never prints the generated keys.
+            print("\n".join(result.stderr.strip().splitlines()[-5:]), file=sys.stderr, flush=True)
         raise SystemExit(f"Local Docker {operation} failed with exit {result.returncode}.")
     return result.stdout.strip()
 
