@@ -1,0 +1,13 @@
+{
+  "subscriptionId": "00000000-0000-4000-8000-000000000001",
+  "dev": {
+    "principalId": "00000000-0000-4000-8000-000000000002",
+    "vault": "example-vky-dev",
+    "profile": "backend"
+  },
+  "qa": {
+    "principalId": "00000000-0000-4000-8000-000000000003",
+    "vault": "example-vky-qa",
+    "profile": "combined"
+  }
+}

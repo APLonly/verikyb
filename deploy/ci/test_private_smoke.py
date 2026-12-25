@@ -3,10 +3,12 @@
 import json
 import runpy
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 RUNNER = Path(__file__).resolve().parents[1] / "local" / "verify_image.py"
 SMOKE = RUNNER.with_name("smoke.py")
@@ -128,3 +130,22 @@ def test_only_emit_evidence_after_private_checks_and_cleanup(monkeypatch, capsys
     (down,) = [args for args in calls if "down" in args]
     assert up[up.index("-p") + 1] == down[down.index("-p") + 1]
     assert "--volumes" in down
+
+
+def test_every_mounted_path_is_in_git():
+    """Docker Desktop creates a missing mount source. Docker on the Linux build agent refuses to start."""
+    compose = yaml.safe_load((RUNNER.with_name("compose.yaml")).read_text(encoding="utf-8"))
+    sources = {volume["source"] for service in compose["services"].values() for volume in service.get("volumes", []) if isinstance(volume, dict)}
+    assert sources
+    for source in sources:
+        tracked = subprocess.run(["git", "ls-files", "--", source], cwd=RUNNER.parent, capture_output=True, text=True, check=True).stdout
+        assert tracked, f"{source} is mounted but is not in git"
+
+
+def test_failed_start_shows_the_docker_error(monkeypatch, capsys):
+    runner = runpy.run_path(str(RUNNER))["run"]
+    failed = subprocess.CompletedProcess([], 1, "", "progress\nbind source path does not exist")
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: failed)
+    with pytest.raises(SystemExit, match="Docker up failed"):
+        runner("docker", "compose", "-f", "compose.smoke.yaml", "up")
+    assert "bind source path does not exist" in capsys.readouterr().err

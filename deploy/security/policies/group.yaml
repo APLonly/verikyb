@@ -1,0 +1,16 @@
+metadata:
+  id: CKV2_VKY_1
+  name: Adopt only the intended VeriKYB resource group in Central India
+  category: GENERAL_SECURITY
+definition:
+  and:
+    - cond_type: attribute
+      resource_types: [azurerm_resource_group]
+      attribute: name
+      operator: equals
+      value: verikyb-rg
+    - cond_type: attribute
+      resource_types: [azurerm_resource_group]
+      attribute: location
+      operator: equals
+      value: centralindia

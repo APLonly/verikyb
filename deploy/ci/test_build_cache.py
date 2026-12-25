@@ -172,7 +172,8 @@ def configured_main(helper, tmp_path, monkeypatch, cache_hit=False, smoke_failur
         monkeypatch.setenv(key, value)
     calls = []
 
-    def fake_command(arguments, timeout=90, capture=True, check=True):
+    def fake_command(arguments, timeout=90, capture=True, check=True, show_errors=False):
+        assert show_errors == any(str(argument).endswith("verify_image.py") for argument in arguments)
         calls.append(arguments)
         if arguments[:2] == ["git", "rev-parse"]:
             return COMMIT
