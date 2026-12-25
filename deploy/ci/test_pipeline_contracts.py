@@ -12,6 +12,7 @@ import re
 import shlex
 import sys
 import types
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -347,8 +348,47 @@ def cd_gate_environment(monkeypatch, tmp_path):
     return values
 
 
-@pytest.mark.parametrize("returned_id", [123, 999])
-def test_actual_cd_gate_checks_the_api_run_id_and_creates_cd_owned_session(monkeypatch, cd_gate_environment, returned_id):
+IMAGE_ARTIFACT = {"name": "ci-image", "resource": {"type": "PipelineArtifact"}}
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        ([IMAGE_ARTIFACT], None),
+        ({"count": 1, "value": [IMAGE_ARTIFACT]}, None),
+        ({"count": 0, "value": []}, "has no ci-image artifact"),
+        ([{"name": "ci-image-build"}], "has no ci-image artifact"),
+        ([{"name": "CI-IMAGE"}], "has no ci-image artifact"),
+        ({"count": 2, "value": [IMAGE_ARTIFACT]}, "Malformed artifact-list"),
+        ({"value": None}, "Malformed artifact-list"),
+        ({"value": [None]}, "Malformed artifact-list"),
+        ([{"name": ""}], "Malformed artifact-list"),
+        (None, "Malformed artifact-list"),
+        ([IMAGE_ARTIFACT, IMAGE_ARTIFACT], "ambiguous ci-image artifacts"),
+        ([{"name": "ci-image", "resource": {"type": "Container"}}], "invalid ci-image artifact type"),
+        ([{"name": "ci-image"}], "invalid ci-image artifact type"),
+    ],
+)
+def test_ci_image_artifact_metadata_fails_closed(response, message):
+    validate = gate_namespace()["validate_image_artifact"]
+    if message is None:
+        validate(response, 123)
+    else:
+        with pytest.raises(SystemExit, match=message):
+            validate(response, 123)
+
+
+@pytest.mark.parametrize(
+    ("returned_id", "artifact_result", "message"),
+    [
+        (123, "present", None),
+        (999, "present", "different run"),
+        (123, "missing", "CI run 123 succeeded but has no ci-image artifact"),
+        (123, "forbidden", r"Cannot verify ci-image for CI run 123. .*HTTP 403"),
+        (123, "malformed", "Malformed artifact-list response for CI run 123"),
+    ],
+)
+def test_actual_cd_gate_checks_the_api_run_id_and_creates_cd_owned_session(monkeypatch, cd_gate_environment, returned_id, artifact_result, message):
     namespace = gate_namespace()
     run = dict(valid_run(), id=returned_id)
     calls = []
@@ -358,19 +398,32 @@ def test_actual_cd_gate_checks_the_api_run_id_and_creates_cd_owned_session(monke
         assert timeout == 30
         if "/build/builds/123?" in request.full_url:
             return io.BytesIO(json.dumps(run).encode())
+        if "/build/builds/123/artifacts?" in request.full_url:
+            assert request.full_url.endswith("api-version=7.1")
+            if artifact_result == "forbidden":
+                raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, None)
+            artifacts = {
+                "present": {"count": 1, "value": [IMAGE_ARTIFACT]},
+                "missing": {"count": 0, "value": []},
+                "malformed": {"value": "unexpected"},
+            }[artifact_result]
+            return io.BytesIO(json.dumps(artifacts).encode())
         assert "/distributedtask/environments?" in request.full_url
         return io.BytesIO(json.dumps({"value": [{"id": 7, "name": "verikyb-dev"}]}).encode())
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(namespace["subprocess"], "check_output", lambda arguments, **kwargs: (COMMIT if arguments[-1] == "HEAD" else TREE) + "\n")
     receipt = Path(cd_gate_environment["RELEASE_DIR"]) / "release.json"
-    if returned_id != 123:
-        with pytest.raises(SystemExit, match="different run"):
+    if message is not None:
+        with pytest.raises(SystemExit, match=message):
             namespace["main"]()
-        assert len(calls) == 1
+        assert len(calls) == (1 if returned_id != 123 else 2)
         assert not receipt.exists()
     else:
         namespace["main"]()
+        assert len(calls) == 3
+        assert "/build/builds/123/artifacts?" in calls[1]
+        assert "/distributedtask/environments?" in calls[2]
         release = json.loads(receipt.read_text())
         assert release["ciRunId"] == 123
         assert release["ciStatus"] == "completed"
