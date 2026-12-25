@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 import tarfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -167,6 +167,48 @@ def test_missing_or_malformed_scan_evidence(tmp_path, severity, options):
         scan.summarize(tmp_path, tmp_path / "output", "review", "expected")
 
 
+TODAY = date(2027, 1, 10)
+APPROVAL = {"approvedBy": "owner", "approvedOn": "2027-01-01", "reference": "PR 1"}
+EXCEPTION = {"id": "CVE-1", "severity": "HIGH", "packages": {"sample": "1.0"}, "reason": "Not reachable.", "owner": "devops", "expiresOn": "2027-01-31"}
+
+
+def write_exceptions(path, *, approval=APPROVAL, **changes):
+    path.write_text(json.dumps({"schemaVersion": 1, "approval": approval, "exceptions": [EXCEPTION | changes]}))
+    return path
+
+
+@pytest.mark.parametrize(("today", "approval", "active"), [(TODAY, APPROVAL, True), (date(2027, 1, 31), APPROVAL, True), (date(2027, 2, 1), APPROVAL, False), (TODAY, None, False)])
+def test_exception_needs_approval_and_expires(tmp_path, today, approval, active):
+    path = write_exceptions(tmp_path / "exceptions.json", approval=approval)
+    assert bool(scan.approved_exceptions(path, today)) == active
+
+
+@pytest.mark.parametrize("changes", [{"expiresOn": "2027-02-01"}, {"owner": " "}, {"reason": ""}, {"packages": {}}, {"packages": {"sample": ""}}, {"severity": "LOW"}, {"note": "extra"}, {"approval": APPROVAL | {"approvedBy": ""}}, {"approval": APPROVAL | {"approvedOn": "2027-01-11"}}])
+def test_reject_invalid_exception(tmp_path, changes):
+    with pytest.raises(ValueError, match=r"[Ee]xception"):
+        scan.approved_exceptions(write_exceptions(tmp_path / "exceptions.json", **changes), TODAY)
+
+
+@pytest.mark.parametrize(("change", "passed"), [({}, True), ({"InstalledVersion": "1.1"}, False), ({"PkgName": "other"}, False), ({"VulnerabilityID": "CVE-2"}, False), ({"Severity": "CRITICAL"}, False), ({"FixedVersion": "1.2"}, False)])
+def test_exception_covers_only_the_exact_unfixed_finding(tmp_path, monkeypatch, change, passed):
+    write_report(tmp_path, None)
+    report = json.loads((tmp_path / "trivy.json").read_text())
+    report["Results"][0]["Vulnerabilities"] = [{"VulnerabilityID": "CVE-1", "PkgName": "sample", "InstalledVersion": "1.0", "Severity": "HIGH"} | change]
+    (tmp_path / "trivy.json").write_text(json.dumps(report))
+    output = tmp_path / "results"
+    output.mkdir()
+    monkeypatch.setattr(scan, "approved_exceptions", lambda *_: {("CVE-1", "sample", "1.0", "HIGH"): date(2027, 1, 31)})
+    result = scan.summarize(tmp_path, output, "review", "expected")
+    assert (result["passed"], result["accepted"], result["blocking"]) == (passed, int(passed), int(not passed))
+    assert len(result["findings"]) == 1
+
+
+def test_repository_exceptions_are_valid():
+    document = json.loads(scan.EXCEPTIONS.read_text(encoding="utf-8"))
+    scan.approved_exceptions(scan.EXCEPTIONS, datetime.now(UTC).date())
+    assert all("filelock" not in row["packages"] for row in document["exceptions"])
+
+
 @pytest.mark.parametrize("name", [".env", ".env.production", ".env.local", "nested/.env.production.example", ".ssh/id_rsa", "tracked.tfstate.backup", "../unexpected", "example.key", "operator.tfvars"])
 def test_forbidden_tracked_path_is_rejected_before_read(tmp_path, monkeypatch, name):
     monkeypatch.setattr(scan, "ROOT", tmp_path)
@@ -207,7 +249,7 @@ def test_release_receipt_and_exit_status(tmp_path, monkeypatch, capsys, mode):
         assert expected_config == config
         if mode == "changed-archive":
             archive.write_bytes(b"modified")
-        return {"passed": mode == "allowed", "counts": {} if mode == "allowed" else {"HIGH": 1}, "components": 1}
+        return {"passed": mode == "allowed", "counts": {} if mode == "allowed" else {"HIGH": 1}, "components": 1, "accepted": 0, "blocking": int(mode != "allowed")}
 
     monkeypatch.setattr(scan, "scan_archive", image)
     if mode in ("no-evidence", "wrong-hash", "wrong-id", "changed-archive"):

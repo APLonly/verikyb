@@ -22,6 +22,7 @@ dependencies = [
     "langgraph-checkpoint-postgres>=3.3.0",
     "litellm>=1.106.6",
     "mcp>=2.3.0",
+    "meteorjson[orjson]>=3.13.0",
     "networkx>=3.7",
     "numpy>=2.4.6",
     "onnxruntime>=1.31.1",
@@ -47,6 +48,10 @@ verikyb = "verikyb.cli:main"
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+# orjson has unfixed security bugs. meteorjson is its patched fork and takes over the import.
+[tool.uv]
+exclude-dependencies = ["orjson"]
 
 [dependency-groups]
 dev = [
