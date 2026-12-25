@@ -467,6 +467,28 @@ stages:
                       time.sleep(min(5, max(0, deadline - time.monotonic())))
                   raise SystemExit("Deployment state was not verified within the bounded timeout; runtime and promotion remain blocked.")
 
+              def upload_summary(receipt, directory):
+                  # This is a report for the already verified private revision; it grants no deployment authority.
+                  summary = directory / "deployment-summary.md"
+                  summary.write_text(
+                      "# VeriKYB private deployment\n\n"
+                      "| Field | Value |\n"
+                      "| --- | --- |\n"
+                      f'| Target | {receipt["targetApp"]} |\n'
+                      f'| Source commit | `{receipt["sourceCommit"]}` |\n'
+                      f'| CI run | {receipt["ciRunId"]} |\n'
+                      f'| CD run | {receipt["cdRunId"]} |\n'
+                      f'| Revision | `{receipt["revision"]}` |\n'
+                      f'| Immutable image | `{receipt["imageReference"]}` |\n'
+                      "| Azure deployment | Verified |\n"
+                      "| Private HTTP runtime | Verified |\n"
+                      "| Database-backed runtime | Separate approved probe required |\n"
+                      "| Ingress | Internal only |\n"
+                      "| Replica bounds | 0–1 |\n",
+                      encoding="utf-8",
+                  )
+                  print(f"##vso[task.uploadsummary]{summary.resolve()}")
+
               def main():
                   environment = os.environ
                   directory = Path(environment["RELEASE_DIR"])
@@ -498,8 +520,9 @@ stages:
                   require(release.get("privateProbeImage") == environment["PRIVATE_PROBE_IMAGE"],
                           "Release probe image differs from the reviewed configuration.")
                   probe_configuration = private_probe.prepare(root, environment_id)
-                  receipt_path = Path(environment["DEV_EVIDENCE_DIR"]) / "dev-verified.json"
-                  require(app != "verikyb-dev" or not receipt_path.exists(), "Refusing to reuse an existing Dev receipt.")
+                  receipt_dir = Path(environment["DEV_EVIDENCE_DIR"] if app == "verikyb-dev" else environment["QA_EVIDENCE_DIR"])
+                  receipt_path = receipt_dir / ("dev-verified.json" if app == "verikyb-dev" else "qa-verified.json")
+                  require(not receipt_path.exists(), "Refusing to reuse an existing deployment receipt.")
                   suffix = f'r{environment["BUILD_BUILDID"]}-a{environment["SYSTEM_JOBATTEMPT"]}'
                   patch = plan_patch(before, image, suffix)
                   revision_name = app + "--" + suffix
@@ -517,19 +540,19 @@ stages:
                   wait_for_deployment(url, app_id, environment_id, release, before, image, revision_name, 60)
                   require(runtime.get("status") == "succeeded" and runtime.get("revision") == revision_name
                           and runtime.get("imageReference") == image, "Private HTTP proof mismatch.")
-                  if app == "verikyb-dev":
-                      receipt = {key: release[key] for key in (
-                          "sourceRepository", "sourceCommit", "sourceTree", "sourceBranch", "repositoryId",
-                          "ciDefinitionId", "ciRunId", "cdDefinitionId", "cdRunId", "digest", "imageReference"
-                      )}
-                      receipt.update({
-                          "status": "succeeded", "targetApp": app, "revision": revision_name,
-                          "deploymentVerified": True, "runtimeVerified": True,
-                          "healthVerified": True, "healthEndpoint": "/health", "runtimeProbe": runtime,
-                          "releaseSha256": hashlib.sha256((directory / "release.json").read_bytes()).hexdigest(),
-                          "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      })
-                      private_probe.write_new_receipt(receipt_path, receipt)
+                  receipt = {key: release[key] for key in (
+                      "sourceRepository", "sourceCommit", "sourceTree", "sourceBranch", "repositoryId",
+                      "ciDefinitionId", "ciRunId", "cdDefinitionId", "cdRunId", "digest", "imageReference"
+                  )}
+                  receipt.update({
+                      "status": "succeeded", "targetApp": app, "revision": revision_name,
+                      "deploymentVerified": True, "runtimeVerified": True,
+                      "healthVerified": True, "healthEndpoint": "/health", "runtimeProbe": runtime,
+                      "releaseSha256": hashlib.sha256((directory / "release.json").read_bytes()).hexdigest(),
+                      "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  })
+                  private_probe.write_new_receipt(receipt_path, receipt)
+                  upload_summary(receipt, receipt_dir)
                   print(f"Private runtime /health verified: {revision_name} -> {image}")
 
               if __name__ == "__main__":
@@ -810,6 +833,7 @@ stages:
                         RESOURCE_GROUP: $(resourceGroup)
                         IMAGE_REPOSITORY: $(imageRepository)
                         TARGET_APP: verikyb-qa
+                        QA_EVIDENCE_DIR: $(Pipeline.Workspace)/qa-verified-$(System.JobAttempt)
                         CI_RUN_ID: '${{ parameters.ciRunId }}'
                         CI_DEFINITION_ID: $(ciDefinitionId)
                         PRIVATE_PROBE_IMAGE: $(privateProbeImage)
@@ -857,3 +881,9 @@ stages:
                         RESOURCE_GROUP: $(resourceGroup)
                         PRIVATE_PROBE_IMAGE: $(privateProbeImage)
                         PRIVATE_PROBE_STATE_DIR: $(Agent.TempDirectory)/verikyb-probe-$(System.JobId)-$(System.JobAttempt)
+
+                    - task: PublishPipelineArtifact@1
+                      displayName: Publish successfully verified QA revision and health evidence
+                      inputs:
+                        targetPath: $(Pipeline.Workspace)/qa-verified-$(System.JobAttempt)
+                        artifact: qa-verified
