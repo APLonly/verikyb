@@ -121,12 +121,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - type: bind
-        source: ../../data/policies
-        target: /app/data/policies
-        read_only: true
-        bind:
-          create_host_path: false
     healthcheck:
       test:
         - CMD

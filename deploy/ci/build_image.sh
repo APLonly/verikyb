@@ -20,9 +20,10 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def command(arguments, timeout=90, capture=True, check=True):
+def command(arguments, timeout=90, capture=True, check=True, show_errors=False):
     try:
-        result = subprocess.run(arguments, check=False, capture_output=capture, text=True, timeout=timeout)
+        result = subprocess.run(arguments, check=False, stdout=subprocess.PIPE if capture else None,
+                                stderr=subprocess.PIPE if capture and not show_errors else None, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as _error:
         raise SystemExit("Local image operation failed or timed out; inspect the CI job before retrying.") from None
     require(not check or result.returncode == 0, "Local image operation failed; no verified build artifact is available.")
@@ -113,7 +114,7 @@ def smoke(tag, image_id):
     require(runner.is_file(), "Private image verifier is missing.")
     arguments = [sys.executable, "-I", "-B", str(runner), tag, "--expected-id", image_id, "--prepare-database"]
     try:
-        receipt = json.loads(command(arguments, timeout=720))
+        receipt = json.loads(command(arguments, timeout=720, show_errors=True))
     except (ValueError, TypeError):
         raise SystemExit("Malformed smoke verification evidence.") from None
     require(isinstance(receipt, dict) and receipt.get("imageId") == image_id, "Private smoke image identity differs.")
