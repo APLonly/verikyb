@@ -520,13 +520,13 @@ class DeploymentGateTests(OfflineCase):
             "scale": {"minReplicas": 0, "maxReplicas": 1},
             "ingress": {"external": False, "targetPort": 80},
             "location": "Central India",
-            "secrets": [{"name": name, "identity": "system", "keyVaultUrl": f"{vault}{app}-{name}", "hasInlineValue": False} for name in ("database-url", "api-token")],
+            "secrets": [{"name": name, "identity": "system", "keyVaultUrl": f"{vault}{app}-{name}", "hasInlineValue": False} for name in ("database-url", "api-token", "web-secret-key")],
             "containers": [
                 {
                     "fields": ["name", "image", "resources", "env"],
                     "name": "app",
-                    "resources": {"cpu": 1.25, "memory": "2.5Gi"},
-                    "env": [{"name": name, "secretRef": ref, "hasInlineValue": False} for name, ref in (("VERIKYB_DATABASE_URL", "database-url"), ("VERIKYB_API_TOKEN", "api-token"))],
+                    "resources": {"cpu": 1.5, "memory": "3Gi"},
+                    "env": [{"name": name, "secretRef": ref, "hasInlineValue": False} for name, ref in self.helper["APPROVED_SETTINGS"].items()],
                     **dict.fromkeys(("mountCount", "commandCount", "argsCount", "probeHeaderCount"), 0),
                 }
             ],
@@ -536,8 +536,12 @@ class DeploymentGateTests(OfflineCase):
         for app in ("verikyb-dev", "verikyb-qa"):
             body = self.helper["plan_patch"](self.app_state(app), APP_IMAGE, "r1-a1", app)
             container = body["properties"]["template"]["containers"][0]
-            assert container["env"] == [{"name": "VERIKYB_API_TOKEN", "secretRef": "api-token"}, {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url"}]
-            assert container["resources"] == {"cpu": 1.25, "memory": "2.5Gi"}
+            assert container["env"] == [
+                {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token"},
+                {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url"},
+                {"name": "VERIKYB_WEB_SECRET_KEY", "secretRef": "web-secret-key"},
+            ]
+            assert container["resources"] == {"cpu": 1.5, "memory": "3Gi"}
             assert "secrets" not in body["properties"]["configuration"]
 
     def test_missing_extra_inline_or_foreign_settings_are_refused_without_their_values(self):
@@ -570,7 +574,7 @@ class DeploymentGateTests(OfflineCase):
     def test_an_app_too_small_for_the_models_is_refused(self):
         state = self.app_state()
         state["containers"][0]["resources"] = {"cpu": 0.25, "memory": "0.5Gi"}
-        with pytest.raises(SystemExit, match=r"1\.25 vCPU"):
+        with pytest.raises(SystemExit, match=r"1\.5 vCPU"):
             self.helper["plan_patch"](state, APP_IMAGE, "r1-a1", "verikyb-dev")
 
     def test_changed_secret_reference_after_deployment_is_refused(self):

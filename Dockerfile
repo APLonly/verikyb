@@ -77,8 +77,6 @@ WORKDIR /app
 # Non-editable installation includes the src-layout package and its metadata.
 COPY --from=builder /app/.venv /app/.venv
 COPY config/ ./config/
-# The demo's records, which every environment but production needs to start.
-COPY data/fixtures/ ./data/fixtures/
 
 # The only folders the application writes to: downloaded models, uploads and cached answers.
 RUN --network=none install --directory --owner=10001 --group=10001 --mode=0750 \
@@ -89,3 +87,12 @@ USER 10001:10001
 EXPOSE 8000
 
 CMD ["uvicorn", "verikyb.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+
+# The default build, for Dev and QA: the UI on $PORT with the API private behind it, and the demo's
+# records, which every environment but production needs. For production, build `--target runtime`.
+FROM runtime AS demo
+
+COPY data/fixtures/ ./data/fixtures/
+COPY deploy/container/serve.py /opt/verikyb/serve.py
+
+CMD ["python", "-I", "/opt/verikyb/serve.py"]

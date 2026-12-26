@@ -10,11 +10,14 @@ deploy/**
 !deploy/ci/
 deploy/ci/**
 !deploy/ci/prepare_wheelhouse.py
+!deploy/container/
+deploy/container/**
+!deploy/container/serve.py
 !src/
 !src/**
 !config/
 !config/**
-# Demo recordings and synthetic records, read only outside production.
+# Demo recordings and synthetic records, for the demo stage only.
 !data/
 data/**
 !data/fixtures/

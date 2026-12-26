@@ -318,9 +318,10 @@ stages:
               }"""
 
               # The only settings an app may have. Each is a Key Vault reference, never a value.
-              APPROVED_SETTINGS = {"VERIKYB_DATABASE_URL": "database-url", "VERIKYB_API_TOKEN": "api-token"}
-              # The loaded models use about 1.8 GiB; Consumption gives 2 GiB for each vCPU.
-              MINIMUM_CPU = 1.25
+              APPROVED_SETTINGS = {"VERIKYB_DATABASE_URL": "database-url", "VERIKYB_API_TOKEN": "api-token",
+                                   "VERIKYB_WEB_SECRET_KEY": "web-secret-key"}
+              # The UI, API and loaded models use about 2.2 GiB idle; Consumption gives 2 GiB for each vCPU.
+              MINIMUM_CPU = 1.5
 
               def require(condition, message):
                   if not condition:
