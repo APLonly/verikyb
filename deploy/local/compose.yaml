@@ -115,12 +115,6 @@ services:
       - database-key:/keys/database:ro
       - api-key:/keys/api:ro
       - app-data:/home/app
-      - type: bind
-        source: ../../data/fixtures
-        target: /app/data/fixtures
-        read_only: true
-        bind:
-          create_host_path: false
     healthcheck:
       test:
         - CMD

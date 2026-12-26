@@ -512,6 +512,76 @@ class DeploymentGateTests(OfflineCase):
             self.helper["wait_for_deployment"]("url", "app", "env", {"registry": "registry"}, {"containers": [{"name": "app"}]}, APP_IMAGE, REVISION, 12)
         assert self.clock.now == 12
 
+    def app_state(self, app="verikyb-dev"):
+        vault = "https://example-vky.vault.azure.net/secrets/"
+        return {
+            "identity": {"principalId": "p", "type": "SystemAssigned"},
+            "registries": [],
+            "scale": {"minReplicas": 0, "maxReplicas": 1},
+            "ingress": {"external": False, "targetPort": 80},
+            "location": "Central India",
+            "secrets": [{"name": name, "identity": "system", "keyVaultUrl": f"{vault}{app}-{name}", "hasInlineValue": False} for name in ("database-url", "api-token")],
+            "containers": [
+                {
+                    "fields": ["name", "image", "resources", "env"],
+                    "name": "app",
+                    "resources": {"cpu": 1.25, "memory": "2.5Gi"},
+                    "env": [{"name": name, "secretRef": ref, "hasInlineValue": False} for name, ref in (("VERIKYB_DATABASE_URL", "database-url"), ("VERIKYB_API_TOKEN", "api-token"))],
+                    **dict.fromkeys(("mountCount", "commandCount", "argsCount", "probeHeaderCount"), 0),
+                }
+            ],
+        }
+
+    def test_release_keeps_the_approved_settings_as_references(self):
+        for app in ("verikyb-dev", "verikyb-qa"):
+            body = self.helper["plan_patch"](self.app_state(app), APP_IMAGE, "r1-a1", app)
+            container = body["properties"]["template"]["containers"][0]
+            assert container["env"] == [{"name": "VERIKYB_API_TOKEN", "secretRef": "api-token"}, {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url"}]
+            assert container["resources"] == {"cpu": 1.25, "memory": "2.5Gi"}
+            assert "secrets" not in body["properties"]["configuration"]
+
+    def test_missing_extra_inline_or_foreign_settings_are_refused_without_their_values(self):
+        def broken(change):
+            state = self.app_state()
+            change(state, state["secrets"], state["containers"][0]["env"])
+            return state
+
+        marker = "do-not-print"
+        changes = {
+            "no settings": lambda state, _s, env: (state.update(secrets=None), env.clear()),
+            "missing variable": lambda _state, _s, env: env.pop(),
+            "extra variable": lambda _state, _s, env: env.append({"name": marker, "secretRef": "api-token", "hasInlineValue": False}),
+            "extra secret": lambda _state, s, _env: s.append(dict(s[0], name=marker)),
+            "duplicate variable": lambda _state, _s, env: env.append(env[0]),
+            "inline variable": lambda _state, _s, env: env[0].update(secretRef=None, hasInlineValue=True),
+            "inline secret": lambda _state, s, _env: s[0].update(keyVaultUrl=None, hasInlineValue=True),
+            "swapped alias": lambda _state, _s, env: env[0].update(secretRef="api-token"),
+            "QA secret": lambda _state, s, _env: s[0].update(keyVaultUrl=s[0]["keyVaultUrl"].replace("-dev-", "-qa-")),
+            "pinned version": lambda _state, s, _env: s[0].update(keyVaultUrl=s[0]["keyVaultUrl"] + "/" + marker),
+            "other host": lambda _state, s, _env: s[0].update(keyVaultUrl=s[0]["keyVaultUrl"].replace("vault.azure.net", marker)),
+            "two vaults": lambda _state, s, _env: s[0].update(keyVaultUrl=s[0]["keyVaultUrl"].replace("example-vky", "other-vky")),
+            "other identity": lambda _state, s, _env: s[0].update(identity="/subscriptions/" + marker),
+        }
+        for name, change in changes.items():
+            with self.subTest(name), pytest.raises(SystemExit) as refused:
+                self.helper["plan_patch"](broken(change), APP_IMAGE, "r1-a1", "verikyb-dev")
+            assert marker not in str(refused.value)
+
+    def test_an_app_too_small_for_the_models_is_refused(self):
+        state = self.app_state()
+        state["containers"][0]["resources"] = {"cpu": 0.25, "memory": "0.5Gi"}
+        with pytest.raises(SystemExit, match=r"1\.25 vCPU"):
+            self.helper["plan_patch"](state, APP_IMAGE, "r1-a1", "verikyb-dev")
+
+    def test_changed_secret_reference_after_deployment_is_refused(self):
+        before, current = self.app_state(), self.app_state()
+        self.helper["preserved"](before, current)
+        current["secrets"].reverse()  # the order Azure returns them in means nothing
+        self.helper["preserved"](before, current)
+        current["secrets"][0]["keyVaultUrl"] += "x"
+        with pytest.raises(SystemExit, match="references changed"):
+            self.helper["preserved"](before, current)
+
     def main_fixture(self):
         release_dir = Path(self.temporary.name) / "release"
         release_dir.mkdir()

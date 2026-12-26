@@ -244,6 +244,15 @@ def test_docker_dependency_install_cannot_fall_back_to_network():
     assert '"BUILD_WHEELHOUSE_DIR"' in build_script
 
 
+def test_smoke_runs_the_image_with_the_demo_records_it_ships():
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    assert "COPY data/fixtures/ ./data/fixtures/" in dockerfile
+    assert "!data/fixtures/**" in (ROOT / ".dockerignore").read_text().splitlines()
+    # A mount here would hide records missing from the image, which then cannot start in Azure.
+    api = document("deploy/local/compose.yaml")["services"]["api"]
+    assert not any("/app" in str(volume).replace("/home/app", "") for volume in api["volumes"])
+
+
 def test_cd_downloads_only_the_selected_ci_run_after_authenticating_it():
     cd = document("azure-pipelines.backend.yml")
     assert cd["trigger"] == cd["pr"] == "none"
