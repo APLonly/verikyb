@@ -77,6 +77,12 @@ WORKDIR /app
 # Non-editable installation includes the src-layout package and its metadata.
 COPY --from=builder /app/.venv /app/.venv
 COPY config/ ./config/
+# The demo's records, which every environment but production needs to start.
+COPY data/fixtures/ ./data/fixtures/
+
+# The only folders the application writes to: downloaded models, uploads and cached answers.
+RUN --network=none install --directory --owner=10001 --group=10001 --mode=0750 \
+    data/models data/state data/cache
 
 USER 10001:10001
 

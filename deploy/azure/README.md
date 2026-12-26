@@ -114,6 +114,29 @@ name/ID; environment discovery or other tasks may require separately reviewed
 read-only permissions. Restrict service connection use to authorized pipelines,
 and configure QA approvals in Azure DevOps separately.
 
+## Prepare an app for its first release
+
+The API stops at startup without a database, so the CD helper checks an app's
+settings and size before it changes anything. Each app needs:
+
+| Item | Required value |
+| --- | --- |
+| Size | At least 1.25 vCPU and its matching 2.5 GiB. The loaded models use about 1.8 GiB |
+| `VERIKYB_DATABASE_URL` | Reference to the app secret `database-url` |
+| `VERIKYB_API_TOKEN` | Reference to the app secret `api-token` |
+| App secrets | Key Vault references, read by the app's system identity |
+| Vault secret names | `verikyb-dev-database-url`, `verikyb-dev-api-token`, and the same with `verikyb-qa-` in a separate QA vault |
+
+The helper refuses inline values, versioned references, other settings, another
+app's secrets and two vaults on one app. It copies the references to the new
+revision and never reads a secret value. An administrator makes these settings
+once, outside the pipeline.
+
+The database needs PostgreSQL 16 or later with pgvector 0.8 or later. The API
+creates its own tables outside production. Dev runs in development mode with
+demo records only, so never enter real customer data. The models (about 700 MB)
+are downloaded after each cold start, and searches wait for them.
+
 ## Cost and hosting limitations
 
 Cleanup is manual. `CLEANUP_DEADLINE_UTC` records and displays the intended deadline;
