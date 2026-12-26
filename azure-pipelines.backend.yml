@@ -296,13 +296,16 @@ stages:
                   hasUsername:username != null && username != `""`,
                   hasPassword:passwordSecretRef != null && passwordSecretRef != `""`
                 },
-                secretNames:properties.configuration.secrets[].name,
+                secrets:properties.configuration.secrets[].{
+                  name:name,identity:identity,keyVaultUrl:keyVaultUrl,hasInlineValue:value != `null`
+                },
                 scale:properties.template.scale,
                 state:properties.provisioningState,
                 latest:properties.latestRevisionName,ready:properties.latestReadyRevisionName,
                 containers:properties.template.containers[].{
                   fields:keys(@),name:name,image:image,resources:resources,
-                  envCount:length(env || `[]`),mountCount:length(volumeMounts || `[]`),
+                  env:env[].{name:name,secretRef:secretRef,hasInlineValue:value != `null`},
+                  mountCount:length(volumeMounts || `[]`),
                   commandCount:length(command || `[]`),argsCount:length(args || `[]`),
                   probeHeaderCount:length(probes[].httpGet.httpHeaders[] || `[]`)
                 }
@@ -313,6 +316,11 @@ stages:
                 running:properties.runningState,replicas:properties.replicas,
                 containers:properties.template.containers[].{name:name,image:image,probes:probes}
               }"""
+
+              # The only settings an app may have. Each is a Key Vault reference, never a value.
+              APPROVED_SETTINGS = {"VERIKYB_DATABASE_URL": "database-url", "VERIKYB_API_TOKEN": "api-token"}
+              # The loaded models use about 1.8 GiB; Consumption gives 2 GiB for each vCPU.
+              MINIMUM_CPU = 1.25
 
               def require(condition, message):
                   if not condition:
@@ -376,35 +384,61 @@ stages:
                           and matching[0].get("hasUsername") is False and matching[0].get("hasPassword") is False,
                           "Existing system-identity registry authentication is required.")
 
+              def validate_settings(state, app):
+                  """Return the approved environment mapping. Messages never include observed values."""
+                  secrets, env = state.get("secrets") or [], state["containers"][0].get("env") or []
+                  require(sorted(s["name"] for s in secrets) == sorted(APPROVED_SETTINGS.values())
+                          and sorted(e["name"] for e in env) == sorted(APPROVED_SETTINGS),
+                          f"{app} needs exactly the approved settings {sorted(APPROVED_SETTINGS)} before a release.")
+                  require(all(row.get("hasInlineValue") is False for row in secrets + env),
+                          "Settings must be Key Vault references, never inline values.")
+                  require(all(e.get("secretRef") == APPROVED_SETTINGS[e["name"]] for e in env), "Secret alias mismatch.")
+                  vaults = set()
+                  for secret in secrets:
+                      # The app's own name in the secret stops Dev from using QA secrets, and the reverse.
+                      match = re.fullmatch(r"https://([a-z][a-z0-9-]{1,22}[a-z0-9])\.vault\.azure\.net/secrets/"
+                                           + re.escape(f'{app}-{secret["name"]}'), secret.get("keyVaultUrl") or "")
+                      require(match is not None and secret.get("identity") == "system",
+                              "Expected this app's own Key Vault secret, read by its system identity.")
+                      vaults.add(match.group(1))
+                  require(len(vaults) == 1, "One vault per app is required.")
+                  return [{"name": name, "secretRef": APPROVED_SETTINGS[name]} for name in sorted(APPROVED_SETTINGS)]
+
+              def settings_of(state):
+                  return (sorted(state.get("secrets") or [], key=lambda s: s["name"]),
+                          sorted(state["containers"][0].get("env") or [], key=lambda e: e["name"]))
+
               def make_probes():
                   return [
                       {"type": kind, "httpGet": {"path": "/health", "port": 8000, "scheme": "HTTP"},
                        "initialDelaySeconds": delay, "periodSeconds": period, "timeoutSeconds": 2,
                        "successThreshold": 1, "failureThreshold": failures}
                       for kind, delay, period, failures in (
-                          ("Startup", 5, 10, 10), ("Readiness", 5, 5, 3), ("Liveness", 10, 30, 3)
+                          ("Startup", 5, 15, 10), ("Readiness", 5, 5, 3), ("Liveness", 10, 30, 3)
                       )
                   ]
 
-              def plan_patch(state, image, suffix):
+              def plan_patch(state, image, suffix, app):
                   require(len(state["containers"]) == 1, "Multiple containers require separate review.")
                   container = state["containers"][0]
                   allowed = {"name", "image", "resources", "probes", "env", "volumeMounts", "command", "args"}
                   require(set(container["fields"]) <= allowed, "Unknown container settings would be lost; refusing update.")
                   require(all(container[k] == 0 for k in (
-                      "envCount", "mountCount", "commandCount", "argsCount", "probeHeaderCount"
-                  )), "Container environment, mounts, commands or authenticated probes require separate review.")
+                      "mountCount", "commandCount", "argsCount", "probeHeaderCount"
+                  )), "Container mounts, commands or authenticated probes require separate review.")
                   resources = container["resources"]
                   require(set(resources) <= {"cpu", "memory", "ephemeralStorage", "gpu"}
                           and resources.get("gpu") in (None, 0), "Unexpected native resource settings.")
                   cpu, memory = resources.get("cpu"), resources.get("memory")
                   require(type(cpu) in (int, float) and cpu > 0 and isinstance(memory, str) and bool(memory),
                           "Existing CPU/memory configuration is required.")
+                  require(cpu >= MINIMUM_CPU, f"{app} needs at least {MINIMUM_CPU} vCPU and its matching memory to load the models.")
                   # ephemeralStorage is an allocated/read-only response field; retain CPU/memory.
                   updated = {"name": container["name"], "image": image,
-                             "resources": {"cpu": cpu, "memory": memory}, "probes": make_probes()}
+                             "resources": {"cpu": cpu, "memory": memory}, "probes": make_probes(),
+                             "env": validate_settings(state, app)}
                   # Explicitly retain any existing empty customization arrays.
-                  for field in ("env", "volumeMounts", "command", "args"):
+                  for field in ("volumeMounts", "command", "args"):
                       if field in container["fields"]:
                           updated[field] = []
                   return {"location": state["location"], "properties": {
@@ -415,8 +449,7 @@ stages:
               def preserved(before, current):
                   require(current["identity"] == before["identity"], "Managed identity changed unexpectedly.")
                   require(bindings(current) == bindings(before), "Registry authentication changed unexpectedly.")
-                  require(sorted(current.get("secretNames") or []) == sorted(before.get("secretNames") or []),
-                          "Secret names changed unexpectedly.")
+                  require(settings_of(current) == settings_of(before), "Settings or secret references changed unexpectedly.")
                   require(current["scale"] == before["scale"], "Scale configuration changed unexpectedly.")
                   # Revision routing and generated hostname are platform-managed, not patched here.
                   ignored = {"targetPort", "traffic", "fqdn"}
@@ -524,7 +557,7 @@ stages:
                   receipt_path = receipt_dir / ("dev-verified.json" if app == "verikyb-dev" else "qa-verified.json")
                   require(not receipt_path.exists(), "Refusing to reuse an existing deployment receipt.")
                   suffix = f'r{environment["BUILD_BUILDID"]}-a{environment["SYSTEM_JOBATTEMPT"]}'
-                  patch = plan_patch(before, image, suffix)
+                  patch = plan_patch(before, image, suffix, app)
                   revision_name = app + "--" + suffix
                   print(f"Updating existing {app} to {image}; preserving identity, registry, secrets and scale.")
                   # JSON Merge Patch: do not send identity, registries, secrets or scale.
