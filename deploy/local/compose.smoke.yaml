@@ -7,6 +7,56 @@ services:
   ui:
     image: ${VERIKYB_SMOKE_IMAGE:?Select a locally built image}
     ports: !reset []
+  # The image as Dev and QA run it: its own command, with the UI in front of a private API.
+  site:
+    image: ${VERIKYB_SMOKE_IMAGE:?Select a locally built image}
+    pull_policy: never
+    platform: linux/amd64
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 2g
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [app, storage]
+    environment:
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      VERIKYB_WEB_SECURE_COOKIES: "false"  # this check has no HTTPS
+      VERIKYB_STATE_DIR: /tmp/state
+      VERIKYB_MODELS_DIR: /tmp/models
+      HOME: /tmp
+      PORT: "8080"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        db_password="$$(cat /keys/database/value)"
+        VERIKYB_WEB_SECRET_KEY="$$(cat /keys/web/value)"
+        test -n "$$db_password" && test -n "$$VERIKYB_WEB_SECRET_KEY" || exit 1
+        export VERIKYB_WEB_SECRET_KEY
+        export VERIKYB_DATABASE_URL="postgresql://verikyb:$$db_password@database:5432/verikyb"
+        exec python -I /opt/verikyb/serve.py
+    volumes:
+      - database-key:/keys/database:ro
+      - web-key:/keys/web:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=3) as response:
+              raise SystemExit(0 if json.load(response)["status"] == "ok" else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
 networks:
   frontend:

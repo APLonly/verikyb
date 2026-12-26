@@ -45,6 +45,7 @@ def candidate(database):
         "services": {
             "api": {**app, "networks": {"app": {}, "storage": {}}},
             "ui": {**app, "networks": {"app": {}, "frontend": {}}},
+            "site": {**app, "networks": {"app": {}, "storage": {}}},
             "init-keys": {**app, "user": "0:0", "network_mode": "none"},
             "database": {"image": database, "networks": {"storage": {}}},
         },
@@ -52,7 +53,7 @@ def candidate(database):
     }
 
 
-@pytest.mark.parametrize("problem", ["ports", "public", "ui_database", "privileged", "root", "mutable_database", "writable", "capabilities"])
+@pytest.mark.parametrize("problem", ["ports", "public", "ui_database", "privileged", "root", "mutable_database", "writable", "capabilities", "site_public"])
 def test_unsafe_stack_fails_before_start(problem):
     runner = runpy.run_path(str(RUNNER))
     config = candidate(runner["DATABASE_IMAGE"])
@@ -74,6 +75,8 @@ def test_unsafe_stack_fails_before_start(problem):
             services["api"]["read_only"] = False
         case "capabilities":
             services["ui"]["cap_drop"] = []
+        case "site_public":
+            services["site"]["networks"]["frontend"] = {}
     with pytest.raises(SystemExit):
         runner["validate_config"](config, TAG)
 
@@ -89,7 +92,7 @@ def test_only_emit_evidence_after_private_checks_and_cleanup(monkeypatch, capsys
             return "unix:///var/run/docker.sock"
         if args[:2] == ("docker", "image"):
             if ".Config.Cmd" in args[-2]:
-                return json.dumps(runner["API_COMMAND"])
+                return json.dumps(runner["SITE_COMMAND"])
             return f"{IMAGE} linux/amd64 10001:10001"
         if args[:2] == ("docker", "inspect"):
             return "sha256:" + "b" * 64 if failure == "wrong_image" else IMAGE

@@ -116,16 +116,18 @@ and configure QA approvals in Azure DevOps separately.
 
 ## Prepare an app for its first release
 
+The app's one container runs the UI on port 8000 and the API privately behind it.
 The API stops at startup without a database, so the CD helper checks an app's
 settings and size before it changes anything. Each app needs:
 
 | Item | Required value |
 | --- | --- |
-| Size | At least 1.25 vCPU and its matching 2.5 GiB. The loaded models use about 1.8 GiB |
+| Size | At least 1.5 vCPU and its matching 3 GiB. The UI, API and loaded models use about 2.2 GiB before anyone uses the site |
 | `VERIKYB_DATABASE_URL` | Reference to the app secret `database-url` |
 | `VERIKYB_API_TOKEN` | Reference to the app secret `api-token` |
+| `VERIKYB_WEB_SECRET_KEY` | Reference to the app secret `web-secret-key`. It signs the login sessions |
 | App secrets | Key Vault references, read by the app's system identity |
-| Vault secret names | `verikyb-dev-database-url`, `verikyb-dev-api-token`, and the same with `verikyb-qa-` in a separate QA vault |
+| Vault secret names | `verikyb-dev-database-url`, `verikyb-dev-api-token`, `verikyb-dev-web-secret-key`, and the same with `verikyb-qa-` in a separate QA vault |
 
 The helper refuses inline values, versioned references, other settings, another
 app's secrets and two vaults on one app. It copies the references to the new

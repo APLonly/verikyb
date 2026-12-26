@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATABASE_IMAGE = "pgvector/pgvector:0.8.2-pg16-bookworm@sha256:6d5c7b5aa3eb2098a2365f6d8cff723fded9e0e680757908b0b144b47f9c069c"
-API_COMMAND = ["uvicorn", "verikyb.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+SITE_COMMAND = ["python", "-I", "/opt/verikyb/serve.py"]
 
 
 def run(*args: str, timeout: int = 45) -> str:
@@ -32,7 +32,7 @@ def run(*args: str, timeout: int = 45) -> str:
 
 def validate_config(config: dict, tag: str) -> None:
     services = config["services"]
-    if set(services) != {"api", "ui", "database", "init-keys"} or services["database"]["image"] != DATABASE_IMAGE:
+    if set(services) != {"api", "ui", "site", "database", "init-keys"} or services["database"]["image"] != DATABASE_IMAGE:
         raise SystemExit("Unexpected services or PostgreSQL image.")
     if set(config["networks"]) != {"app", "frontend", "storage"} or not all(n.get("internal") is True for n in config["networks"].values()):
         raise SystemExit("Smoke tests require internal networks.")
@@ -40,10 +40,10 @@ def validate_config(config: dict, tag: str) -> None:
         raise SystemExit("Published ports and privileged services are forbidden.")
     if services["init-keys"].get("network_mode") != "none":
         raise SystemExit("Key generation must be isolated.")
-    for name, networks in (("api", {"app", "storage"}), ("ui", {"app", "frontend"}), ("database", {"storage"})):
+    for name, networks in (("api", {"app", "storage"}), ("ui", {"app", "frontend"}), ("site", {"app", "storage"}), ("database", {"storage"})):
         if set(services[name].get("networks", {})) != networks:
             raise SystemExit(f"Unexpected network access for {name}.")
-    for name in ("api", "ui", "init-keys"):
+    for name in ("api", "ui", "site", "init-keys"):
         service = services[name]
         if service["image"] != tag or not service.get("read_only") or "ALL" not in service.get("cap_drop", []):
             raise SystemExit(f"Unsafe image or filesystem configuration for {name}.")
@@ -79,8 +79,8 @@ def main() -> None:
     if args.image.startswith("verikyb-backend:ci-") and not args.expected_id:
         raise SystemExit("CI requires the builder's image ID.")
     command = json.loads(run("docker", "image", "inspect", "--format", "{{json .Config.Cmd}}", args.image))
-    if command != API_COMMAND:
-        raise SystemExit("Unexpected API startup command.")
+    if command != SITE_COMMAND:
+        raise SystemExit("Unexpected startup command.")
     project = "verikyb-smoke-" + uuid.uuid4().hex
     os.environ.pop("COMPOSE_ENV_FILES", None)
     os.environ.update(COMPOSE_DISABLE_ENV_FILE="1", VERIKYB_SMOKE_IMAGE=args.image)
@@ -94,7 +94,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, interrupted)
     try:
         run(*compose, "up", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "225", timeout=270)
-        for service in ("init-keys", "api", "ui"):
+        for service in ("init-keys", "api", "ui", "site"):
             cid = run(*compose, "ps", "--all", "--quiet", service)
             if not re.fullmatch(r"[a-f0-9]{64}", cid) or run("docker", "inspect", "--format", "{{.Image}}", cid) != image_id:
                 raise SystemExit(f"Unexpected runtime image for {service}.")
