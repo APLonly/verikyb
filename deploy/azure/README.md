@@ -139,6 +139,17 @@ creates its own tables outside production. Dev runs in development mode with
 demo records only, so never enter real customer data. The models (about 700 MB)
 are downloaded after each cold start, and searches wait for them.
 
+## Open the Dev site to approved addresses
+
+Dev may have a public address only with 1 to 10 IP allow rules, each a single
+IPv4 address. The CD helper refuses a missing list, a range, plain HTTP and a
+custom domain. QA must stay internal. Demo users have no passwords, so this list
+is the only lock on the site.
+
+An administrator adds the rules first and only then makes the ingress external.
+To close the site, make it internal again. Keep the addresses out of git: this
+repository is public.
+
 ## Cost and hosting limitations
 
 Cleanup is manual. `CLEANUP_DEADLINE_UTC` records and displays the intended deadline;
