@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: verikyb-kind
+  namespace: argocd
+spec:
+  sourceRepos: ["https://github.com/APLonly/verikyb.git"]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: verikyb-kind
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ConfigMap}
+    - {group: "apps", kind: Deployment}
+    - {group: "apps", kind: StatefulSet}
+    - {group: "networking.k8s.io", kind: NetworkPolicy}
+    - {group: "autoscaling", kind: HorizontalPodAutoscaler}
