@@ -305,7 +305,7 @@ stages:
                 latest:properties.latestRevisionName,ready:properties.latestReadyRevisionName,
                 containers:properties.template.containers[].{
                   fields:keys(@),name:name,image:image,resources:resources,
-                  env:env[].{name:name,secretRef:secretRef,hasInlineValue:value != `null`},
+                  env:env[].{name:name,secretRef:secretRef,hasInlineValue:value != `null` && value != `""`},
                   mountCount:length(volumeMounts || `[]`),
                   commandCount:length(command || `[]`),argsCount:length(args || `[]`),
                   probeHeaderCount:length(probes[].httpGet.httpHeaders[] || `[]`)
