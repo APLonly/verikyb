@@ -579,7 +579,7 @@ class DeploymentGateTests(OfflineCase):
             listing = {"properties": {"template": {"containers": [{"name": "app", "env": env}]}}}
             with self.subTest(value=value):
                 row = jmespath.search(self.helper["APP_QUERY"], listing)["containers"][0]["env"][0]
-                assert row == {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "hasInlineValue": inline}
+                assert row == {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "hasInlineValue": inline, "demoOff": False}
 
     def test_an_app_too_small_for_the_models_is_refused(self):
         state = self.app_state()
@@ -601,8 +601,8 @@ class DeploymentGateTests(OfflineCase):
 
     def test_dev_may_be_open_to_listed_addresses_only(self):
         check = self.helper["check_access"]
-        assert check({"external": False}, "verikyb-dev") == check({"external": False}, "verikyb-qa") == "Internal only"
-        assert check(self.public("8.8.8.8/32", "1.1.1.1"), "verikyb-dev") == "Approved IP addresses only (2)"
+        assert check({"external": False}, "verikyb-dev", False) == check({"external": False}, "verikyb-qa", False) == "Internal only"
+        assert check(self.public("8.8.8.8/32", "1.1.1.1"), "verikyb-dev", False) == "Approved IP addresses only (2)"
 
     def test_any_wider_access_is_refused_without_naming_an_address(self):
         rule = {"name": "r", "action": "Deny", "ipAddressRange": "8.8.8.8/32"}
@@ -624,10 +624,56 @@ class DeploymentGateTests(OfflineCase):
         }
         for name, ingress in cases.items():
             with self.subTest(name), pytest.raises(SystemExit) as refused:
-                self.helper["check_access"](ingress, "verikyb-dev")
+                self.helper["check_access"](ingress, "verikyb-dev", False)
             assert "8.8" not in str(refused.value)
         with pytest.raises(SystemExit, match="Internal ingress"):
-            self.helper["check_access"](self.public("8.8.8.8/32"), "verikyb-qa")
+            self.helper["check_access"](self.public("8.8.8.8/32"), "verikyb-qa", False)
+
+    def without_demo(self, **changes):
+        state = self.app_state()
+        state["containers"][0]["env"].append({"name": "VERIKYB_DEMO_MODE", "secretRef": None, "hasInlineValue": True, "demoOff": True, **changes})
+        return state
+
+    def test_demo_sign_in_may_be_switched_off_and_stays_off(self):
+        env = self.helper["plan_patch"](self.without_demo(), APP_IMAGE, "r1-a1", "verikyb-dev")["properties"]["template"]["containers"][0]["env"]
+        assert env[-1] == {"name": "VERIKYB_DEMO_MODE", "value": "false"}
+        assert [row["name"] for row in env[:-1]] == sorted(self.helper["APPROVED_SETTINGS"])
+
+    def test_any_other_demo_setting_is_refused(self):
+        twice = self.without_demo()
+        twice["containers"][0]["env"].append(twice["containers"][0]["env"][-1])
+        for state in (self.without_demo(demoOff=False), self.without_demo(demoOff=None), self.without_demo(secretRef="api-token"), twice):
+            with pytest.raises(SystemExit, match="VERIKYB_DEMO_MODE may only be false"):
+                self.helper["plan_patch"](state, APP_IMAGE, "r1-a1", "verikyb-dev")
+
+    def test_only_the_exact_word_false_counts_as_demo_off(self):
+        jmespath = pytest.importorskip("jmespath")
+        rows = [("VERIKYB_DEMO_MODE", value) for value in ("false", "true", "False", "0", "", None)] + [("OTHER", "false")]
+        app = {"properties": {"template": {"containers": [{"name": "app", "env": [{"name": name, "value": value} for name, value in rows]}]}}}
+        found = jmespath.search(self.helper["APP_QUERY"], app)["containers"][0]["env"]
+        assert [row["demoOff"] for row in found] == [True] + [False] * 6
+        assert all(set(row) == {"name", "secretRef", "hasInlineValue", "demoOff"} for row in found)
+
+    def test_dev_may_be_public_only_when_everyone_needs_a_password(self):
+        check, passwords = self.helper["check_access"], self.helper["passwords_required"]
+        assert passwords(self.without_demo()) is True
+        assert passwords(self.app_state()) is passwords(self.without_demo(demoOff=False)) is False
+        assert check(self.public(), "verikyb-dev", True) == "Public, password required"
+        assert check(self.public("8.8.8.8/32"), "verikyb-dev", True) == "Approved IP addresses only (1)"
+        refused = {
+            "demo sign-in on": (self.public(), "verikyb-dev", False),
+            "QA": (self.public(), "verikyb-qa", True),
+            "a range": (self.public("0.0.0.0/0"), "verikyb-dev", True),
+            "plain HTTP": (self.public(allowInsecure=True), "verikyb-dev", True),
+            "custom domain": (self.public(customDomains=[{"name": "x"}]), "verikyb-dev", True),
+        }
+        for name, arguments in refused.items():
+            with self.subTest(name), pytest.raises(SystemExit):
+                check(*arguments)
+
+    def test_demo_sign_in_switched_on_during_deployment_is_refused(self):
+        with pytest.raises(SystemExit, match="references changed"):
+            self.helper["preserved"](self.without_demo(), self.without_demo(demoOff=False))
 
     def test_a_changed_address_list_during_deployment_is_refused(self):
         before, current = self.app_state(), self.app_state()
