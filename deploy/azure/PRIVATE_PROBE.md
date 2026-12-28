@@ -21,7 +21,9 @@ FQDN at `/health`, through ingress on port 443. For example:
 https://verikyb-dev--r87-a1.internal.greenglacier-4091708d.centralindia.azurecontainerapps.io/health
 ```
 
-The `.internal.` label is supported. The hostname must identify the expected
+The `.internal.` label is supported. When Dev is open to approved addresses, the
+revision's name has no such label and the IP rules may apply to the Job as well.
+This has not been tested in Azure. A refusal fails the release. The hostname must identify the expected
 revision and belong to the existing environment's Azure-reported default domain.
 No public hostname fallback, public ingress, permanent scale change or localhost
 substitute is used. TLS verification remains enabled; redirects and proxy

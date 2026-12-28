@@ -275,6 +275,7 @@ stages:
               cp deploy/azure/private_probe.py "$RELEASE_DIR/private_probe.py"
               cat > "$RELEASE_DIR/deploy.py" <<'PY'
               import hashlib
+              import ipaddress
               import json
               import os
               import re
@@ -363,14 +364,36 @@ stages:
               def bindings(state):
                   return sorted(state.get("registries") or [], key=lambda r: r["server"].casefold())
 
+              MAXIMUM_ADDRESSES = 10
+
+              def check_access(ingress, app):
+                  """Private, or for Dev only, open to a short list of single IPv4 addresses.
+                  Messages never include an address: some are people's homes, and logs are kept."""
+                  require(isinstance(ingress, dict) and type(ingress.get("external")) is bool, "Unknown ingress setting.")
+                  if ingress["external"] is False:
+                      return "Internal only"
+                  require(app == "verikyb-dev", "Internal ingress is required; refusing to change public/private access.")
+                  rules = ingress.get("ipSecurityRestrictions") or []
+                  require(isinstance(rules, list) and 0 < len(rules) <= MAXIMUM_ADDRESSES,
+                          f"A public address needs 1 to {MAXIMUM_ADDRESSES} IP allow rules.")
+                  for rule in rules:
+                      require(isinstance(rule, dict) and rule.get("action") == "Allow", "Only IP allow rules are accepted.")
+                      try:
+                          network = ipaddress.IPv4Network(rule.get("ipAddressRange"))
+                      except (ValueError, TypeError):
+                          raise SystemExit("Each IP rule needs a valid IPv4 address.") from None
+                      require(network.prefixlen == 32 and network.is_global, "Each IP rule must be one public IPv4 address (/32).")
+                  require(not ingress.get("allowInsecure"), "Plain HTTP must be off on a public address.")
+                  require(not ingress.get("customDomains"), "Custom domains require separate review.")
+                  return f"Approved IP addresses only ({len(rules)})"
+
               def inspect(state, app_id, environment_id, registry):
                   require(state["id"].casefold() == app_id.casefold(), "Unexpected app resource ID.")
                   require(state["location"].casefold() in ("centralindia", "central india"), "Unexpected app region.")
                   require(state["environment"].casefold() == environment_id.casefold(), "Unexpected app environment.")
                   require(state["mode"] == "Single", "Single-revision mode is required.")
                   ingress = state["ingress"]
-                  require(isinstance(ingress, dict) and ingress.get("external") is False,
-                          "Internal ingress is required; refusing to change public/private access.")
+                  check_access(ingress, app_id.rsplit("/", 1)[-1])
                   require(not ingress.get("additionalPortMappings"), "Additional ingress ports require separate review.")
                   require(ingress.get("targetPort") in (80, 8000), "Unexpected target port.")
                   scale = state["scale"]
@@ -501,7 +524,7 @@ stages:
                       time.sleep(min(5, max(0, deadline - time.monotonic())))
                   raise SystemExit("Deployment state was not verified within the bounded timeout; runtime and promotion remain blocked.")
 
-              def upload_summary(receipt, directory):
+              def upload_summary(receipt, directory, access):
                   # This is a report for the already verified private revision; it grants no deployment authority.
                   summary = directory / "deployment-summary.md"
                   summary.write_text(
@@ -517,7 +540,7 @@ stages:
                       "| Azure deployment | Verified |\n"
                       "| Private HTTP runtime | Verified |\n"
                       "| Database-backed runtime | Separate approved probe required |\n"
-                      "| Ingress | Internal only |\n"
+                      f"| Ingress | {access} |\n"
                       "| Replica bounds | 0–1 |\n",
                       encoding="utf-8",
                   )
@@ -586,7 +609,7 @@ stages:
                       "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   })
                   private_probe.write_new_receipt(receipt_path, receipt)
-                  upload_summary(receipt, receipt_dir)
+                  upload_summary(receipt, receipt_dir, check_access(before["ingress"], app))
                   print(f"Private runtime /health verified: {revision_name} -> {image}")
 
               if __name__ == "__main__":

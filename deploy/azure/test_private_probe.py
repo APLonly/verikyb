@@ -586,6 +586,45 @@ class DeploymentGateTests(OfflineCase):
         with pytest.raises(SystemExit, match="references changed"):
             self.helper["preserved"](before, current)
 
+    def public(self, *ranges, **changes):
+        return {"external": True, "allowInsecure": False, "ipSecurityRestrictions": [{"name": "r", "action": "Allow", "ipAddressRange": address} for address in ranges], **changes}
+
+    def test_dev_may_be_open_to_listed_addresses_only(self):
+        check = self.helper["check_access"]
+        assert check({"external": False}, "verikyb-dev") == check({"external": False}, "verikyb-qa") == "Internal only"
+        assert check(self.public("8.8.8.8/32", "1.1.1.1"), "verikyb-dev") == "Approved IP addresses only (2)"
+
+    def test_any_wider_access_is_refused_without_naming_an_address(self):
+        rule = {"name": "r", "action": "Deny", "ipAddressRange": "8.8.8.8/32"}
+        cases = {
+            "no list": self.public(),
+            "missing list": {"external": True},
+            "everyone": self.public("0.0.0.0/0"),
+            "a range": self.public("8.8.8.0/24"),
+            "one bad among good": self.public("1.1.1.1/32", "8.8.8.0/31"),
+            "private address": self.public("10.0.0.1/32"),
+            "deny rule": self.public(ipSecurityRestrictions=[rule]),
+            "not an address": self.public("8.8.8.8/32; x"),
+            "a number": self.public(134744072.5),
+            "empty": self.public(None),
+            "too many": self.public(*(f"8.8.8.{n}/32" for n in range(11))),
+            "plain HTTP": self.public("8.8.8.8/32", allowInsecure=True),
+            "custom domain": self.public("8.8.8.8/32", customDomains=[{"name": "x"}]),
+            "unknown": {"external": None},
+        }
+        for name, ingress in cases.items():
+            with self.subTest(name), pytest.raises(SystemExit) as refused:
+                self.helper["check_access"](ingress, "verikyb-dev")
+            assert "8.8" not in str(refused.value)
+        with pytest.raises(SystemExit, match="Internal ingress"):
+            self.helper["check_access"](self.public("8.8.8.8/32"), "verikyb-qa")
+
+    def test_a_changed_address_list_during_deployment_is_refused(self):
+        before, current = self.app_state(), self.app_state()
+        before["ingress"], current["ingress"] = self.public("8.8.8.8/32"), self.public("8.8.8.8/32", "1.1.1.1/32")
+        with pytest.raises(SystemExit, match="ingress settings changed"):
+            self.helper["preserved"](before, current)
+
     def main_fixture(self):
         release_dir = Path(self.temporary.name) / "release"
         release_dir.mkdir()
@@ -612,7 +651,7 @@ class DeploymentGateTests(OfflineCase):
             self.helper,
             {
                 "validate_release": lambda *_: APP_IMAGE,
-                "azure_json": lambda *_: {"containers": [{"name": "app"}]},
+                "azure_json": lambda *_: {"containers": [{"name": "app"}], "ingress": {"external": False}},
                 "inspect": lambda *_: None,
                 "plan_patch": lambda *_: {},
                 "wait_for_deployment": lambda *_: self.observed,
