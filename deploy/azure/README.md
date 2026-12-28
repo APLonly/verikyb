@@ -129,8 +129,11 @@ settings and size before it changes anything. Each app needs:
 | App secrets | Key Vault references, read by the app's system identity |
 | Vault secret names | `verikyb-dev-database-url`, `verikyb-dev-api-token`, `verikyb-dev-web-secret-key`, and the same with `verikyb-qa-` in a separate QA vault |
 
-The helper refuses inline values, versioned references, other settings, another
-app's secrets and two vaults on one app. It copies the references to the new
+The one optional setting is `VERIKYB_DEMO_MODE=false`. It removes the demo users'
+sign-in, which asks for no password, so everyone needs an account.
+
+The helper refuses other inline values, versioned references, other settings,
+another app's secrets and two vaults on one app. It copies the references to the new
 revision and never reads a secret value. An administrator makes these settings
 once, outside the pipeline.
 
@@ -149,6 +152,22 @@ is the only lock on the site.
 An administrator adds the rules first and only then makes the ingress external.
 To close the site, make it internal again. Keep the addresses out of git: this
 repository is public.
+
+## Open the Dev site to everyone
+
+This needs the project owner's approval, for the access and for the cost: traffic
+can keep the app running all month. CD accepts a Dev site with no IP rules only
+when `VERIKYB_DEMO_MODE` is `false`.
+
+An administrator works in this order, and checks each step before the next:
+
+1. While the IP rules are still in place, set `VERIKYB_DEMO_MODE=false`.
+2. Create the first admin inside the running app with `verikyb users create-admin`.
+   It prints a temporary password once. Sign in and change it.
+3. Check that the sign-in page offers no demo users.
+4. Remove the IP rules.
+
+To go back, add an IP rule before anything else, or make the ingress internal.
 
 ## Cost and hosting limitations
 

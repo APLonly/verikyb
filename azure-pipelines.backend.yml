@@ -305,7 +305,8 @@ stages:
                 latest:properties.latestRevisionName,ready:properties.latestReadyRevisionName,
                 containers:properties.template.containers[].{
                   fields:keys(@),name:name,image:image,resources:resources,
-                  env:env[].{name:name,secretRef:secretRef,hasInlineValue:value != `null` && value != `""`},
+                  env:env[].{name:name,secretRef:secretRef,hasInlineValue:value != `null` && value != `""`,
+                    demoOff:name == 'VERIKYB_DEMO_MODE' && value == 'false'},
                   mountCount:length(volumeMounts || `[]`),
                   commandCount:length(command || `[]`),argsCount:length(args || `[]`),
                   probeHeaderCount:length(probes[].httpGet.httpHeaders[] || `[]`)
@@ -318,9 +319,12 @@ stages:
                 containers:properties.template.containers[].{name:name,image:image,probes:probes}
               }"""
 
-              # The only settings an app may have. Each is a Key Vault reference, never a value.
+              # The settings an app must have. Each is a Key Vault reference, never a value.
               APPROVED_SETTINGS = {"VERIKYB_DATABASE_URL": "database-url", "VERIKYB_API_TOKEN": "api-token",
                                    "VERIKYB_WEB_SECRET_KEY": "web-secret-key"}
+              # The only other setting allowed, and only as "false": it removes the demo users'
+              # sign-in, which asks for no password.
+              DEMO_SETTING = "VERIKYB_DEMO_MODE"
               # The UI, API and loaded models use about 2.2 GiB idle; Consumption gives 2 GiB for each vCPU.
               MINIMUM_CPU = 1.5
 
@@ -366,16 +370,20 @@ stages:
 
               MAXIMUM_ADDRESSES = 10
 
-              def check_access(ingress, app):
-                  """Private, or for Dev only, open to a short list of single IPv4 addresses.
+              def passwords_required(state):
+                  return any(e.get("demoOff") is True for e in state["containers"][0].get("env") or [])
+
+              def check_access(ingress, app, passwords):
+                  """Private, or for Dev only, open to a short list of single IPv4 addresses, or to
+                  everyone once demo sign-in is off, so that each visitor needs a password.
                   Messages never include an address: some are people's homes, and logs are kept."""
                   require(isinstance(ingress, dict) and type(ingress.get("external")) is bool, "Unknown ingress setting.")
                   if ingress["external"] is False:
                       return "Internal only"
                   require(app == "verikyb-dev", "Internal ingress is required; refusing to change public/private access.")
                   rules = ingress.get("ipSecurityRestrictions") or []
-                  require(isinstance(rules, list) and 0 < len(rules) <= MAXIMUM_ADDRESSES,
-                          f"A public address needs 1 to {MAXIMUM_ADDRESSES} IP allow rules.")
+                  require(isinstance(rules, list) and (0 if passwords else 1) <= len(rules) <= MAXIMUM_ADDRESSES,
+                          f"A public address needs 1 to {MAXIMUM_ADDRESSES} IP allow rules, or {DEMO_SETTING}=false.")
                   for rule in rules:
                       require(isinstance(rule, dict) and rule.get("action") == "Allow", "Only IP allow rules are accepted.")
                       try:
@@ -385,7 +393,7 @@ stages:
                       require(network.prefixlen == 32 and network.is_global, "Each IP rule must be one public IPv4 address (/32).")
                   require(not ingress.get("allowInsecure"), "Plain HTTP must be off on a public address.")
                   require(not ingress.get("customDomains"), "Custom domains require separate review.")
-                  return f"Approved IP addresses only ({len(rules)})"
+                  return f"Approved IP addresses only ({len(rules)})" if rules else "Public, password required"
 
               def inspect(state, app_id, environment_id, registry):
                   require(state["id"].casefold() == app_id.casefold(), "Unexpected app resource ID.")
@@ -393,7 +401,7 @@ stages:
                   require(state["environment"].casefold() == environment_id.casefold(), "Unexpected app environment.")
                   require(state["mode"] == "Single", "Single-revision mode is required.")
                   ingress = state["ingress"]
-                  check_access(ingress, app_id.rsplit("/", 1)[-1])
+                  check_access(ingress, app_id.rsplit("/", 1)[-1], passwords_required(state))
                   require(not ingress.get("additionalPortMappings"), "Additional ingress ports require separate review.")
                   require(ingress.get("targetPort") in (80, 8000), "Unexpected target port.")
                   scale = state["scale"]
@@ -410,7 +418,11 @@ stages:
 
               def validate_settings(state, app):
                   """Return the approved environment mapping. Messages never include observed values."""
-                  secrets, env = state.get("secrets") or [], state["containers"][0].get("env") or []
+                  secrets, rows = state.get("secrets") or [], state["containers"][0].get("env") or []
+                  env = [e for e in rows if e["name"] != DEMO_SETTING]
+                  demo = [e for e in rows if e["name"] == DEMO_SETTING]
+                  require(len(demo) <= 1 and all(e.get("demoOff") is True and not e.get("secretRef") for e in demo),
+                          f"{DEMO_SETTING} may only be false.")
                   require(sorted(s["name"] for s in secrets) == sorted(APPROVED_SETTINGS.values())
                           and sorted(e["name"] for e in env) == sorted(APPROVED_SETTINGS),
                           f"{app} needs exactly the approved settings {sorted(APPROVED_SETTINGS)} before a release.")
@@ -426,7 +438,8 @@ stages:
                               "Expected this app's own Key Vault secret, read by its system identity.")
                       vaults.add(match.group(1))
                   require(len(vaults) == 1, "One vault per app is required.")
-                  return [{"name": name, "secretRef": APPROVED_SETTINGS[name]} for name in sorted(APPROVED_SETTINGS)]
+                  return ([{"name": name, "secretRef": APPROVED_SETTINGS[name]} for name in sorted(APPROVED_SETTINGS)]
+                          + [{"name": DEMO_SETTING, "value": "false"} for _ in demo])
 
               def settings_of(state):
                   return (sorted(state.get("secrets") or [], key=lambda s: s["name"]),
@@ -609,7 +622,7 @@ stages:
                       "verifiedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   })
                   private_probe.write_new_receipt(receipt_path, receipt)
-                  upload_summary(receipt, receipt_dir, check_access(before["ingress"], app))
+                  upload_summary(receipt, receipt_dir, check_access(before["ingress"], app, passwords_required(before)))
                   print(f"Private runtime /health verified: {revision_name} -> {image}")
 
               if __name__ == "__main__":

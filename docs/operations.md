@@ -68,7 +68,7 @@ The service target is 99.5% successful health checks over 30 days. [The reliabil
 ## Known gaps
 
 - **Uploaded documents are not permanent.** They are stored in the container and can be lost when it restarts or sleeps. This needs permanent storage before UAT.
-- **Demo users have no passwords.** The IP allow list is the only lock on Dev. `VERIKYB_DEMO_MODE=false` turns the demo sign-in off, but CD doesn't accept that setting yet.
+- **Demo users have no passwords.** The IP allow list is the only lock on Dev. [Turn the demo sign-in off](../deploy/azure/README.md#open-the-dev-site-to-everyone) before opening the site to everyone.
 - **No AI key in Dev.** AI answers have not been tested on Azure.
 - **No backup has been restored from the hosted database.** The backup drill uses test databases only.
 - **The budget sends alerts only.** It doesn't stop spending.
