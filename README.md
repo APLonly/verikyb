@@ -152,7 +152,7 @@ Windows, run make from Git Bash.
 | `src/verikyb/db/`, `src/verikyb/accounts/` | The Postgres tables and their migrations; users and sign-in |
 | `config/` | The questionnaire, thresholds, model routes, risk policy and policy corpus |
 | `data/` | The demo's recordings and made-up companies, and what the app downloads: [what each folder is for](docs/data-sources.md#the-data-folder) |
-| `tests/`, `deploy/` | The offline test suite; the image build and deployment scripts |
+| `tests/`, `deploy/` | The offline test suite; the image build and deployment scripts. [How to operate the Azure demo](docs/operations.md) |
 
 ## Licence
 
