@@ -1,0 +1,25 @@
+# Local-only chart. Load the image into the kind cluster first; it is never pulled.
+localKind: true
+image:
+  repository: verikyb-local
+  tag: dev-363c170
+  pullPolicy: Never
+database:
+  image: pgvector/pgvector:0.8.2-pg16-bookworm@sha256:6d5c7b5aa3eb2098a2365f6d8cff723fded9e0e680757908b0b144b47f9c069c
+  storage: 1Gi
+  existingSecret: verikyb-local-db
+api:
+  existingSecret: verikyb-local-api
+  resources:
+    requests: {cpu: 250m, memory: 640Mi}
+    limits: {cpu: "1", memory: 1Gi}
+ui:
+  existingSecret: verikyb-local-web
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: 500m, memory: 768Mi}
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 2
+  targetCPUUtilizationPercentage: 70
