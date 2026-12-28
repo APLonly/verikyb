@@ -571,6 +571,16 @@ class DeploymentGateTests(OfflineCase):
                 self.helper["plan_patch"](broken(change), APP_IMAGE, "r1-a1", "verikyb-dev")
             assert marker not in str(refused.value)
 
+    def test_an_empty_value_beside_a_reference_is_not_an_inline_value(self):
+        """Azure returned such empty values for Dev after a settings update by the Azure CLI."""
+        jmespath = pytest.importorskip("jmespath")
+        for value, inline in ((None, False), ("", False), ("do-not-print", True), (" ", True)):
+            env = [{"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "value": value}]
+            listing = {"properties": {"template": {"containers": [{"name": "app", "env": env}]}}}
+            with self.subTest(value=value):
+                row = jmespath.search(self.helper["APP_QUERY"], listing)["containers"][0]["env"][0]
+                assert row == {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "hasInlineValue": inline}
+
     def test_an_app_too_small_for_the_models_is_refused(self):
         state = self.app_state()
         state["containers"][0]["resources"] = {"cpu": 0.25, "memory": "0.5Gi"}
