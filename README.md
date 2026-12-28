@@ -88,12 +88,13 @@ server itself.
 
 Production and test servers use neither. `make package` packs the last commit into
 `verikyb.tar.gz` without them: no `tests/`, no `data/fixtures/`, no `data/synthetic/`. Unpack it on the
-server and start it as above. The container image doesn't hold them either.
+server and start it as above. The container image for production, built with `--target runtime`,
+doesn't hold them either.
 
 ### In containers
 
-The image built from the `Dockerfile` holds the code and `config/`, and nothing else. Run two
-containers from it, with the settings as environment variables. Both listen on port 8000.
+The image built with `docker build --target runtime` holds the code and `config/`, and nothing else.
+Run two containers from it, with the settings as environment variables. Both listen on port 8000.
 
 | Container | Command | Set as well |
 | --- | --- | --- |
@@ -103,6 +104,10 @@ containers from it, with the settings as environment variables. Both listen on p
 Before each new version starts, run `verikyb db upgrade` once with the API's settings. The image does
 not download the sanctions lists: put them in `VERIKYB_SANCTIONS_DIR` (`make lists` writes them to
 `data/processed/sanctions/`).
+
+Without `--target`, the build gives the demo image that the Dev and QA sites use. It adds the demo's
+records, and one container runs both parts: the UI on `$PORT` (8000 without one), and the API on an
+address that only the container itself can reach. Never use it with real customers.
 
 ### Before the first real customer
 

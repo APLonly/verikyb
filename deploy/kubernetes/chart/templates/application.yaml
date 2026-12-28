@@ -1,0 +1,115 @@
+{{- include "verikyb.localGuard" . }}
+{{- range $component := list "api" "ui" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "verikyb.name" $ }}-{{ $component }}
+  labels:
+    {{- include "verikyb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  {{- if or (ne $component "api") (not $.Values.autoscaling.enabled) }}
+  replicas: 1
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "verikyb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        {{- include "verikyb.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $component }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $component }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: Never
+          {{- if eq $component "api" }}
+          command: ["uvicorn", "verikyb.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+          {{- else }}
+          command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "verikyb.web.app:create_app()"]
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - name: http
+              containerPort: {{ if eq $component "api" }}8000{{ else }}5000{{ end }}
+          env:
+            - {name: VERIKYB_ENVIRONMENT, value: development}
+            - name: VERIKYB_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.api.existingSecret }}
+                  key: token
+            {{- if eq $component "api" }}
+            - {name: VERIKYB_SOURCES, value: replay}
+            - {name: VERIKYB_STATE_DIR, value: /home/app/state}
+            - {name: VERIKYB_MODELS_DIR, value: /home/app/models}
+            - {name: LITELLM_LOCAL_MODEL_COST_MAP, value: "True"}
+            - name: VERIKYB_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.database.existingSecret }}
+                  key: database-url
+            {{- else }}
+            - name: VERIKYB_API_URL
+              value: "http://{{ include "verikyb.name" $ }}-api:8000"
+            - {name: VERIKYB_WEB_SECURE_COOKIES, value: "false"}
+            - name: VERIKYB_WEB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.ui.existingSecret }}
+                  key: signing-key
+            {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: app-data, mountPath: /home/app}
+          startupProbe:
+            httpGet: {path: {{ if eq $component "api" }}/health{{ else }}/login{{ end }}, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: {{ if eq $component "api" }}/health{{ else }}/login{{ end }}, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: {{ if eq $component "api" }}/health{{ else }}/login{{ end }}, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml (index $.Values $component "resources") | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: app-data
+          emptyDir: {sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "verikyb.name" $ }}-{{ $component }}
+  labels:
+    {{- include "verikyb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "verikyb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+  ports:
+    - name: http
+      port: {{ if eq $component "api" }}8000{{ else }}5000{{ end }}
+      targetPort: http
+{{- end }}

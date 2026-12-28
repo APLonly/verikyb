@@ -132,7 +132,7 @@ def test_deployment_summary_and_qa_receipt_preserve_gate(tmp_path, capsys):
     namespace = {}
     exec(compile(ast.Module(body=[function], type_ignores=[]), "summary", "exec"), namespace)
     _, receipt, _, _ = evidence("b")
-    namespace["upload_summary"](receipt, tmp_path)
+    namespace["upload_summary"](receipt, tmp_path, "Internal only")
     markdown = (tmp_path / "deployment-summary.md").read_text(encoding="utf-8")
     assert "Private HTTP runtime | Verified" in markdown
     assert "Database-backed runtime | Separate approved probe required" in markdown

@@ -26,7 +26,31 @@ def check(host: str, port: int, path: str, expected: int = 200, *, authenticated
         connection.close()
 
 
-def check_session(username: str) -> None:
+def check_private(host: str, port: int) -> None:
+    connection = HTTPConnection(host, port, timeout=4)
+    try:
+        connection.connect()
+    except ConnectionRefusedError:
+        return
+    finally:
+        connection.close()
+    raise SystemExit("The API answers from outside its container.")
+
+
+def check_site() -> None:
+    """One container, as Dev and QA run it: the UI answers, and the API only through it."""
+    if json.loads(check("site", 8080, "/health")).get("status") != "ok":
+        raise SystemExit("Unexpected site readiness result.")
+    accounts = re.findall(rb'name="user_id"[^>]*value="([^"]+)"|value="([^"]+)"[^>]*name="user_id"', check("site", 8080, "/login"))
+    if not accounts:
+        raise SystemExit("The site did not load the demo accounts through its private API.")
+    check("site", 8080, "/openapi.json", 404)
+    check("site", 8080, "/auth/demo-accounts", 404)
+    check_private("site", 8001)
+    check_session((accounts[0][0] or accounts[0][1]).decode(), "http://site:8080")
+
+
+def check_session(username: str, address: str = "http://127.0.0.1:5000") -> None:
     import httpx
 
     def csrf(page: httpx.Response) -> str:
@@ -35,7 +59,7 @@ def check_session(username: str) -> None:
             raise SystemExit("CSRF form unavailable.")
         return token[1]
 
-    with httpx.Client(base_url="http://127.0.0.1:5000", timeout=5, trust_env=False, follow_redirects=False) as browser:
+    with httpx.Client(base_url=address, timeout=5, trust_env=False, follow_redirects=False) as browser:
         login = browser.get("/login")
         if browser.post("/login", data={"user_id": username}).status_code != 400:
             raise SystemExit("Login did not enforce CSRF protection.")
@@ -81,6 +105,7 @@ def main() -> None:
         if not isinstance(account.get("username"), str) or not account["username"].strip():
             raise SystemExit("Expected a username for each demo account.")
     check_session(accounts[0]["username"])
+    check_site()
     # Emit the existing CI contract only after all status, payload and access checks pass.
     print(json.dumps({"health": 200, "docs": 200, "openapi": 200}))
 

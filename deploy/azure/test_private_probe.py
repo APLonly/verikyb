@@ -520,13 +520,13 @@ class DeploymentGateTests(OfflineCase):
             "scale": {"minReplicas": 0, "maxReplicas": 1},
             "ingress": {"external": False, "targetPort": 80},
             "location": "Central India",
-            "secrets": [{"name": name, "identity": "system", "keyVaultUrl": f"{vault}{app}-{name}", "hasInlineValue": False} for name in ("database-url", "api-token")],
+            "secrets": [{"name": name, "identity": "system", "keyVaultUrl": f"{vault}{app}-{name}", "hasInlineValue": False} for name in ("database-url", "api-token", "web-secret-key")],
             "containers": [
                 {
                     "fields": ["name", "image", "resources", "env"],
                     "name": "app",
-                    "resources": {"cpu": 1.25, "memory": "2.5Gi"},
-                    "env": [{"name": name, "secretRef": ref, "hasInlineValue": False} for name, ref in (("VERIKYB_DATABASE_URL", "database-url"), ("VERIKYB_API_TOKEN", "api-token"))],
+                    "resources": {"cpu": 1.5, "memory": "3Gi"},
+                    "env": [{"name": name, "secretRef": ref, "hasInlineValue": False} for name, ref in self.helper["APPROVED_SETTINGS"].items()],
                     **dict.fromkeys(("mountCount", "commandCount", "argsCount", "probeHeaderCount"), 0),
                 }
             ],
@@ -536,8 +536,12 @@ class DeploymentGateTests(OfflineCase):
         for app in ("verikyb-dev", "verikyb-qa"):
             body = self.helper["plan_patch"](self.app_state(app), APP_IMAGE, "r1-a1", app)
             container = body["properties"]["template"]["containers"][0]
-            assert container["env"] == [{"name": "VERIKYB_API_TOKEN", "secretRef": "api-token"}, {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url"}]
-            assert container["resources"] == {"cpu": 1.25, "memory": "2.5Gi"}
+            assert container["env"] == [
+                {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token"},
+                {"name": "VERIKYB_DATABASE_URL", "secretRef": "database-url"},
+                {"name": "VERIKYB_WEB_SECRET_KEY", "secretRef": "web-secret-key"},
+            ]
+            assert container["resources"] == {"cpu": 1.5, "memory": "3Gi"}
             assert "secrets" not in body["properties"]["configuration"]
 
     def test_missing_extra_inline_or_foreign_settings_are_refused_without_their_values(self):
@@ -567,10 +571,20 @@ class DeploymentGateTests(OfflineCase):
                 self.helper["plan_patch"](broken(change), APP_IMAGE, "r1-a1", "verikyb-dev")
             assert marker not in str(refused.value)
 
+    def test_an_empty_value_beside_a_reference_is_not_an_inline_value(self):
+        """Azure returned such empty values for Dev after a settings update by the Azure CLI."""
+        jmespath = pytest.importorskip("jmespath")
+        for value, inline in ((None, False), ("", False), ("do-not-print", True), (" ", True)):
+            env = [{"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "value": value}]
+            listing = {"properties": {"template": {"containers": [{"name": "app", "env": env}]}}}
+            with self.subTest(value=value):
+                row = jmespath.search(self.helper["APP_QUERY"], listing)["containers"][0]["env"][0]
+                assert row == {"name": "VERIKYB_API_TOKEN", "secretRef": "api-token", "hasInlineValue": inline}
+
     def test_an_app_too_small_for_the_models_is_refused(self):
         state = self.app_state()
         state["containers"][0]["resources"] = {"cpu": 0.25, "memory": "0.5Gi"}
-        with pytest.raises(SystemExit, match=r"1\.25 vCPU"):
+        with pytest.raises(SystemExit, match=r"1\.5 vCPU"):
             self.helper["plan_patch"](state, APP_IMAGE, "r1-a1", "verikyb-dev")
 
     def test_changed_secret_reference_after_deployment_is_refused(self):
@@ -580,6 +594,45 @@ class DeploymentGateTests(OfflineCase):
         self.helper["preserved"](before, current)
         current["secrets"][0]["keyVaultUrl"] += "x"
         with pytest.raises(SystemExit, match="references changed"):
+            self.helper["preserved"](before, current)
+
+    def public(self, *ranges, **changes):
+        return {"external": True, "allowInsecure": False, "ipSecurityRestrictions": [{"name": "r", "action": "Allow", "ipAddressRange": address} for address in ranges], **changes}
+
+    def test_dev_may_be_open_to_listed_addresses_only(self):
+        check = self.helper["check_access"]
+        assert check({"external": False}, "verikyb-dev") == check({"external": False}, "verikyb-qa") == "Internal only"
+        assert check(self.public("8.8.8.8/32", "1.1.1.1"), "verikyb-dev") == "Approved IP addresses only (2)"
+
+    def test_any_wider_access_is_refused_without_naming_an_address(self):
+        rule = {"name": "r", "action": "Deny", "ipAddressRange": "8.8.8.8/32"}
+        cases = {
+            "no list": self.public(),
+            "missing list": {"external": True},
+            "everyone": self.public("0.0.0.0/0"),
+            "a range": self.public("8.8.8.0/24"),
+            "one bad among good": self.public("1.1.1.1/32", "8.8.8.0/31"),
+            "private address": self.public("10.0.0.1/32"),
+            "deny rule": self.public(ipSecurityRestrictions=[rule]),
+            "not an address": self.public("8.8.8.8/32; x"),
+            "a number": self.public(134744072.5),
+            "empty": self.public(None),
+            "too many": self.public(*(f"8.8.8.{n}/32" for n in range(11))),
+            "plain HTTP": self.public("8.8.8.8/32", allowInsecure=True),
+            "custom domain": self.public("8.8.8.8/32", customDomains=[{"name": "x"}]),
+            "unknown": {"external": None},
+        }
+        for name, ingress in cases.items():
+            with self.subTest(name), pytest.raises(SystemExit) as refused:
+                self.helper["check_access"](ingress, "verikyb-dev")
+            assert "8.8" not in str(refused.value)
+        with pytest.raises(SystemExit, match="Internal ingress"):
+            self.helper["check_access"](self.public("8.8.8.8/32"), "verikyb-qa")
+
+    def test_a_changed_address_list_during_deployment_is_refused(self):
+        before, current = self.app_state(), self.app_state()
+        before["ingress"], current["ingress"] = self.public("8.8.8.8/32"), self.public("8.8.8.8/32", "1.1.1.1/32")
+        with pytest.raises(SystemExit, match="ingress settings changed"):
             self.helper["preserved"](before, current)
 
     def main_fixture(self):
@@ -608,7 +661,7 @@ class DeploymentGateTests(OfflineCase):
             self.helper,
             {
                 "validate_release": lambda *_: APP_IMAGE,
-                "azure_json": lambda *_: {"containers": [{"name": "app"}]},
+                "azure_json": lambda *_: {"containers": [{"name": "app"}], "ingress": {"external": False}},
                 "inspect": lambda *_: None,
                 "plan_patch": lambda *_: {},
                 "wait_for_deployment": lambda *_: self.observed,

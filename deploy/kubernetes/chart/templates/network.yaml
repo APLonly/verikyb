@@ -1,0 +1,70 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "verikyb.name" . }}-deny
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "verikyb.labels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "verikyb.name" . }}-ui-api
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "verikyb.labels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "verikyb.labels" . | nindent 14 }}
+              app.kubernetes.io/component: ui
+      ports: [{protocol: TCP, port: 8000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "verikyb.name" . }}-api-db
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "verikyb.labels" . | nindent 6 }}
+      app.kubernetes.io/component: database
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "verikyb.labels" . | nindent 14 }}
+              app.kubernetes.io/component: api
+      ports: [{protocol: TCP, port: 5432}]
+{{- range $from := list "ui" "api" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "verikyb.name" $ }}-{{ $from }}-egress
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "verikyb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $from }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "verikyb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: {{ if eq $from "ui" }}api{{ else }}database{{ end }}
+      ports: [{protocol: TCP, port: {{ if eq $from "ui" }}8000{{ else }}5432{{ end }}}]
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+{{- end }}

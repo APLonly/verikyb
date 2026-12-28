@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: verikyb-kind
+  namespace: argocd
+spec:
+  project: verikyb-kind
+  source:
+    repoURL: https://github.com/APLonly/verikyb.git
+    targetRevision: REPLACE_WITH_APPROVED_COMMIT
+    path: deploy/kubernetes/chart
+    helm:
+      releaseName: verikyb
+      valueFiles: ["values.yaml"]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: verikyb-kind
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false

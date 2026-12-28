@@ -246,7 +246,9 @@ def test_docker_dependency_install_cannot_fall_back_to_network():
 
 def test_smoke_runs_the_image_with_the_demo_records_it_ships():
     dockerfile = (ROOT / "Dockerfile").read_text()
-    assert "COPY data/fixtures/ ./data/fixtures/" in dockerfile
+    production, demo = dockerfile.split("FROM runtime AS demo\n")
+    assert "COPY data/fixtures/ ./data/fixtures/" in demo
+    assert "data/fixtures" not in production  # production never holds the demo's records
     assert "!data/fixtures/**" in (ROOT / ".dockerignore").read_text().splitlines()
     # A mount here would hide records missing from the image, which then cannot start in Azure.
     api = document("deploy/local/compose.yaml")["services"]["api"]
